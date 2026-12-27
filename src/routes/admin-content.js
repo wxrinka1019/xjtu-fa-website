@@ -271,7 +271,7 @@ router.post('/news', (req, res) => {
   const isCarousel = body.is_carousel ? 1 : 0;
   const carouselOrder = parseInt(body.carousel_order || '0', 10) || 0;
   const isPublished = body.is_published === false ? 0 : 1;
-  const authorName = String(body.author_name || '').trim().slice(0, 60) || req.user.username || '西交大足协';
+  const authorName = String(body.author_name || '').trim().slice(0, 60) || req.user.username || '交大足协';
   const now = db.nowIso();
   const publishedAt = body.published_at ? String(body.published_at) : now;
 
@@ -318,7 +318,7 @@ router.put('/news/:id', (req, res) => {
   const isCarousel = body.is_carousel ? 1 : 0;
   const carouselOrder = parseInt(body.carousel_order || '0', 10) || 0;
   const isPublished = body.is_published === false ? 0 : 1;
-  const authorName = String(body.author_name || '').trim().slice(0, 60) || existing.author_name || req.user.username || '西交大足协';
+  const authorName = String(body.author_name || '').trim().slice(0, 60) || existing.author_name || req.user.username || '交大足协';
   const publishedAt = body.published_at ? String(body.published_at) : existing.published_at;
   const now = db.nowIso();
 
@@ -439,7 +439,7 @@ router.post('/notices', (req, res) => {
   const isPinned = body.is_pinned ? 1 : 0;
   const isPublished = body.is_published === false ? 0 : 1;
   const attachments = sanitizeAttachmentsList(body.attachments);
-  const authorName = String(body.author_name || '').trim().slice(0, 60) || req.user.username || '西交大足协';
+  const authorName = String(body.author_name || '').trim().slice(0, 60) || req.user.username || '交大足协';
   const now = db.nowIso();
   const publishedAt = body.published_at ? String(body.published_at) : now;
 
@@ -484,7 +484,7 @@ router.put('/notices/:id', (req, res) => {
   const isPinned = body.is_pinned ? 1 : 0;
   const isPublished = body.is_published === false ? 0 : 1;
   const attachments = sanitizeAttachmentsList(body.attachments);
-  const authorName = String(body.author_name || '').trim().slice(0, 60) || existing.author_name || req.user.username || '西交大足协';
+  const authorName = String(body.author_name || '').trim().slice(0, 60) || existing.author_name || req.user.username || '交大足协';
   const publishedAt = body.published_at ? String(body.published_at) : existing.published_at;
   const now = db.nowIso();
 

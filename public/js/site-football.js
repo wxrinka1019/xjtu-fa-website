@@ -1,5 +1,5 @@
 /* =========================================================
-   西交大足协官网 - 赛事纵向列表、左右时间轴、积分红黄牌榜、球队与球员模块
+   交大足协官网 - 赛事纵向列表、左右时间轴、积分红黄牌榜、球队与球员模块
    ========================================================= */
 (function (global) {
   const { apiFetch, escapeHtml } = global.AppApi;
@@ -2052,40 +2052,21 @@
     `;
   }
 
-  /* ---------- 4.5 书院排名二级榜单页（纵向可展开球队列 + 横向最近赛果卡片 + 按月统一更新排名走势折线图） ---------- */
-  const XCR_CHART_PALETTE = [
-    '#004e97',
-    '#dc2626',
-    '#16a34a',
-    '#d97706',
-    '#7c3aed',
-    '#0891b2',
-    '#db2777',
-    '#4f46e5',
-    '#65a30d',
-    '#ea580c',
-    '#0d9488',
-    '#9333ea',
-  ];
-
+  /* ---------- 4.5 书院排名二级榜单页（纵向可展开球队列；每个球队展开分「最近赛果」横向卡片与「历史排名」单队月度折线图两栏） ---------- */
   async function renderCollegeRankingsPage(mainEl, returnInfo = null) {
     mainEl.innerHTML = '<div class="loading-box">正在加载书院排名榜单...</div>';
     const data = await apiFetch('/api/public/teams/rankings');
     const teams = Array.isArray(data.teams) ? data.teams : [];
     const monthly = (data && data.monthly_history) || { months: [], series: [] };
     const months = Array.isArray(monthly.months) ? monthly.months : [];
-    const series = Array.isArray(monthly.series) ? monthly.series : [];
     const backHref = (returnInfo && returnInfo.href) || '#/teams';
     const backLabel = (returnInfo && returnInfo.label) || '← 返回球队列表';
     const isEn = Boolean(global.SiteI18n && global.SiteI18n.getLang() === 'en');
 
-    const getTeamDisplayName = (zhName, enName) => {
-      if (isEn) {
-        if (enName) return enName;
-        if (global.SiteI18n && typeof global.SiteI18n.t === 'function') return global.SiteI18n.t(zhName);
-      }
-      return zhName;
-    };
+    const totalRankedColleges = Math.max(
+      2,
+      teams.filter((t) => Number(t.category_rank || 0) > 0).length
+    );
 
     const outcomeInfo = (code) => {
       const map = {
@@ -2133,12 +2114,151 @@
             </div>
           </div>
           <div class="xcr-rc-footer">
-            <span class="xcr-rc-after">${isEn ? 'Post ' : '赛后 '}<strong>${Number(m.rating_after || 1200).toFixed(1)}</strong></span>
+            <span class="xcr-rc-after">${isEn ? 'Pts ' : '积分 '}<strong>${Number(m.rating_after || 1200).toFixed(1)}</strong></span>
             ${deltaBadge}
           </div>
         </a>
       `;
     };
+
+    const teamMapById = new Map(teams.map((t) => [Number(t.id), t]));
+    const activeMonthByTeam = new Map();
+
+    function buildSingleTeamChartHtml(team, selectedMonthIdx) {
+      const ranksArr = Array.isArray(team.monthly_ranks) ? team.monthly_ranks : [];
+      const ptsArr = Array.isArray(team.monthly_points) ? team.monthly_points : [];
+      const hasAnyPoint = months.length > 0 && ranksArr.some((r) => r !== null && r !== undefined);
+      if (!hasAnyPoint) {
+        return `<div class="xcr-expand-empty">${isEn ? 'No monthly ranking history yet' : '暂无月度历史排名记录'}</div>`;
+      }
+
+      const mCount = months.length;
+      const svgW = Math.max(660, Math.min(1040, mCount * 54 + 110));
+      const svgH = 230;
+      const padL = 56;
+      const padR = 24;
+      const padT = 20;
+      const padB = 38;
+      const plotW = svgW - padL - padR;
+      const plotH = svgH - padT - padB;
+
+      let maxRank = totalRankedColleges;
+      for (const r of ranksArr) {
+        if (r !== null && r !== undefined && r > maxRank) maxRank = r;
+      }
+
+      const xAt = (idx) => (mCount <= 1 ? padL + plotW / 2 : padL + (idx / (mCount - 1)) * plotW);
+      const yAt = (rk) => padT + ((rk - 1) / Math.max(1, maxRank - 1)) * plotH;
+
+      let actIdx = selectedMonthIdx;
+      if (actIdx === undefined || actIdx === null || actIdx < 0 || actIdx >= mCount || ranksArr[actIdx] === null) {
+        actIdx = mCount - 1;
+        while (actIdx >= 0 && (ranksArr[actIdx] === null || ranksArr[actIdx] === undefined)) actIdx -= 1;
+      }
+      if (actIdx < 0) actIdx = 0;
+
+      const yStep = maxRank <= 8 ? 1 : 2;
+      const yGridHtml = [];
+      for (let r = 1; r <= maxRank; r++) {
+        const y = yAt(r);
+        const showLbl = r === 1 || r === maxRank || r % yStep === 0;
+        yGridHtml.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgW - padR}" y2="${y.toFixed(1)}" class="xcr-svg-grid" />`);
+        if (showLbl) {
+          yGridHtml.push(
+            `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="xcr-svg-axis-txt">${isEn ? `#${r}` : `第${r}名`}</text>`
+          );
+        }
+      }
+
+      const maxXLabels = 10;
+      const xStep = Math.max(1, Math.ceil(mCount / maxXLabels));
+      const xLabelsHtml = months
+        .map((ym, idx) => {
+          const show = idx === 0 || idx === mCount - 1 || idx % xStep === 0;
+          if (!show) return '';
+          return `<text x="${xAt(idx).toFixed(1)}" y="${svgH - 12}" text-anchor="middle" class="xcr-svg-axis-txt${idx === actIdx ? ' is-active' : ''}">${escapeHtml(ym)}</text>`;
+        })
+        .join('');
+
+      const segments = [];
+      let curSeg = [];
+      const dots = [];
+      for (let i = 0; i < mCount; i++) {
+        const rk = ranksArr[i];
+        if (rk !== null && rk !== undefined) {
+          const pt = { x: xAt(i), y: yAt(rk), idx: i, rk, pts: ptsArr[i] };
+          curSeg.push(pt);
+          dots.push(pt);
+        } else if (curSeg.length) {
+          segments.push(curSeg);
+          curSeg = [];
+        }
+      }
+      if (curSeg.length) segments.push(curSeg);
+
+      const lineColor = '#004e97';
+      const areaHtml = segments
+        .filter((seg) => seg.length >= 2)
+        .map((seg) => {
+          const baseY = (svgH - padB).toFixed(1);
+          const ptsStr = seg.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+          return `<polygon fill="rgba(0, 78, 151, 0.08)" points="${seg[0].x.toFixed(1)},${baseY} ${ptsStr} ${seg[seg.length - 1].x.toFixed(1)},${baseY}" />`;
+        })
+        .join('');
+
+      const pathHtml = segments
+        .filter((seg) => seg.length >= 2)
+        .map(
+          (seg) =>
+            `<polyline fill="none" stroke="${lineColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="${seg
+              .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+              .join(' ')}" />`
+        )
+        .join('');
+
+      const dotsHtml = dots
+        .map((p) => {
+          const isAct = p.idx === actIdx;
+          return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isAct ? 5.5 : 3.5}" fill="${lineColor}" stroke="#ffffff" stroke-width="${isAct ? 2.2 : 1.4}" />`;
+        })
+        .join('');
+
+      const crosshairHtml = `<line x1="${xAt(actIdx).toFixed(1)}" y1="${padT}" x2="${xAt(actIdx).toFixed(1)}" y2="${svgH - padB}" class="xcr-svg-crosshair" />`;
+
+      const colStep = mCount <= 1 ? plotW : plotW / (mCount - 1);
+      const hitRectsHtml = months
+        .map((ym, idx) => {
+          if (ranksArr[idx] === null || ranksArr[idx] === undefined) return '';
+          const cx = xAt(idx);
+          const rx = Math.max(padL, cx - colStep / 2);
+          const rw = Math.min(svgW - padR, cx + colStep / 2) - rx;
+          return `<rect x="${rx.toFixed(1)}" y="${padT}" width="${Math.max(10, rw).toFixed(1)}" height="${plotH}" fill="transparent" class="xcr-svg-hit" data-team-chart-id="${team.id}" data-team-month-idx="${idx}"><title>${escapeHtml(ym)}</title></rect>`;
+        })
+        .join('');
+
+      const actYm = months[actIdx] || '';
+      const actRank = ranksArr[actIdx];
+      const actPts = ptsArr[actIdx];
+      const statusText =
+        actRank !== null && actRank !== undefined
+          ? `${escapeHtml(actYm)} · <strong>${isEn ? `#${actRank}` : `第 ${actRank} 名`}</strong> · ${isEn ? 'Points ' : '积分 '}<strong>${Number(actPts || 1200).toFixed(1)}</strong>`
+          : escapeHtml(actYm);
+
+      return `
+        <div class="xcr-single-chart-bar">${statusText}</div>
+        <div class="xcr-chart-scroll">
+          <svg viewBox="0 0 ${svgW} ${svgH}" class="xcr-trend-svg xcr-trend-svg-single" role="img" aria-label="${escapeHtml(team.name)} ${isEn ? 'Ranking History' : '历史排名走势图'}">
+            ${yGridHtml.join('')}
+            ${crosshairHtml}
+            ${areaHtml}
+            ${pathHtml}
+            ${dotsHtml}
+            ${xLabelsHtml}
+            ${hitRectsHtml}
+          </svg>
+        </div>
+      `;
+    }
 
     const boardRowsHtml = teams.length
       ? teams
@@ -2160,14 +2280,14 @@
               : '<span class="xcr-form-empty">暂无赛果</span>';
 
             return `
-              <details class="xcr-board-acc">
+              <details class="xcr-board-acc" data-xcr-acc="${t.id}">
                 <summary class="xcr-board-row">
                   <div class="xcr-board-col-rank">
                     <span class="rank-num-badge ${rankCls}">${isRanked ? rankNum : '—'}</span>
                   </div>
                   <div class="xcr-board-col-team">
                     <img src="${escapeHtml(t.logo_url || '/assets/logo-default.svg')}" alt="${escapeHtml(t.name)}" class="xcr-board-logo" loading="lazy">
-                    <span class="xcr-board-name team-name-text">${escapeHtml(t.name)}</span>
+                    <a href="#/teams/${t.id}" class="xcr-board-name xcr-board-name-link team-name-text" data-xcr-team-link="${t.id}">${escapeHtml(t.name)}</a>
                   </div>
                   <div class="xcr-board-col-form">${formHtml}</div>
                   <div class="xcr-board-col-pts">
@@ -2176,14 +2296,19 @@
                   </div>
                 </summary>
                 <div class="xcr-board-expand">
-                  ${
-                    recentCards.length
-                      ? `<div class="xcr-recent-cards-strip">${recentCards.map(renderRecentMatchCard).join('')}</div>`
-                      : '<div class="xcr-expand-empty">该书院队暂无已计分的完赛记录</div>'
-                  }
-                  <div class="xcr-board-expand-links">
-                    <a href="#/teams/${t.id}" class="btn btn-outline btn-sm">查看球队主页 →</a>
-                    <a href="#/teams/${t.id}/ranking" class="btn btn-ghost btn-sm">完整积分流水与算法说明 →</a>
+                  <div class="xcr-expand-section">
+                    <div class="xcr-expand-sec-title">最近赛果</div>
+                    ${
+                      recentCards.length
+                        ? `<div class="xcr-recent-cards-strip" data-xcr-cards-strip="${t.id}">${recentCards.map(renderRecentMatchCard).join('')}</div>`
+                        : '<div class="xcr-expand-empty">该书院队暂无已计分的完赛记录</div>'
+                    }
+                  </div>
+                  <div class="xcr-expand-section">
+                    <div class="xcr-expand-sec-title">历史排名</div>
+                    <div class="xcr-team-chart-mount" data-team-chart-mount="${t.id}">
+                      ${buildSingleTeamChartHtml(t)}
+                    </div>
                   </div>
                 </div>
               </details>
@@ -2198,7 +2323,7 @@
           <a href="${escapeHtml(backHref)}" class="btn btn-outline btn-sm">${escapeHtml(backLabel)}</a>
         </div>
 
-        <article class="detail-card" style="margin-bottom:22px;">
+        <article class="detail-card">
           <div class="xcr-page-head">
             <h1 class="xcr-page-title">交大足协书院排名</h1>
           </div>
@@ -2210,290 +2335,52 @@
             <div class="xcr-board-col-pts">积分</div>
           </div>
 
-          <div class="xcr-board-list">
+          <div class="xcr-board-list" id="xcrBoardList">
             ${boardRowsHtml}
           </div>
-        </article>
-
-        <article class="detail-card">
-          <div class="xcr-chart-head">
-            <div>
-              <h2 class="xcr-chart-title">排名月度走势图</h2>
-              <div class="xcr-chart-sub">按月统一更新所有书院队</div>
-            </div>
-            <div class="xcr-tabs" id="xcrChartModeTabs" role="tablist">
-              <button type="button" class="xcr-tab-btn active" data-xcr-chart-mode="rank" role="tab" aria-selected="true">按排名</button>
-              <button type="button" class="xcr-tab-btn" data-xcr-chart-mode="points" role="tab" aria-selected="false">按积分</button>
-            </div>
-          </div>
-
-          ${
-            months.length && series.length
-              ? `
-                <div class="xcr-chart-scroll" id="xcrTrendChartWrap">
-                  <div id="xcrTrendChartMount"></div>
-                </div>
-                <div class="xcr-chart-month-bar" id="xcrTrendTooltip"></div>
-                <div class="xcr-chart-legend" id="xcrChartLegend">
-                  ${series
-                    .map((s, idx) => {
-                      const col = XCR_CHART_PALETTE[idx % XCR_CHART_PALETTE.length];
-                      return `
-                        <button type="button" class="xcr-legend-pill" data-chart-team="${s.team_id}">
-                          <span class="xcr-legend-swatch" style="background:${col};"></span>
-                          <span class="team-name-text">${escapeHtml(s.name)}</span>
-                        </button>
-                      `;
-                    })
-                    .join('')}
-                </div>
-              `
-              : '<p style="margin:0;color:var(--text-muted);font-size:14px;">暂无足够月度赛果数据以生成走势折线图</p>'
-          }
         </article>
       </div>
     `;
 
-    if (!months.length || !series.length) return;
+    const boardList = document.getElementById('xcrBoardList');
+    if (!boardList) return;
 
-    let chartMode = 'rank';
-    let focusedTeamId = 0;
-    let activeMonthIdx = months.length - 1;
-    const chartMount = document.getElementById('xcrTrendChartMount');
-    const tooltipMount = document.getElementById('xcrTrendTooltip');
-    const legendMount = document.getElementById('xcrChartLegend');
-    const modeTabs = document.getElementById('xcrChartModeTabs');
+    // 仅点击球队名称时直接跳转球队详情页，不触发展开/收起
+    boardList.querySelectorAll('[data-xcr-team-link]').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
+    });
 
-    function renderMonthSummary(mIdx) {
-      if (!tooltipMount || mIdx < 0 || mIdx >= months.length) return;
-      const ym = months[mIdx];
-      const rows = series
-        .map((s, idx) => ({
-          team_id: s.team_id,
-          name: getTeamDisplayName(s.name, s.name_en),
-          color: XCR_CHART_PALETTE[idx % XCR_CHART_PALETTE.length],
-          rank: s.ranks[mIdx],
-          points: s.points[mIdx],
-        }))
-        .filter((x) => x.rank !== null && x.rank !== undefined)
-        .sort((a, b) => a.rank - b.rank);
-
-      tooltipMount.innerHTML = `
-        <div class="xcr-month-bar-head">
-          <strong>${escapeHtml(ym)}</strong>
-          <span>${isEn ? 'Monthly Unified Update' : '月度统一更新快照'}</span>
-        </div>
-        <div class="xcr-month-bar-items">
-          ${
-            rows.length
-              ? rows
-                  .map(
-                    (r) => `
-                <span class="xcr-month-chip ${focusedTeamId && focusedTeamId === r.team_id ? 'is-focused' : ''}">
-                  <i class="xcr-legend-swatch" style="background:${r.color};"></i>
-                  <strong>#${r.rank}</strong>
-                  <span>${escapeHtml(r.name)}</span>
-                  <em>${Number(r.points || 1200).toFixed(1)}</em>
-                </span>
-              `
-                  )
-                  .join('')
-              : `<span style="font-size:12.5px;color:var(--text-muted);">${isEn ? 'No data' : '当月暂无数据'}</span>`
-          }
-        </div>
-      `;
-    }
-
-    function renderTrendSvg() {
-      if (!chartMount) return;
-      const mCount = months.length;
-      const svgW = Math.max(760, Math.min(1160, mCount * 58 + 120));
-      const svgH = 340;
-      const padL = 62;
-      const padR = 28;
-      const padT = 22;
-      const padB = 46;
-      const plotW = svgW - padL - padR;
-      const plotH = svgH - padT - padB;
-
-      const xAt = (idx) => (mCount <= 1 ? padL + plotW / 2 : padL + (idx / (mCount - 1)) * plotW);
-
-      let yTicks = [];
-      let yAt = () => padT + plotH / 2;
-
-      if (chartMode === 'rank') {
-        const maxRank = Math.max(
-          2,
-          series.reduce((mx, s) => {
-            for (const r of s.ranks) {
-              if (r !== null && r > mx) mx = r;
-            }
-            return mx;
-          }, series.length)
-        );
-        yAt = (rk) => padT + ((rk - 1) / Math.max(1, maxRank - 1)) * plotH;
-        for (let r = 1; r <= maxRank; r++) {
-          yTicks.push({ val: r, label: isEn ? `#${r}` : `第${r}名`, y: yAt(r) });
+    // 展开某支球队时将横向最近赛果条默认滚到最右侧（最新比赛所在位置）
+    boardList.querySelectorAll('[data-xcr-acc]').forEach((acc) => {
+      acc.addEventListener('toggle', () => {
+        if (!acc.open) return;
+        const tid = acc.getAttribute('data-xcr-acc');
+        const strip = acc.querySelector(`[data-xcr-cards-strip="${tid}"]`);
+        if (strip) {
+          strip.scrollLeft = strip.scrollWidth;
         }
-      } else {
-        let minP = 1200;
-        let maxP = 1200;
-        for (const s of series) {
-          for (const p of s.points) {
-            if (p !== null && p !== undefined) {
-              if (p < minP) minP = p;
-              if (p > maxP) maxP = p;
-            }
-          }
-        }
-        const span = Math.max(40, maxP - minP);
-        const step = span <= 100 ? 20 : span <= 220 ? 40 : span <= 400 ? 50 : 100;
-        const yMin = Math.floor((minP - step * 0.4) / step) * step;
-        const yMax = Math.ceil((maxP + step * 0.4) / step) * step;
-        yAt = (pt) => padT + ((yMax - pt) / Math.max(1, yMax - yMin)) * plotH;
-        for (let v = yMin; v <= yMax + 0.01; v += step) {
-          yTicks.push({ val: v, label: String(Math.round(v)), y: yAt(v), isBase: Math.round(v) === 1200 });
-        }
+      });
+    });
+
+    // 单队历史排名月度折线图悬停/点击交互
+    const handleSingleChartHit = (e) => {
+      const rect = e.target.closest('[data-team-month-idx]');
+      if (!rect) return;
+      const tid = Number(rect.getAttribute('data-team-chart-id'));
+      const mIdx = parseInt(rect.getAttribute('data-team-month-idx'), 10);
+      if (!tid || Number.isNaN(mIdx)) return;
+      if (activeMonthByTeam.get(tid) === mIdx) return;
+      activeMonthByTeam.set(tid, mIdx);
+      const team = teamMapById.get(tid);
+      const mount = boardList.querySelector(`[data-team-chart-mount="${tid}"]`);
+      if (team && mount) {
+        mount.innerHTML = buildSingleTeamChartHtml(team, mIdx);
       }
-
-      const gridHtml = yTicks
-        .map(
-          (tk) => `
-          <line x1="${padL}" y1="${tk.y.toFixed(1)}" x2="${svgW - padR}" y2="${tk.y.toFixed(1)}" class="xcr-svg-grid${tk.isBase ? ' is-base' : ''}" />
-          <text x="${padL - 10}" y="${(tk.y + 4).toFixed(1)}" text-anchor="end" class="xcr-svg-axis-txt">${escapeHtml(tk.label)}</text>
-        `
-        )
-        .join('');
-
-      const maxXLabels = 11;
-      const xStep = Math.max(1, Math.ceil(mCount / maxXLabels));
-      const xLabelsHtml = months
-        .map((ym, idx) => {
-          const show = idx === 0 || idx === mCount - 1 || idx % xStep === 0;
-          if (!show) return '';
-          const x = xAt(idx);
-          return `<text x="${x.toFixed(1)}" y="${svgH - 16}" text-anchor="middle" class="xcr-svg-axis-txt${idx === activeMonthIdx ? ' is-active' : ''}">${escapeHtml(ym)}</text>`;
-        })
-        .join('');
-
-      const activeX = xAt(activeMonthIdx);
-      const crosshairHtml = `<line x1="${activeX.toFixed(1)}" y1="${padT}" x2="${activeX.toFixed(1)}" y2="${svgH - padB}" class="xcr-svg-crosshair" />`;
-
-      const linesHtml = series
-        .map((s, sIdx) => {
-          const color = XCR_CHART_PALETTE[sIdx % XCR_CHART_PALETTE.length];
-          const isDimmed = focusedTeamId > 0 && focusedTeamId !== s.team_id;
-          const isFocused = focusedTeamId > 0 && focusedTeamId === s.team_id;
-          const vals = chartMode === 'rank' ? s.ranks : s.points;
-
-          // 按连续非空月份切分折线段
-          const segments = [];
-          let curSeg = [];
-          const dots = [];
-          for (let i = 0; i < mCount; i++) {
-            const v = vals[i];
-            if (v !== null && v !== undefined) {
-              const pt = { x: xAt(i), y: yAt(v), idx: i };
-              curSeg.push(pt);
-              dots.push(pt);
-            } else if (curSeg.length) {
-              segments.push(curSeg);
-              curSeg = [];
-            }
-          }
-          if (curSeg.length) segments.push(curSeg);
-
-          const pathHtml = segments
-            .filter((seg) => seg.length >= 2)
-            .map(
-              (seg) =>
-                `<polyline fill="none" stroke="${color}" stroke-width="${isFocused ? 3.4 : 2.3}" stroke-linecap="round" stroke-linejoin="round" points="${seg
-                  .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
-                  .join(' ')}" />`
-            )
-            .join('');
-
-          const dotsHtml = dots
-            .map((p) => {
-              const isAct = p.idx === activeMonthIdx;
-              const r = isAct ? (isFocused ? 6 : 5) : isFocused ? 4 : 3;
-              return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${color}" stroke="#ffffff" stroke-width="${isAct ? 2 : 1.2}" />`;
-            })
-            .join('');
-
-          return `<g class="xcr-svg-series" style="opacity:${isDimmed ? 0.14 : 1};">${pathHtml}${dotsHtml}</g>`;
-        })
-        .join('');
-
-      const colStep = mCount <= 1 ? plotW : plotW / (mCount - 1);
-      const hitRectsHtml = months
-        .map((ym, idx) => {
-          const cx = xAt(idx);
-          const rx = Math.max(padL, cx - colStep / 2);
-          const rw = Math.min(svgW - padR, cx + colStep / 2) - rx;
-          return `<rect x="${rx.toFixed(1)}" y="${padT}" width="${Math.max(8, rw).toFixed(1)}" height="${plotH}" fill="transparent" class="xcr-svg-hit" data-chart-month-idx="${idx}"><title>${escapeHtml(ym)}</title></rect>`;
-        })
-        .join('');
-
-      chartMount.innerHTML = `
-        <svg viewBox="0 0 ${svgW} ${svgH}" class="xcr-trend-svg" role="img" aria-label="${isEn ? 'Monthly Ranking Trend Chart' : '书院月度排名走势折线图'}">
-          ${gridHtml}
-          ${crosshairHtml}
-          ${linesHtml}
-          ${xLabelsHtml}
-          ${hitRectsHtml}
-        </svg>
-      `;
-
-      renderMonthSummary(activeMonthIdx);
-    }
-
-    renderTrendSvg();
-
-    if (chartMount) {
-      const handleHit = (e) => {
-        const rect = e.target.closest('[data-chart-month-idx]');
-        if (!rect) return;
-        const nextIdx = parseInt(rect.getAttribute('data-chart-month-idx'), 10);
-        if (!Number.isNaN(nextIdx) && nextIdx !== activeMonthIdx) {
-          activeMonthIdx = nextIdx;
-          renderTrendSvg();
-        }
-      };
-      chartMount.addEventListener('mousemove', handleHit);
-      chartMount.addEventListener('click', handleHit);
-    }
-
-    if (modeTabs) {
-      modeTabs.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-xcr-chart-mode]');
-        if (!btn) return;
-        const nextMode = btn.getAttribute('data-xcr-chart-mode');
-        if (nextMode === chartMode) return;
-        chartMode = nextMode;
-        modeTabs.querySelectorAll('[data-xcr-chart-mode]').forEach((b) => {
-          const act = b === btn;
-          b.classList.toggle('active', act);
-          b.setAttribute('aria-selected', act ? 'true' : 'false');
-        });
-        renderTrendSvg();
-      });
-    }
-
-    if (legendMount) {
-      legendMount.addEventListener('click', (e) => {
-        const pill = e.target.closest('[data-chart-team]');
-        if (!pill) return;
-        const tid = Number(pill.getAttribute('data-chart-team'));
-        focusedTeamId = focusedTeamId === tid ? 0 : tid;
-        legendMount.querySelectorAll('[data-chart-team]').forEach((p) => {
-          const pTid = Number(p.getAttribute('data-chart-team'));
-          p.classList.toggle('is-active', focusedTeamId === pTid);
-          p.classList.toggle('is-dimmed', focusedTeamId > 0 && focusedTeamId !== pTid);
-        });
-        renderTrendSvg();
-      });
-    }
+    };
+    boardList.addEventListener('mousemove', handleSingleChartHit);
+    boardList.addEventListener('click', handleSingleChartHit);
   }
 
   async function renderTeamsPage(mainEl, teamFilter, onReload) {
@@ -2637,37 +2524,46 @@
             <h1 class="team-name-text" style="margin:0 0 8px;font-size:26px;font-weight:900;">${escapeHtml(t.name)}</h1>
             ${t.intro ? `<p style="margin:0;font-size:14.5px;color:var(--text-secondary);line-height:1.7;white-space:pre-line;">${escapeHtml(t.intro)}</p>` : ''}
           </div>
-          ${
-            isCollegeTeam
-              ? `<a href="#/teams/ranking" class="team-rank-panel team-rank-panel-minimal is-clickable" title="查看交大足协书院排名">
-                  <div class="team-rank-metrics">
-                    <div class="team-rank-metric">
-                      <div class="team-rank-num">${displayRank ? `第 ${displayRank} 名` : '—'}</div>
-                      <div class="team-rank-lbl">排名</div>
-                    </div>
-                    <div class="team-rank-divider"></div>
-                    <div class="team-rank-metric">
-                      <div class="team-rank-num is-pts">${Number(st.ranking_points || 1200).toFixed(1)}</div>
-                      <div class="team-rank-lbl">积分</div>
-                    </div>
-                  </div>
-                </a>`
-              : ''
-          }
         </div>
 
-        <div class="football-stat-grid">
+        ${
+          isCollegeTeam
+            ? `<div class="football-stat-grid team-xcr-stat-grid">
+                <a href="#/teams/ranking" class="football-stat-box is-clickable" title="查看交大足协书院排名">
+                  <div class="football-stat-val">${displayRank ? `第 ${displayRank} 名` : '—'}</div>
+                  <div class="football-stat-label">当前排名</div>
+                </a>
+                <a href="#/teams/ranking" class="football-stat-box is-clickable" style="border-top-color:#d97706;" title="查看交大足协书院排名">
+                  <div class="football-stat-val" style="color:#b45309;">${Number(st.ranking_points || 1200).toFixed(1)}</div>
+                  <div class="football-stat-label">当前积分</div>
+                </a>
+                <div class="football-stat-box" style="border-top-color:#15803d;">
+                  <div class="football-stat-val" style="color:#15803d;">${st.highest_rank ? `第 ${st.highest_rank} 名` : '—'}</div>
+                  <div class="football-stat-label">最高排名</div>
+                </div>
+                <div class="football-stat-box" style="border-top-color:#dc2626;">
+                  <div class="football-stat-val" style="color:#dc2626;">${st.lowest_rank ? `第 ${st.lowest_rank} 名` : '—'}</div>
+                  <div class="football-stat-label">最低排名</div>
+                </div>
+                <div class="football-stat-box" style="border-top-color:#0284c7;">
+                  <div class="football-stat-val" style="color:#0369a1;">${st.average_rank ? Number(st.average_rank).toFixed(1) : '—'}</div>
+                  <div class="football-stat-label">平均排名</div>
+                </div>
+              </div>`
+            : ''
+        }
+
+        <div class="football-stat-grid team-detail-stat-grid">
           <a href="#/teams/${t.id}/honors" class="football-stat-box is-clickable" style="border-top-color:#d97706;" title="点击查看历史荣誉详情">
             <div class="football-stat-val" style="color:#b45309;">${st.honors_count || 0}</div>
             <div class="football-stat-label">荣誉数量</div>
-            <div class="football-stat-hint">查看详情 →</div>
           </a>
           <div class="football-stat-box">
             <div class="football-stat-val">${st.played || 0}</div>
             <div class="football-stat-label">历史场次</div>
           </div>
           <div class="football-stat-box" style="border-top-color:#15803d;">
-            <div class="football-stat-val" style="font-size:21px;">${st.wins || 0}胜 ${st.draws || 0}平 ${st.losses || 0}负</div>
+            <div class="football-stat-val is-compact-val">${st.wins || 0}胜 ${st.draws || 0}平 ${st.losses || 0}负</div>
             <div class="football-stat-label">总战绩</div>
           </div>
           <div class="football-stat-box" style="border-top-color:#0284c7;">
@@ -2675,8 +2571,8 @@
             <div class="football-stat-label">胜率</div>
           </div>
           <div class="football-stat-box">
-            <div class="football-stat-val" style="font-size:21px;">${st.goals_for || 0} / ${st.goals_against || 0}</div>
-            <div class="football-stat-label">进球 / 失球（净胜 ${(st.goal_diff || 0) >= 0 ? `+${st.goal_diff || 0}` : st.goal_diff}）</div>
+            <div class="football-stat-val is-compact-val">${st.goals_for || 0} / ${st.goals_against || 0}</div>
+            <div class="football-stat-label">进球 / 失球</div>
           </div>
           <div class="football-stat-box">
             <div class="football-stat-val">${st.players_count || 0}</div>
@@ -2897,68 +2793,6 @@
       `;
     };
 
-    const formulaCardsHtml = isEn
-      ? `
-        <div class="ranking-formula-box">
-          <div class="ranking-formula-title">1. Core Formula (Base 1200)</div>
-          <p class="ranking-formula-desc">
-            Every college team starts at <strong>1200.0</strong> from its first recorded official match and updates match-by-match:
-            <code>P = P_before + I × G × (W - We)</code>, where <code>We = 1 / (10^(-dr/400) + 1)</code> and <code>dr</code> is the pre-match rating gap.
-          </p>
-        </div>
-        <div class="ranking-formula-box">
-          <div class="ranking-formula-title">2. Match Importance Weight (I)</div>
-          <p class="ranking-formula-desc">
-            <strong>Spring / Autumn League</strong>: Group <code>30</code> · R16/QF <code>40</code> · SF/3rd <code>45</code> · Grand Final <code>50</code>.<br>
-            <strong>Freshmen Cup</strong>: Group <code>15</code> · Knockout <code>20</code> · Final <code>25</code>. <strong>Other Events</strong>: Group <code>10</code> · Knockout <code>15</code>. Hometown &amp; Women's events are excluded.
-          </p>
-        </div>
-        <div class="ranking-formula-box">
-          <div class="ranking-formula-title">3. Result (W), PSO &amp; GD Cap (G)</div>
-          <p class="ranking-formula-desc">
-            Normal time: Win <code>1.0</code> · Draw <code>0.5</code> · Loss <code>0</code>. Penalty shoot-out (FIFA rule): Winner <code>0.75</code> · Loser <code>0.50</code>.<br>
-            Normal-time goal-difference multiplier <code>G</code>: 1 goal <code>1.00</code> · 2 goals <code>1.20</code> · 3 goals <code>1.35</code> · <strong>4+ goals capped at <code>1.45</code></strong>.
-          </p>
-        </div>
-        <div class="ranking-formula-box">
-          <div class="ranking-formula-title">4. Knockout Shield &amp; Seasonal Reversion</div>
-          <p class="ranking-formula-desc">
-            In Spring/Autumn League &amp; Freshmen Cup knockouts, FIFA protection applies: if <code>W - We &lt; 0</code>, then <strong>0 points are deducted</strong>.
-            At each new academic year, ratings regress 25% toward 1200 (<code>1200 + 0.75 × (P - 1200)</code>) to mirror campus 4-year roster turnover.
-          </p>
-        </div>
-      `
-      : `
-        <div class="ranking-formula-box">
-          <div class="ranking-formula-title">1. 核心公式（统一基准分 1200）</div>
-          <p class="ranking-formula-desc">
-            所有书院队自首场完整赛果起均以 <strong>1200.0</strong> 起步，每场按时间顺序实时演进：
-            <code>P = P赛前 + I × G × (W - We)</code>，其中预期胜率 <code>We = 1 / (10^(-dr/400) + 1)</code>，<code>dr</code> 为双方赛前分差，赢强队加分多、爆冷回报高。
-          </p>
-        </div>
-        <div class="ranking-formula-box">
-          <div class="ranking-formula-title">2. 赛事重要性权重（I）</div>
-          <p class="ranking-formula-desc">
-            <strong>春/秋联赛</strong>：小组赛 <code>30</code> · 1/8与1/4决赛 <code>40</code> · 半决赛与三四名 <code>45</code> · 总决赛 <code>50</code>；<br>
-            <strong>新生杯</strong>：小组赛 <code>15</code> · 淘汰赛 <code>20</code> · 总决赛 <code>25</code>；<strong>其他赛事</strong>：常规 <code>10</code> · 淘汰 <code>15</code>；老乡杯与女足赛事不计入 XCR。
-          </p>
-        </div>
-        <div class="ranking-formula-box">
-          <div class="ranking-formula-title">3. 赛果 W、点球规则与 4 球封顶系数 G</div>
-          <p class="ranking-formula-desc">
-            常规时间：胜 <code>1.0</code> · 平 <code>0.5</code> · 负 <code>0</code>；点球大战沿用 FIFA 规则：点胜 <code>0.75</code> · 点负 <code>0.50</code>。<br>
-            常规分胜负按净胜球乘以系数 <code>G</code>：1球 <code>1.00</code> · 2球 <code>1.20</code> · 3球 <code>1.35</code> · <strong>4球及以上封顶 <code>1.45</code></strong>（杜绝刷净胜球）。
-          </p>
-        </div>
-        <div class="ranking-formula-box">
-          <div class="ranking-formula-title">4. FIFA 淘汰赛保护与跨学年换血回归</div>
-          <p class="ranking-formula-desc">
-            春/秋联赛与新生杯淘汰赛阶段沿用 FIFA 保护条款：若 <code>W - We &lt; 0</code> 则本场<strong>扣 0 分</strong>（出线不吃亏）；<br>
-            每进入新学年，积分执行 25% 均值回归 <code>1200 + 0.75 × (P - 1200)</code>，贴合高校本科四年换血周期。
-          </p>
-        </div>
-      `;
-
     const INITIAL_LEDGER_ROWS = 20;
     const initLedger = ledger.slice(0, INITIAL_LEDGER_ROWS);
     const remainLedger = ledger.length - initLedger.length;
@@ -2973,29 +2807,21 @@
           <img src="${escapeHtml(t.logo_url || '/assets/logo-default.svg')}" alt="${escapeHtml(t.name)}" class="team-hero-logo">
           <div style="flex:1;min-width:220px;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-              <span class="badge badge-blue">交大足协书院排名（XCR）</span>
-              <span class="xcr-algo-tag">XJTUFA-SUM</span>
+              <span class="badge badge-blue">交大足协书院排名</span>
             </div>
             <h1 style="margin:0 0 6px;font-size:25px;font-weight:900;color:var(--xjtu-blue-dark);"><span class="team-name-text">${escapeHtml(t.name)}</span> · XCR 实力积分详情</h1>
             ${
               isCollegeTeam
                 ? `<div style="font-size:14px;color:var(--text-secondary);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;">
-                    <span>${isEn ? 'Current XCR Rank: ' : '当前 XCR 排名：'}<strong>${displayRank ? (isEn ? `#${displayRank}` : `第 ${displayRank} 名`) : (isEn ? 'Unranked' : '暂未上榜')}</strong>${displayTotal ? (isEn ? ` (of ${displayTotal})` : `（共 ${displayTotal} 队）`) : ''}</span>
-                    <span>${isEn ? 'Current XCR: ' : '当前 XCR 积分：'}<strong style="color:#b45309;font-size:16px;">${Number(st.ranking_points || 1200).toFixed(1)}${isEn ? ' pts' : ' 分'}</strong></span>
+                    <span>${isEn ? 'Current Rank: ' : '当前排名：'}<strong>${displayRank ? (isEn ? `#${displayRank}` : `第 ${displayRank} 名`) : (isEn ? 'Unranked' : '暂未上榜')}</strong>${displayTotal ? (isEn ? ` (of ${displayTotal})` : `（共 ${displayTotal} 队）`) : ''}</span>
+                    <span>${isEn ? 'Current Points: ' : '当前积分：'}<strong style="color:#b45309;font-size:16px;">${Number(st.ranking_points || 1200).toFixed(1)}${isEn ? ' pts' : ' 分'}</strong></span>
                     ${ratedCount > 0 ? `<span>${isEn ? 'Peak: ' : '历史峰值：'}<strong>${Number(st.ranking_peak || 1200).toFixed(1)}</strong></span>` : ''}
                     <span>${isEn ? 'Rated Matches: ' : '计分场次：'}<strong>${ratedCount}</strong></span>
                   </div>`
-                : `<div style="font-size:14px;color:var(--text-secondary);">交大足协书院排名（XCR）基于 XJTUFA-SUM 算法，仅面向书院足球队统计，老乡杯足球队不参与该积分体系。</div>`
+                : `<div style="font-size:14px;color:var(--text-secondary);">交大足协书院排名仅面向书院足球队统计，老乡杯足球队不参与该积分体系。</div>`
             }
           </div>
         </div>
-
-        <article class="detail-card" style="margin-bottom:20px;">
-          <h2 style="margin:0 0 14px;font-size:19px;color:var(--xjtu-blue-dark);">XJTUFA-SUM 算法说明</h2>
-          <div class="ranking-formula-grid">
-            ${formulaCardsHtml}
-          </div>
-        </article>
 
         ${
           isCollegeTeam
@@ -3243,7 +3069,7 @@
                         ${renderPlayerRoleBadges({ isSpecial: s.is_special_athlete })}
                         <span class="badge ${isRetired ? 'badge-gray' : 'badge-green'}" style="font-size:10px;padding:1px 6px;flex-shrink:0;">${escapeHtml(s.career_status || '现役')}</span>
                       </div>
-                      <div class="sidebar-rank-meta team-name-text" style="opacity:.8;">${escapeHtml(s.team_name || '西交大足协')}</div>
+                      <div class="sidebar-rank-meta team-name-text" style="opacity:.8;">${escapeHtml(s.team_name || '交大足协')}</div>
                     </div>
                     <div class="sidebar-rank-val">${s.goals}<small>球</small></div>
                   </a>

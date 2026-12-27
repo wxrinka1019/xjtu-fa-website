@@ -746,7 +746,7 @@
                         <strong>${escapeHtml(item.title)}</strong>
                       </td>
                       <td style="text-align:center;"><span class="badge ${getNewsBadgeClass(item.category)}">${escapeHtml(item.category)}</span></td>
-                      <td style="white-space:nowrap;text-align:center;">${escapeHtml(item.author_name || '西交大足协')}</td>
+                      <td style="white-space:nowrap;text-align:center;">${escapeHtml(item.author_name || '交大足协')}</td>
                       <td style="white-space:nowrap;text-align:center;">
                         ${item.is_carousel ? '<span class="badge badge-gold">首页滚动</span>' : '<span class="badge badge-gray">未滚动</span>'}
                         <button type="button" class="btn btn-ghost btn-sm" data-toggle-carousel="${item.id}" style="margin-left:4px;padding:3px 7px;font-size:12px;">

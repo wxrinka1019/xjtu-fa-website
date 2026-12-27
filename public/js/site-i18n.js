@@ -1,5 +1,5 @@
 /* =========================================================
-   西交大足协官网 - 夜间模式（Dark Mode）与中英双语切换（i18n）模块
+   交大足协官网 - 夜间模式（Dark Mode）与中英双语切换（i18n）模块
    ========================================================= */
 (function (global) {
   const THEME_KEY = 'xjtufa_theme';
@@ -7,8 +7,18 @@
 
   const EXACT_ZH_TO_EN = {
     '精勤求学 · 敦笃励志 · 绿茵筑梦 · 以球会友': 'Diligence · Integrity · Football Dreams · Friendship',
-    '西安交通大学学生足球协会官方网站': "Xi'an Jiaotong University Student Football Association",
-    '西安交通大学学生足球协会': 'XJTU Student Football Association',
+    '西安交通大学学生足球协会官方网站': "XJTU Students' Football Association",
+    '西安交通大学学生足球协会': "XJTU Students' Football Association",
+    '© 西安交通大学学生足球协会（XJTUFA）': "© XJTU Students' Football Association (XJTUFA)",
+    '交大足协': 'XJTUFA',
+    '西交足协': 'XJTUFA',
+    '西交大足协': 'XJTUFA',
+    '交大足协官方微信公众号': 'XJTUFA Official WeChat',
+    '西交足协官方微信公众号': 'XJTUFA Official WeChat',
+    '西交大足协官方微信公众号': 'XJTUFA Official WeChat',
+    '交大足协招新交流群': 'XJTUFA Recruitment Group',
+    '西交足协招新交流群': 'XJTUFA Recruitment Group',
+    '西交大足协招新交流群': 'XJTUFA Recruitment Group',
     '首页': 'Home',
     '协会概况': 'About',
     '新闻动态': 'News',
@@ -54,16 +64,24 @@
     '交大足协书院排名（XCR）': 'XJTUFA College Ranking (XCR)',
     '交大足协书院排名': 'XJTUFA College Ranking',
     '← 返回书院排名': '← Back to College Ranking',
-    '最近赛果': 'Recent Form',
+    '最近赛果': 'Recent Results',
+    '历史排名': 'Ranking History',
+    '当前排名': 'Current Rank',
+    '当前积分': 'Current Points',
+    '最高排名': 'Highest Rank',
+    '最低排名': 'Lowest Rank',
+    '平均排名': 'Average Rank',
+    '进球 / 失球': 'GF / GA',
     '暂无赛果': 'No Results',
     '排名月度走势图': 'Monthly Ranking Trend',
     '按月统一更新所有书院队': 'Updated monthly for all college teams',
     '按排名': 'By Rank',
     '按积分': 'By Rating',
-    '完整积分流水与算法说明 →': 'Full Ledger & Algorithm →',
+    '完整积分流水与算法说明 →': 'Full Ledger →',
     '该书院队暂无已计分的完赛记录': 'No rated completed matches yet',
     '暂无书院足球队排名数据': 'No college ranking data yet',
     '暂无足够月度赛果数据以生成走势折线图': 'Not enough monthly match data for trend chart',
+    '交大足协书院排名仅面向书院足球队统计，老乡杯足球队不参与该积分体系。': 'XJTUFA College Ranking applies exclusively to College Teams.',
     'XCR 积分': 'XCR Rating',
     '暂未上榜': 'Unranked',
     '暂无计分比赛': 'No rated matches',
@@ -851,7 +869,7 @@
         if (document.title && !document.title.includes('XJTU')) {
           origDocTitle = document.title;
         }
-        document.title = 'XJTU Student Football Association (XJTUFA)';
+        document.title = "XJTU Students' Football Association (XJTUFA)";
       } else if (origDocTitle) {
         document.title = origDocTitle;
       }

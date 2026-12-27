@@ -686,6 +686,9 @@ function computeAllTeamStatsBundle() {
       rated_matches_count: 0,
       latest_season_delta: 0,
       latest_season_label: '',
+      highest_rank: 0,
+      lowest_rank: 0,
+      average_rank: 0,
       overall_rank: 0,
       category_rank: 0,
       category_teams_count: 0,
@@ -1375,24 +1378,39 @@ function computeAllTeamStatsBundle() {
     delete st._exact_rating;
   }
 
-  const monthlySeries = activeColleges.map((st) => ({
-    team_id: st.id,
-    name: st.name,
-    name_en: st.name_en || '',
-    logo_url: st.logo_url || '',
-    current_rank: st.category_rank,
-    current_points: st.ranking_points,
-    ranks: timelineMonths.map((ym) => {
+  // 计算每支书院队的月度排名历史及最高/最低/平均排名（按月统一快照统计）
+  const monthlySeriesByTeamId = new Map();
+  const monthlySeries = activeColleges.map((st) => {
+    const ranks = timelineMonths.map((ym) => {
       const snap = monthlySnapshots.get(ym);
       const rec = snap && snap.get(st.id);
       return rec ? rec.rank : null;
-    }),
-    points: timelineMonths.map((ym) => {
+    });
+    const points = timelineMonths.map((ym) => {
       const snap = monthlySnapshots.get(ym);
       const rec = snap && snap.get(st.id);
       return rec ? rec.points : null;
-    }),
-  }));
+    });
+    const validRanks = ranks.filter((r) => r !== null && r > 0);
+    if (!validRanks.length && st.category_rank > 0) validRanks.push(st.category_rank);
+    if (validRanks.length) {
+      st.highest_rank = Math.min(...validRanks);
+      st.lowest_rank = Math.max(...validRanks);
+      st.average_rank = roundRating1(validRanks.reduce((a, b) => a + b, 0) / validRanks.length);
+    }
+    const entry = {
+      team_id: st.id,
+      name: st.name,
+      name_en: st.name_en || '',
+      logo_url: st.logo_url || '',
+      current_rank: st.category_rank,
+      current_points: st.ranking_points,
+      ranks,
+      points,
+    };
+    monthlySeriesByTeamId.set(st.id, entry);
+    return entry;
+  });
 
   return {
     statsMap: map,
@@ -1400,6 +1418,7 @@ function computeAllTeamStatsBundle() {
       months: timelineMonths,
       series: monthlySeries,
     },
+    monthlySeriesByTeamId,
   };
 }
 
@@ -1408,7 +1427,7 @@ function getAllTeamStatsMap() {
 }
 
 function getCollegeRankingsPageData() {
-  const { statsMap, monthlyHistory } = computeAllTeamStatsBundle();
+  const { statsMap, monthlyHistory, monthlySeriesByTeamId } = computeAllTeamStatsBundle();
   const collegeList = Array.from(statsMap.values())
     .filter((st) => st.category === '书院足球队')
     .sort((a, b) => {
@@ -1422,7 +1441,8 @@ function getCollegeRankingsPageData() {
       const matchOnlyLedger = (Array.isArray(st.ranking_ledger) ? st.ranking_ledger : []).filter(
         (e) => e && e.type === 'match'
       );
-      const recentMatches = matchOnlyLedger.slice(0, 8);
+      // 最近赛果卡片按时间从左到右排列（最右侧为最新完赛场次，仅含已完赛比赛）
+      const recentMatches = matchOnlyLedger.slice(0, 8).reverse();
       const recentForm = matchOnlyLedger
         .slice(0, 5)
         .reverse()
@@ -1432,6 +1452,7 @@ function getCollegeRankingsPageData() {
           score_text: m.score_text,
           opponent_name: m.opponent_name,
         }));
+      const seriesObj = monthlySeriesByTeamId.get(st.id) || null;
       return {
         id: st.id,
         name: st.name,
@@ -1440,6 +1461,9 @@ function getCollegeRankingsPageData() {
         category_rank: st.category_rank,
         ranking_points: st.ranking_points,
         ranking_peak: st.ranking_peak || XJTUFA_SUM_BASE_RATING,
+        highest_rank: st.highest_rank || 0,
+        lowest_rank: st.lowest_rank || 0,
+        average_rank: st.average_rank || 0,
         rated_matches_count: st.rated_matches_count || 0,
         latest_season_delta: st.latest_season_delta || 0,
         played: st.played,
@@ -1448,6 +1472,8 @@ function getCollegeRankingsPageData() {
         losses: st.losses,
         recent_form: recentForm,
         recent_rated_matches: recentMatches,
+        monthly_ranks: seriesObj ? seriesObj.ranks : [],
+        monthly_points: seriesObj ? seriesObj.points : [],
       };
     });
 
@@ -2167,6 +2193,9 @@ function getTeamDetail(teamId, options = {}) {
       rated_matches_count: st.rated_matches_count || 0,
       latest_season_delta: st.latest_season_delta || 0,
       latest_season_label: st.latest_season_label || '',
+      highest_rank: st.highest_rank || 0,
+      lowest_rank: st.lowest_rank || 0,
+      average_rank: st.average_rank || 0,
       overall_rank: st.overall_rank || 0,
       category_rank: st.category_rank || 0,
       category_teams_count: st.category_teams_count || 0,

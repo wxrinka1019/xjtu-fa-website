@@ -5107,6 +5107,138 @@ a.honor-pill-other:hover {
   text-overflow: ellipsis;
 }
 
+.xcr-board-name-link {
+  text-decoration: none;
+  cursor: pointer;
+  transition: color var(--transition);
+}
+
+.xcr-board-name-link:hover {
+  color: var(--xjtu-blue) !important;
+  text-decoration: underline;
+}
+
+.xcr-expand-section + .xcr-expand-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border-color);
+}
+
+.xcr-expand-sec-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--xjtu-blue-dark);
+  margin-bottom: 10px;
+}
+
+.xcr-single-chart-bar {
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.xcr-single-chart-bar strong {
+  color: var(--xjtu-blue-dark);
+}
+
+.xcr-trend-svg-single {
+  min-width: 560px;
+}
+
+/* ================= 球队详情页双排居中放大卡片（排名 5 卡 + 战绩 6 卡） ================= */
+.team-xcr-stat-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.team-detail-stat-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.team-xcr-stat-grid .football-stat-box,
+.team-detail-stat-grid .football-stat-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 22px 10px;
+  min-height: 118px;
+}
+
+.team-xcr-stat-grid .football-stat-val,
+.team-detail-stat-grid .football-stat-val {
+  font-size: 31px;
+  font-weight: 900;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.team-detail-stat-grid .football-stat-val.is-compact-val {
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.team-xcr-stat-grid .football-stat-label,
+.team-detail-stat-grid .football-stat-label {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+
+@media (max-width: 1024px) {
+  .team-detail-stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  .team-xcr-stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .team-xcr-stat-grid .football-stat-box,
+  .team-detail-stat-grid .football-stat-box {
+    padding: 16px 8px;
+    min-height: 102px;
+  }
+  .team-xcr-stat-grid .football-stat-val,
+  .team-detail-stat-grid .football-stat-val {
+    font-size: 26px;
+  }
+  .team-detail-stat-grid .football-stat-val.is-compact-val {
+    font-size: 18px;
+  }
+  .team-xcr-stat-grid .football-stat-label,
+  .team-detail-stat-grid .football-stat-label {
+    font-size: 13.5px;
+  }
+}
+
+@media (max-width: 520px) {
+  .team-xcr-stat-grid,
+  .team-detail-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .team-xcr-stat-grid .football-stat-box:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+[data-theme="dark"] .xcr-expand-sec-title,
+[data-theme="dark"] .xcr-single-chart-bar strong {
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .xcr-board-name-link:hover {
+  color: #60a5fa !important;
+}
+
 .xcr-board-col-form {
   display: flex;
   align-items: center;

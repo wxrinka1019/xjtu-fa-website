@@ -116,7 +116,7 @@ const DEFAULT_IDENTITY_CONFIG = {
 
 const DEFAULT_SETTINGS = {
   site_name: '西安交通大学学生足球协会',
-  site_en_name: "Xi'an Jiaotong University Student Football Association",
+  site_en_name: "XJTU Students' Football Association",
   site_subtitle: '精勤求学 · 敦笃励志 · 绿茵筑梦 · 以球会友',
   logo_url: '/assets/logo-default.svg',
   name_image_url: '/assets/name-default.svg',
@@ -140,7 +140,7 @@ const DEFAULT_SETTINGS = {
 </ul>`,
   about_departments: JSON.stringify(DEFAULT_DEPARTMENTS),
   about_leadership: `<p>本届理事会由主席团及竞赛部、裁判委员会、秘书处、宣传部、外联与后勤部负责人共同组成。具体会长、副会长及各部门负责人换届公示名单请登录后台「协会与站点设置 → 协会领导」更新填写。</p>`,
-  about_identity: `<p><strong>西安交通大学学生足球协会视觉标识</strong>由协会会徽与正式多字体中文名称组成，融合交大蓝学院底色、荣誉金镶边与绿茵足球意象，体现西交大足协规范、团结、拼搏的精神风貌。</p>
+  about_identity: `<p><strong>西安交通大学学生足球协会视觉标识</strong>由协会会徽与正式多字体中文名称组成，融合交大蓝学院底色、荣誉金镶边与绿茵足球意象，体现交大足协规范、团结、拼搏的精神风貌。</p>
 <p>协会对外海报、秩序册、官方文件与宣传物料请统一使用本站展示的标准会徽与名称标识，如需修改标识释义或更换标准图样，请登录后台「协会与站点设置」操作。</p>`,
   friendly_links: JSON.stringify(DEFAULT_FRIENDLY_LINKS),
   admin_nav_labels: JSON.stringify(DEFAULT_ADMIN_NAV_LABELS),
@@ -155,9 +155,9 @@ const DEFAULT_SETTINGS = {
   recruit_link_label: '前往招新问卷',
   recruit_link_url: '',
   qr_wechat_url: '/assets/qr-placeholder.svg',
-  qr_wechat_label: '西交大足协官方微信公众号',
+  qr_wechat_label: '交大足协官方微信公众号',
   qr_group_url: '/assets/qr-placeholder.svg',
-  qr_group_label: '西交大足协招新交流群',
+  qr_group_label: '交大足协招新交流群',
   contact_address: '西安交通大学兴庆校区体育中心 / 创新港校区文体中心',
   contact_email: 'xjtufa@example.edu.cn',
   contact_extra: '',
@@ -175,7 +175,7 @@ function ensureDefaultSettings() {
     {
       key: 'recruit_desc',
       oldValue:
-        '无论你是驰骋绿茵的球员、公正严谨的裁判、热爱记录的摄影师，还是细心高效的赛事组织者，西交大足协都期待你的加入！赛事报名表可在「资料下载」栏目获取，也可扫描下方二维码关注最新动态。',
+        '无论你是驰骋绿茵的球员、公正严谨的裁判、热爱记录的摄影师，还是细心高效的赛事组织者，交大足协都期待你的加入！赛事报名表可在「资料下载」栏目获取，也可扫描下方二维码关注最新动态。',
       newValue: DEFAULT_SETTINGS.recruit_desc,
     },
     {
@@ -338,7 +338,7 @@ function seedNewsDemoIfNeeded() {
       published_at: '2026-03-18T10:00:00.000Z',
     },
     {
-      title: '【示范】西交大足协举办新学期校园足球裁判规则专题讲座与实操演练',
+      title: '【示范】交大足协举办新学期校园足球裁判规则专题讲座与实操演练',
       category: '协会要闻',
       summary:
         '裁判委员会结合最新足球竞赛规则修订要点开展案例复盘与边裁旗语实操，进一步提升校内足球赛事专业执裁水平。',
@@ -547,7 +547,7 @@ function seedInitialDataIfNeeded() {
         description: '明确协会宗旨、会员权利与义务、组织架构、理事会换届选举办法及财务公开制度。（可在后台替换为正式 PDF 文件）',
         storage_type: 'external',
         file_url: 'https://www.xjtu.edu.cn/',
-        file_name: '西交大足协章程-示范链接',
+        file_name: '交大足协章程-示范链接',
         file_ext: 'LINK',
         file_size: 0,
         external_code: '',
@@ -660,7 +660,7 @@ function seedInitialDataIfNeeded() {
       {
         academic_year: '2024-2025学年',
         event_type: '其他赛事',
-        title: '【示范】西交大足协春季校园足球裁判员培训与考核结业存档',
+        title: '【示范】交大足协春季校园足球裁判员培训与考核结业存档',
         event_date: '2025-03-30',
         campus: '兴庆校区',
         champion: '累计通过考核新晋校园裁判员 28 名',

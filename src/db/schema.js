@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS notices (
   attachments_json TEXT NOT NULL DEFAULT '[]',
   views INTEGER NOT NULL DEFAULT 0,
   author_id INTEGER,
-  author_name TEXT NOT NULL DEFAULT '西交大足协',
+  author_name TEXT NOT NULL DEFAULT '交大足协',
   published_at TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS resources (
   download_count INTEGER NOT NULL DEFAULT 0,
   is_featured INTEGER NOT NULL DEFAULT 0,
   author_id INTEGER,
-  author_name TEXT NOT NULL DEFAULT '西交大足协',
+  author_name TEXT NOT NULL DEFAULT '交大足协',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS archives (
   external_media_url TEXT NOT NULL DEFAULT '',
   is_featured INTEGER NOT NULL DEFAULT 0,
   author_id INTEGER,
-  author_name TEXT NOT NULL DEFAULT '西交大足协',
+  author_name TEXT NOT NULL DEFAULT '交大足协',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -112,7 +112,7 @@ CREATE TABLE IF NOT EXISTS news (
   is_published INTEGER NOT NULL DEFAULT 1,
   views INTEGER NOT NULL DEFAULT 0,
   author_id INTEGER,
-  author_name TEXT NOT NULL DEFAULT '西交大足协',
+  author_name TEXT NOT NULL DEFAULT '交大足协',
   published_at TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL

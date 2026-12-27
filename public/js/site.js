@@ -453,7 +453,7 @@
         <h3 class="notice-title">${escapeHtml(n.title)}</h3>
         ${n.summary ? `<p class="notice-summary">${escapeHtml(n.summary)}</p>` : ''}
         <div class="notice-meta-bottom">
-          <span>发布部门：${escapeHtml(n.author_name || '西交大足协')}</span>
+          <span>发布部门：${escapeHtml(n.author_name || '交大足协')}</span>
           <span>阅读 ${Number(n.views || 0)}</span>
           ${attachHtml}
         </div>
@@ -518,11 +518,11 @@
           <div class="qr-group">
             <div class="qr-card">
               <img src="${escapeHtml(s.qr_wechat_url || '/assets/qr-placeholder.svg')}" alt="微信公众号二维码" loading="lazy">
-              <div class="qr-card-label">${escapeHtml(s.qr_wechat_label || '西交大足协官方微信公众号')}</div>
+              <div class="qr-card-label">${escapeHtml(s.qr_wechat_label || '交大足协官方微信公众号')}</div>
             </div>
             <div class="qr-card">
               <img src="${escapeHtml(s.qr_group_url || '/assets/qr-placeholder.svg')}" alt="招新交流群二维码" loading="lazy">
-              <div class="qr-card-label">${escapeHtml(s.qr_group_label || '西交大足协招新交流群')}</div>
+              <div class="qr-card-label">${escapeHtml(s.qr_group_label || '交大足协招新交流群')}</div>
             </div>
           </div>
         </div>
@@ -694,7 +694,7 @@
               <div class="news-carousel-scrim"></div>
               <div class="container news-carousel-stage">
                 <a href="#/news" class="news-carousel-media-frame">
-                  <img src="${escapeHtml(heroImg)}" alt="西交大足协" class="news-carousel-media-img">
+                  <img src="${escapeHtml(heroImg)}" alt="交大足协" class="news-carousel-media-img">
                 </a>
                 <div class="news-carousel-info">
                   <h1 class="news-carousel-title">${escapeHtml(s.hero_title || '西安交通大学学生足球协会')}</h1>
@@ -1240,7 +1240,7 @@
           <h1 class="detail-title">${escapeHtml(item.title)}</h1>
           <div class="detail-meta-bar">
             <span>发布时间：${formatDate(item.published_at)}</span>
-            <span>作者：${escapeHtml(item.author_name || '西交大足协')}</span>
+            <span>作者：${escapeHtml(item.author_name || '交大足协')}</span>
             <span>浏览次数：${Number(item.views || 0)}</span>
           </div>
 
@@ -1361,7 +1361,7 @@
           <h1 class="detail-title">${escapeHtml(n.title)}</h1>
           <div class="detail-meta-bar">
             <span>发布时间：${formatDate(n.published_at)}</span>
-            <span>发布部门：${escapeHtml(n.author_name || '西交大足协')}</span>
+            <span>发布部门：${escapeHtml(n.author_name || '交大足协')}</span>
             <span>浏览次数：${Number(n.views || 0)}</span>
           </div>
 
