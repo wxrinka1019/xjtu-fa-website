@@ -622,6 +622,23 @@ function getXjtufaSumGdMultiplier(absGoalDiff, isPso) {
   return 1.45;
 }
 
+function getXjtufaReleaseMonthKey(timeKey) {
+  const m = String(timeKey || '').match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/);
+  if (!m || m[1] === '9999') return '';
+  let y = parseInt(m[1], 10);
+  let mo = parseInt(m[2], 10);
+  const day = m[3] ? parseInt(m[3], 10) : 15;
+  // 每月 15 日统一更新：15 日及之前的比赛计入当月 15 日榜单，16 日及之后的比赛计入次月 15 日榜单
+  if (day > 15) {
+    mo += 1;
+    if (mo > 12) {
+      mo = 1;
+      y += 1;
+    }
+  }
+  return `${y}-${String(mo).padStart(2, '0')}`;
+}
+
 function buildConsecutiveMonths(startYm, endYm) {
   const m1 = String(startYm || '').match(/^(\d{4})-(\d{2})$/);
   const m2 = String(endYm || '').match(/^(\d{4})-(\d{2})$/);
@@ -972,8 +989,7 @@ function computeAllTeamStatsBundle() {
 
       const seasonInfo = parseAcademicSeasonInfo(arch.academic_year, m.match_time || arch.event_date);
       const timeKey = normalizeMatchTimeSortKey(m.match_time) || normalizeMatchTimeSortKey(arch.event_date) || '9999-99-99 00:00';
-      const monthMatch = timeKey.match(/^(\d{4}-\d{2})/);
-      const monthKey = monthMatch && !monthMatch[1].startsWith('9999') ? monthMatch[1] : '';
+      const monthKey = getXjtufaReleaseMonthKey(timeKey);
       const matchNoNum = (() => {
         const mm = String(m.match_no || '').match(/\d+/);
         return mm ? parseInt(mm[0], 10) : 999999;
@@ -1001,10 +1017,11 @@ function computeAllTeamStatsBundle() {
     return a.match.id - b.match.id;
   });
 
-  // 生成统一按月时间轴（从最早计分比赛月份到最近计分比赛月份，每月统一更新所有活跃书院队）
+  // 生成统一按月（每月 15 日）时间轴（从最早计分更新月到最近计分更新月，每月 15 日统一更新所有活跃书院队）
   const validMonthKeys = eligibleMatches.map((e) => e.monthKey).filter(Boolean).sort();
   const timelineMonths =
     validMonthKeys.length > 0 ? buildConsecutiveMonths(validMonthKeys[0], validMonthKeys[validMonthKeys.length - 1]) : [];
+  const timelineDates = timelineMonths.map((ym) => `${ym}-15`);
   const monthlySnapshots = new Map(); // ym -> Map(teamId -> { rank, points })
 
   const h2hBySeason = new Map();
@@ -1416,6 +1433,7 @@ function computeAllTeamStatsBundle() {
     statsMap: map,
     monthlyHistory: {
       months: timelineMonths,
+      dates: timelineDates,
       series: monthlySeries,
     },
     monthlySeriesByTeamId,
@@ -1441,8 +1459,8 @@ function getCollegeRankingsPageData() {
       const matchOnlyLedger = (Array.isArray(st.ranking_ledger) ? st.ranking_ledger : []).filter(
         (e) => e && e.type === 'match'
       );
-      // 最近赛果卡片按时间从左到右排列（最右侧为最新完赛场次，仅含已完赛比赛）
-      const recentMatches = matchOnlyLedger.slice(0, 8).reverse();
+      // 最近赛果仅显示近 5 场已完赛计分比赛，按时间从左到右排列（最右侧为最新比赛）
+      const recentMatches = matchOnlyLedger.slice(0, 5).reverse();
       const recentForm = matchOnlyLedger
         .slice(0, 5)
         .reverse()

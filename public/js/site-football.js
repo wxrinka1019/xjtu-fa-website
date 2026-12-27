@@ -2057,16 +2057,16 @@
     mainEl.innerHTML = '<div class="loading-box">正在加载书院排名榜单...</div>';
     const data = await apiFetch('/api/public/teams/rankings');
     const teams = Array.isArray(data.teams) ? data.teams : [];
-    const monthly = (data && data.monthly_history) || { months: [], series: [] };
+    const monthly = (data && data.monthly_history) || { months: [], dates: [], series: [] };
     const months = Array.isArray(monthly.months) ? monthly.months : [];
+    const dates =
+      Array.isArray(monthly.dates) && monthly.dates.length === months.length
+        ? monthly.dates
+        : months.map((ym) => `${ym}-15`);
     const backHref = (returnInfo && returnInfo.href) || '#/teams';
     const backLabel = (returnInfo && returnInfo.label) || '← 返回球队列表';
-    const isEn = Boolean(global.SiteI18n && global.SiteI18n.getLang() === 'en');
-
-    const totalRankedColleges = Math.max(
-      2,
-      teams.filter((t) => Number(t.category_rank || 0) > 0).length
-    );
+    const isEnNow = () => Boolean(global.SiteI18n && global.SiteI18n.getLang() === 'en');
+    const isEn = isEnNow();
 
     const outcomeInfo = (code) => {
       const map = {
@@ -2124,6 +2124,22 @@
     const teamMapById = new Map(teams.map((t) => [Number(t.id), t]));
     const rangeByTeam = new Map();
     const EN_MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const EN_MONTH_FULL = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    const EN_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const ZH_WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
     function formatChartMonthLabel(ym, enMode) {
       const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
@@ -2137,30 +2153,48 @@
       return `${yy}.${m[2]}`;
     }
 
+    function formatTooltipFullDate(dateStr, enMode) {
+      const raw = String(dateStr || '').trim();
+      const m = raw.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
+      if (!m) return raw;
+      const y = parseInt(m[1], 10);
+      const mo = parseInt(m[2], 10);
+      const d = m[3] ? parseInt(m[3], 10) : 15;
+      const dow = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
+      if (enMode) {
+        return `${EN_WEEKDAYS[dow]} ${d} ${EN_MONTH_FULL[mo - 1] || m[2]} ${y}`;
+      }
+      const mm = String(mo).padStart(2, '0');
+      const dd = String(d).padStart(2, '0');
+      return `${y}.${mm}.${dd} ${ZH_WEEKDAYS[dow]}`;
+    }
+
     function buildSingleTeamChartHtml(team, rangeKey = 'all') {
+      const enMode = isEnNow();
       const fullRanks = Array.isArray(team.monthly_ranks) ? team.monthly_ranks : [];
       const fullPts = Array.isArray(team.monthly_points) ? team.monthly_points : [];
       const totalM = months.length;
       if (!totalM || !fullRanks.length) {
-        return `<div class="xcr-expand-empty">${isEn ? 'No monthly ranking history yet' : '暂无月度历史排名记录'}</div>`;
+        return `<div class="xcr-expand-empty">${enMode ? 'No monthly ranking history yet' : '暂无月度历史排名记录'}</div>`;
       }
 
       const sliceLen =
         rangeKey === '1y' ? 12 : rangeKey === '2y' ? 24 : rangeKey === '3y' ? 36 : totalM;
       const startIdx = Math.max(0, totalM - sliceLen);
       const winMonths = months.slice(startIdx);
+      const winDates = dates.slice(startIdx);
       const ranksArr = fullRanks.slice(startIdx);
       const ptsArr = fullPts.slice(startIdx);
 
       const validRanks = ranksArr.filter((r) => r !== null && r !== undefined && r > 0);
       if (!validRanks.length) {
-        return `<div class="xcr-expand-empty">${isEn ? 'No ranking history in this period' : '该时间段内暂无历史排名记录'}</div>`;
+        return `<div class="xcr-expand-empty">${enMode ? 'No ranking history in this period' : '该时间段内暂无历史排名记录'}</div>`;
       }
 
       const mCount = winMonths.length;
       const svgW = Math.max(660, Math.min(1040, mCount * 54 + 100));
       const svgH = 228;
-      const padL = 42;
+      const padL = 28;
       const padR = 24;
       const padT = 20;
       const padB = 38;
@@ -2184,7 +2218,7 @@
         yGridHtml.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgW - padR}" y2="${y.toFixed(1)}" class="xcr-svg-grid" />`);
         if (showLbl) {
           yGridHtml.push(
-            `<text x="${padL - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="xcr-svg-axis-txt">${r}</text>`
+            `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="xcr-svg-axis-txt">${r}</text>`
           );
         }
       }
@@ -2195,7 +2229,7 @@
         .map((ym, idx) => {
           const show = idx === 0 || idx === mCount - 1 || idx % xStep === 0;
           if (!show) return '';
-          return `<text x="${xAt(idx).toFixed(1)}" y="${svgH - 12}" text-anchor="middle" class="xcr-svg-axis-txt">${escapeHtml(formatChartMonthLabel(ym, isEn))}</text>`;
+          return `<text x="${xAt(idx).toFixed(1)}" y="${svgH - 12}" text-anchor="middle" class="xcr-svg-axis-txt">${escapeHtml(formatChartMonthLabel(ym, enMode))}</text>`;
         })
         .join('');
 
@@ -2205,7 +2239,15 @@
       for (let i = 0; i < mCount; i++) {
         const rk = ranksArr[i];
         if (rk !== null && rk !== undefined && rk > 0) {
-          const pt = { x: xAt(i), y: yAt(rk), idx: i, rk, pts: ptsArr[i], ym: winMonths[i] };
+          const pt = {
+            x: xAt(i),
+            y: yAt(rk),
+            idx: i,
+            rk,
+            pts: ptsArr[i],
+            ym: winMonths[i],
+            dateStr: winDates[i] || `${winMonths[i]}-15`,
+          };
           curSeg.push(pt);
           dots.push(pt);
         } else if (curSeg.length) {
@@ -2216,15 +2258,6 @@
       if (curSeg.length) segments.push(curSeg);
 
       const lineColor = '#004e97';
-      const areaHtml = segments
-        .filter((seg) => seg.length >= 2)
-        .map((seg) => {
-          const baseY = (svgH - padB).toFixed(1);
-          const ptsStr = seg.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-          return `<polygon fill="rgba(0, 78, 151, 0.08)" points="${seg[0].x.toFixed(1)},${baseY} ${ptsStr} ${seg[seg.length - 1].x.toFixed(1)},${baseY}" />`;
-        })
-        .join('');
-
       const pathHtml = segments
         .filter((seg) => seg.length >= 2)
         .map(
@@ -2249,16 +2282,15 @@
         .map((p) => {
           const rx = Math.max(padL, p.x - colStep / 2);
           const rw = Math.min(svgW - padR, p.x + colStep / 2) - rx;
-          return `<rect x="${rx.toFixed(1)}" y="${padT}" width="${Math.max(12, rw).toFixed(1)}" height="${plotH}" fill="transparent" class="xcr-svg-hit" data-team-chart-id="${team.id}" data-team-month-idx="${p.idx}" data-tip-cx="${p.x.toFixed(1)}" data-tip-ym="${escapeHtml(p.ym)}" data-tip-rank="${p.rk}" data-tip-pts="${Number(p.pts ?? 1200).toFixed(1)}" />`;
+          return `<rect x="${rx.toFixed(1)}" y="${padT}" width="${Math.max(12, rw).toFixed(1)}" height="${plotH}" fill="transparent" class="xcr-svg-hit" data-team-chart-id="${team.id}" data-team-month-idx="${p.idx}" data-tip-cx="${p.x.toFixed(1)}" data-tip-ym="${escapeHtml(p.ym)}" data-tip-date="${escapeHtml(p.dateStr)}" data-tip-rank="${p.rk}" data-tip-pts="${Number(p.pts ?? 1200).toFixed(1)}" />`;
         })
         .join('');
 
       return `
         <div class="xcr-chart-scroll">
-          <svg viewBox="0 0 ${svgW} ${svgH}" class="xcr-trend-svg xcr-trend-svg-single" role="img" aria-label="${escapeHtml(team.name)} ${isEn ? 'Ranking History' : '历史排名走势图'}">
+          <svg viewBox="0 0 ${svgW} ${svgH}" class="xcr-trend-svg xcr-trend-svg-single" role="img" aria-label="${escapeHtml(team.name)} ${enMode ? 'Ranking History' : '历史排名走势图'}">
             ${yGridHtml.join('')}
             ${crosshairHtml}
-            ${areaHtml}
             ${pathHtml}
             ${dotsHtml}
             ${xLabelsHtml}
@@ -2276,7 +2308,7 @@
             const rankCls =
               rankNum === 1 ? 'is-gold' : rankNum === 2 ? 'is-silver' : rankNum === 3 ? 'is-bronze' : 'is-normal';
             const formList = Array.isArray(t.recent_form) ? t.recent_form : [];
-            const recentCards = Array.isArray(t.recent_rated_matches) ? t.recent_rated_matches : [];
+            const recentCards = (Array.isArray(t.recent_rated_matches) ? t.recent_rated_matches : []).slice(-5);
             const formHtml = formList.length
               ? `<div class="xcr-form-dots">${formList
                   .map((f) => {
@@ -2305,7 +2337,17 @@
                 </summary>
                 <div class="xcr-board-expand">
                   <div class="xcr-expand-section">
-                    <div class="xcr-expand-sec-title">最近赛果</div>
+                    <div class="xcr-expand-sec-bar">
+                      <div class="xcr-expand-sec-title">最近赛果</div>
+                      ${
+                        recentCards.length > 1
+                          ? `<div class="xcr-strip-nav hidden" data-xcr-strip-nav="${t.id}">
+                              <button type="button" class="xcr-strip-nav-btn" data-xcr-strip-dir="-1" data-xcr-strip-target="${t.id}" aria-label="${isEn ? 'Previous match' : '向左切换赛果'}" title="${isEn ? 'Scroll Left' : '向左切换'}">‹</button>
+                              <button type="button" class="xcr-strip-nav-btn" data-xcr-strip-dir="1" data-xcr-strip-target="${t.id}" aria-label="${isEn ? 'Next match' : '向右切换赛果'}" title="${isEn ? 'Scroll Right' : '向右切换'}">›</button>
+                            </div>`
+                          : ''
+                      }
+                    </div>
                     ${
                       recentCards.length
                         ? `<div class="xcr-recent-cards-strip" data-xcr-cards-strip="${t.id}">${recentCards.map(renderRecentMatchCard).join('')}</div>`
@@ -2313,14 +2355,12 @@
                     }
                   </div>
                   <div class="xcr-expand-section">
-                    <div class="xcr-expand-sec-head">
-                      <div class="xcr-expand-sec-title" style="margin-bottom:0;">历史排名</div>
-                      <div class="xcr-range-tabs" role="tablist">
-                        <button type="button" class="xcr-range-btn" data-team-range-id="${t.id}" data-team-range="1y" role="tab" aria-selected="false">${isEn ? '1 Year' : '1年'}</button>
-                        <button type="button" class="xcr-range-btn" data-team-range-id="${t.id}" data-team-range="2y" role="tab" aria-selected="false">${isEn ? '2 Years' : '2年'}</button>
-                        <button type="button" class="xcr-range-btn" data-team-range-id="${t.id}" data-team-range="3y" role="tab" aria-selected="false">${isEn ? '3 Years' : '3年'}</button>
-                        <button type="button" class="xcr-range-btn active" data-team-range-id="${t.id}" data-team-range="all" role="tab" aria-selected="true">${isEn ? 'All Years' : '全部年份'}</button>
-                      </div>
+                    <div class="xcr-expand-sec-title">历史排名</div>
+                    <div class="xcr-range-tabs" role="tablist">
+                      <button type="button" class="xcr-range-btn" data-team-range-id="${t.id}" data-team-range="1y" role="tab" aria-selected="false">${isEn ? '1 Year' : '1年'}</button>
+                      <button type="button" class="xcr-range-btn" data-team-range-id="${t.id}" data-team-range="2y" role="tab" aria-selected="false">${isEn ? '2 Years' : '2年'}</button>
+                      <button type="button" class="xcr-range-btn" data-team-range-id="${t.id}" data-team-range="3y" role="tab" aria-selected="false">${isEn ? '3 Years' : '3年'}</button>
+                      <button type="button" class="xcr-range-btn active" data-team-range-id="${t.id}" data-team-range="all" role="tab" aria-selected="true">${isEn ? 'All Years' : '全部年份'}</button>
                     </div>
                     <div class="xcr-team-chart-mount" data-team-chart-mount="${t.id}">
                       ${buildSingleTeamChartHtml(t, 'all')}
@@ -2371,20 +2411,62 @@
       });
     });
 
-    // 展开某支球队时将横向最近赛果条默认滚到最右侧（最新比赛所在位置）
+    function syncStripNav(tid) {
+      const strip = boardList.querySelector(`[data-xcr-cards-strip="${tid}"]`);
+      const nav = boardList.querySelector(`[data-xcr-strip-nav="${tid}"]`);
+      if (!strip || !nav) return;
+      const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
+      const hasOverflow = maxScroll > 2;
+      nav.classList.toggle('hidden', !hasOverflow);
+      if (!hasOverflow) return;
+      const prevBtn = nav.querySelector('[data-xcr-strip-dir="-1"]');
+      const nextBtn = nav.querySelector('[data-xcr-strip-dir="1"]');
+      if (prevBtn) prevBtn.disabled = strip.scrollLeft <= 2;
+      if (nextBtn) nextBtn.disabled = strip.scrollLeft >= maxScroll - 2;
+    }
+
+    // 展开某支球队时将横向最近赛果条默认滚到最右侧（最新比赛所在位置）并刷新左右切换按钮状态
     boardList.querySelectorAll('[data-xcr-acc]').forEach((acc) => {
+      const tid = acc.getAttribute('data-xcr-acc');
+      const strip = acc.querySelector(`[data-xcr-cards-strip="${tid}"]`);
+      if (strip) {
+        strip.addEventListener('scroll', () => syncStripNav(tid), { passive: true });
+      }
       acc.addEventListener('toggle', () => {
-        if (!acc.open) return;
-        const tid = acc.getAttribute('data-xcr-acc');
-        const strip = acc.querySelector(`[data-xcr-cards-strip="${tid}"]`);
-        if (strip) {
+        if (!acc.open || !strip) return;
+        requestAnimationFrame(() => {
           strip.scrollLeft = strip.scrollWidth;
-        }
+          syncStripNav(tid);
+        });
       });
     });
 
-    // 历史排名时间段切换（近1年 / 近2年 / 近3年 / 全部）
+    const onWinResize = () => {
+      if (!document.body.contains(boardList)) {
+        window.removeEventListener('resize', onWinResize);
+        return;
+      }
+      boardList.querySelectorAll('[data-xcr-acc][open]').forEach((acc) => {
+        syncStripNav(acc.getAttribute('data-xcr-acc'));
+      });
+    };
+    window.addEventListener('resize', onWinResize);
+
+    // 点击左右切换按钮滑动最近赛果卡片 + 历史排名年份快捷切换
     boardList.addEventListener('click', (e) => {
+      const navBtn = e.target.closest('[data-xcr-strip-dir]');
+      if (navBtn) {
+        const tid = navBtn.getAttribute('data-xcr-strip-target');
+        const dir = Number(navBtn.getAttribute('data-xcr-strip-dir')) || 1;
+        const strip = boardList.querySelector(`[data-xcr-cards-strip="${tid}"]`);
+        if (strip) {
+          const firstCard = strip.querySelector('.xcr-recent-card');
+          const step = firstCard ? firstCard.offsetWidth + 12 : 260;
+          strip.scrollBy({ left: dir * step, behavior: 'smooth' });
+        }
+        return;
+      }
+
       const rangeBtn = e.target.closest('[data-team-range]');
       if (!rangeBtn) return;
       const tid = Number(rangeBtn.getAttribute('data-team-range-id'));
@@ -2407,7 +2489,7 @@
       }
     });
 
-    // 跟随鼠标指针浮动提示卡片（从上到下：时间、名次、积分）+ 60fps 准星高亮
+    // 跟随鼠标指针白底黑字浮动提示卡片（从上到下：完整日期、名次、积分）+ 准星高亮
     let lastActiveSvg = null;
     function clearSvgHighlight(svg) {
       if (!svg) return;
@@ -2429,8 +2511,8 @@
       if (!floatTip) return;
       const offsetX = 14;
       const offsetY = 14;
-      const w = floatTip.offsetWidth || 128;
-      const h = floatTip.offsetHeight || 82;
+      const w = floatTip.offsetWidth || 186;
+      const h = floatTip.offsetHeight || 92;
       let left = clientX + offsetX;
       let top = clientY - h / 2;
       if (left + w + 10 > window.innerWidth) {
@@ -2452,8 +2534,10 @@
       const idx = hit.getAttribute('data-team-month-idx');
       const cx = hit.getAttribute('data-tip-cx');
       const ym = hit.getAttribute('data-tip-ym');
+      const dateStr = hit.getAttribute('data-tip-date') || (ym ? `${ym}-15` : '');
       const rk = hit.getAttribute('data-tip-rank');
       const pts = hit.getAttribute('data-tip-pts');
+      const enMode = isEnNow();
 
       if (svg) {
         const ch = svg.querySelector('[data-chart-crosshair]');
@@ -2470,16 +2554,16 @@
       }
 
       floatTip.innerHTML = `
-        <div class="xcr-ft-time">${escapeHtml(formatChartMonthLabel(ym, isEn))}</div>
-        <div class="xcr-ft-row"><span>${isEn ? 'Rank' : '名次'}</span><strong>${escapeHtml(rk)}</strong></div>
-        <div class="xcr-ft-row"><span>${isEn ? 'Points' : '积分'}</span><strong>${escapeHtml(pts)}</strong></div>
+        <div class="xcr-ft-time">${escapeHtml(formatTooltipFullDate(dateStr, enMode))}</div>
+        <div class="xcr-ft-row"><span>${enMode ? 'Rank' : '名次'}</span><strong>${escapeHtml(rk)}</strong></div>
+        <div class="xcr-ft-row"><span>${enMode ? 'Points' : '积分'}</span><strong>${escapeHtml(pts)}</strong></div>
       `;
       floatTip.classList.remove('hidden');
       positionFloatTip(clientX, clientY);
     }
 
     boardList.addEventListener('mousemove', (e) => {
-      const hit = e.target.closest('[data-tip-ym]');
+      const hit = e.target.closest('[data-tip-date]');
       if (!hit) {
         hideFloatTip();
         return;
@@ -2487,7 +2571,7 @@
       showFloatTipForHit(hit, e.clientX, e.clientY);
     });
     boardList.addEventListener('click', (e) => {
-      const hit = e.target.closest('[data-tip-ym]');
+      const hit = e.target.closest('[data-tip-date]');
       if (!hit) return;
       showFloatTipForHit(hit, e.clientX, e.clientY);
     });
