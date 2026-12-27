@@ -2009,32 +2009,51 @@
     `;
   }
 
-  /* ---------- 4. 球队一级页面（书院足球队时显示右侧球队积分排行榜，前三用金银铜底色数字 1/2/3） ---------- */
+  /* ---------- 4. 球队一级页面（书院足球队时显示右侧交大足协书院排名 XCR，前三用金银铜底色数字 1/2/3） ---------- */
   function renderTeamRankingsSidebarHtml(rankings) {
     const list = Array.isArray(rankings) ? rankings : [];
     return `
       <div class="sidebar-ranking-card">
         <div class="sidebar-ranking-head">
-          <h2 class="sidebar-ranking-title">球队积分排行榜</h2>
+          <h2 class="sidebar-ranking-title">交大足协书院排名（XCR）</h2>
+          <span class="xcr-algo-tag">XJTUFA-SUM</span>
         </div>
         ${
           list.length
             ? `<div class="sidebar-ranking-list">
                 ${list
-                  .map((r, idx) => {
-                    const displayRank = r.category_rank || idx + 1;
+                  .map((r) => {
+                    const isRanked = Number(r.category_rank || 0) > 0;
+                    const displayRank = isRanked ? Number(r.category_rank) : 0;
                     const rankCls =
-                      idx === 0 ? 'is-gold' : idx === 1 ? 'is-silver' : idx === 2 ? 'is-bronze' : 'is-normal';
-                    const rankBadge = `<span class="rank-num-badge ${rankCls}">${displayRank}</span>`;
+                      displayRank === 1
+                        ? 'is-gold'
+                        : displayRank === 2
+                        ? 'is-silver'
+                        : displayRank === 3
+                        ? 'is-bronze'
+                        : 'is-normal';
+                    const rankBadge = `<span class="rank-num-badge ${rankCls}">${isRanked ? displayRank : '—'}</span>`;
+                    const ratedCnt = Number(r.rated_matches_count || 0);
+                    const sDelta = Number(r.latest_season_delta || 0);
+                    const deltaHtml =
+                      ratedCnt > 0 && Math.abs(sDelta) >= 0.05
+                        ? `<div class="sidebar-rank-delta ${sDelta > 0 ? 'is-pos' : 'is-neg'}">${sDelta > 0 ? `+${sDelta.toFixed(1)}` : sDelta.toFixed(1)}</div>`
+                        : '';
+                    const metaText =
+                      ratedCnt > 0 ? `${ratedCnt} 场计分 · ${r.wins || 0}胜` : '暂无计分比赛';
                     return `
                       <a href="#/teams/${r.id}" class="sidebar-ranking-row">
                         <span class="sidebar-rank-pos">${rankBadge}</span>
                         <img src="${escapeHtml(r.logo_url || '/assets/logo-default.svg')}" alt="" class="sidebar-rank-logo" loading="lazy">
                         <div class="sidebar-rank-info">
                           <div class="sidebar-rank-name team-name-text">${escapeHtml(r.name)}</div>
-                          <div class="sidebar-rank-meta">${r.wins || 0}胜 · ${r.honors_count || 0} 项荣誉</div>
+                          <div class="sidebar-rank-meta">${escapeHtml(metaText)}</div>
                         </div>
-                        <div class="sidebar-rank-val">${Number(r.ranking_points || 0).toFixed(1)}<small>分</small></div>
+                        <div class="sidebar-rank-val-col">
+                          <div class="sidebar-rank-val">${Number(r.ranking_points || 1200).toFixed(1)}<small>分</small></div>
+                          ${deltaHtml}
+                        </div>
                       </a>
                     `;
                   })
@@ -2163,8 +2182,9 @@
     const t = data.item;
     const st = t.stats || {};
     const historyResults = Array.isArray(t.history_results) ? t.history_results : [];
-    const displayRank = st.category_rank || st.overall_rank || 0;
-    const displayTotal = st.category_teams_count || st.total_teams_count || 0;
+    const displayRank = Number(st.category_rank || 0);
+    const displayTotal = Number(st.category_teams_count || 0);
+    const isCollegeTeam = t.category === '书院足球队';
     const backHref = (returnInfo && returnInfo.href) || '#/teams';
     const backLabel = (returnInfo && returnInfo.label) || '← 返回球队列表';
 
@@ -2186,21 +2206,25 @@
             <h1 class="team-name-text" style="margin:0 0 8px;font-size:26px;font-weight:900;">${escapeHtml(t.name)}</h1>
             ${t.intro ? `<p style="margin:0;font-size:14.5px;color:var(--text-secondary);line-height:1.7;white-space:pre-line;">${escapeHtml(t.intro)}</p>` : ''}
           </div>
-          <a href="#/teams/${t.id}/ranking" class="team-rank-panel is-clickable" title="点击查看积分计算方式与逐届积分详情">
-            <div class="team-rank-panel-head">球队排名</div>
-            <div class="team-rank-metrics">
-              <div class="team-rank-metric">
-                <div class="team-rank-num">${displayRank ? `第 ${displayRank} 名` : '—'}</div>
-                <div class="team-rank-lbl">${escapeHtml(t.category)}${displayTotal ? `（共 ${displayTotal} 队）` : ''}</div>
-              </div>
-              <div class="team-rank-divider"></div>
-              <div class="team-rank-metric">
-                <div class="team-rank-num is-pts">${Number(st.ranking_points || 0).toFixed(1)}<small>分</small></div>
-                <div class="team-rank-lbl">赛事积分</div>
-              </div>
-            </div>
-            <div class="team-rank-sub is-link">查看积分计算与详情 →</div>
-          </a>
+          ${
+            isCollegeTeam
+              ? `<a href="#/teams/${t.id}/ranking" class="team-rank-panel is-clickable" title="点击查看 XJTUFA-SUM 积分计算方式与逐场变动流水">
+                  <div class="team-rank-panel-head">交大足协书院排名（XCR）</div>
+                  <div class="team-rank-metrics">
+                    <div class="team-rank-metric">
+                      <div class="team-rank-num">${displayRank ? `第 ${displayRank} 名` : '暂未上榜'}</div>
+                      <div class="team-rank-lbl">书院足球队${displayTotal ? `（共 ${displayTotal} 队）` : ''}</div>
+                    </div>
+                    <div class="team-rank-divider"></div>
+                    <div class="team-rank-metric">
+                      <div class="team-rank-num is-pts">${Number(st.ranking_points || 1200).toFixed(1)}<small>分</small></div>
+                      <div class="team-rank-lbl">XCR 积分</div>
+                    </div>
+                  </div>
+                  <div class="team-rank-sub is-link">查看 XJTUFA-SUM 积分详情 →</div>
+                </a>`
+              : ''
+          }
         </div>
 
         <div class="football-stat-grid">
@@ -2356,17 +2380,159 @@
     }
   }
 
-  /* ---------- 5.5 球队积分排名详情页（查看积分计算方式与逐届积分明细） ---------- */
+  /* ---------- 5.5 交大足协书院排名（XCR）积分详情页（XJTUFA-SUM 算法说明 + 逐场流水与按赛事汇总） ---------- */
   async function renderTeamRankingDetailPage(mainEl, teamId, returnInfo = null) {
-    mainEl.innerHTML = '<div class="loading-box">正在加载球队积分详情...</div>';
+    mainEl.innerHTML = '<div class="loading-box">正在加载 XCR 积分详情...</div>';
     const data = await apiFetch(`/api/public/teams/${teamId}`);
     const t = data.item;
     const st = t.stats || {};
+    const ledger = Array.isArray(t.ranking_ledger) ? t.ranking_ledger : [];
     const breakdown = Array.isArray(t.ranking_breakdown) ? t.ranking_breakdown : [];
-    const displayRank = st.category_rank || st.overall_rank || 0;
-    const displayTotal = st.category_teams_count || st.total_teams_count || 0;
+    const isCollegeTeam = t.category === '书院足球队';
+    const displayRank = Number(st.category_rank || 0);
+    const displayTotal = Number(st.category_teams_count || 0);
+    const ratedCount = Number(st.rated_matches_count || 0);
     const backHref = (returnInfo && returnInfo.href) || `#/teams/${t.id}`;
     const backLabel = (returnInfo && returnInfo.label) || `← 返回《${t.name}》`;
+    const isEn = Boolean(global.SiteI18n && global.SiteI18n.getLang() === 'en');
+
+    const formatSigned = (val, digits = 2) => {
+      const n = Number(val || 0);
+      if (Math.abs(n) < 0.005) return (0).toFixed(digits);
+      return n > 0 ? `+${n.toFixed(digits)}` : n.toFixed(digits);
+    };
+
+    const renderLedgerRow = (item) => {
+      if (item.type === 'reversion') {
+        const dNum = Number(item.delta || 0);
+        const dCls = dNum > 0.005 ? 'is-pos' : dNum < -0.005 ? 'is-neg' : 'is-zero';
+        return `
+          <tr class="xcr-reversion-row">
+            <td colspan="5">
+              <span class="xcr-rev-badge">${isEn ? 'Seasonal Reversion' : '跨学年换血回归'}</span>
+              <span>${escapeHtml(item.from_season)} → ${escapeHtml(item.to_season)}</span>
+              <span class="xcr-rev-note">${isEn ? 'Retain 75% toward 1200' : '保留 75%（向基准分 1200 回归 25%）'}</span>
+            </td>
+            <td><span class="xcr-delta-chip ${dCls}">${formatSigned(dNum, 2)}</span></td>
+            <td class="standings-pts">${Number(item.rating_after || 1200).toFixed(1)}</td>
+          </tr>
+        `;
+      }
+
+      const outMap = {
+        win: { cls: 'is-win', zh: '胜', en: 'W' },
+        loss: { cls: 'is-loss', zh: '负', en: 'L' },
+        draw: { cls: 'is-draw', zh: '平', en: 'D' },
+        pso_win: { cls: 'is-pso-win', zh: '点胜', en: 'PSO W' },
+        pso_loss: { cls: 'is-pso-loss', zh: '点负', en: 'PSO L' },
+      };
+      const om = outMap[item.outcome] || outMap.draw;
+      const dNum = Number(item.delta || 0);
+      let deltaBadge = `<span class="xcr-delta-chip is-zero">0.00</span>`;
+      if (item.ko_protected) {
+        deltaBadge = `<span class="xcr-delta-chip is-protected">${isEn ? '0.0 Protected' : '0.0 保护'}</span>`;
+      } else if (dNum > 0.005) {
+        deltaBadge = `<span class="xcr-delta-chip is-pos">+${dNum.toFixed(2)}</span>`;
+      } else if (dNum < -0.005) {
+        deltaBadge = `<span class="xcr-delta-chip is-neg">${dNum.toFixed(2)}</span>`;
+      }
+
+      const roundText = item.round_name || item.stage || '';
+      const timeShort = item.match_time ? String(item.match_time).slice(0, 10) : '';
+      return `
+        <tr>
+          <td class="st-team-col">
+            <a href="#/matches/${item.match_id}" style="font-weight:700;color:var(--xjtu-blue-dark);display:inline-block;">${escapeHtml(item.archive_title)}</a>
+            <div style="font-size:11.5px;color:var(--text-muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px;">
+              ${roundText ? `<span>${escapeHtml(roundText)}</span>` : ''}
+              ${timeShort ? `<span>${escapeHtml(timeShort)}</span>` : ''}
+            </div>
+          </td>
+          <td class="st-team-col">
+            <a href="#/teams/${item.opponent_id}" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:inherit;">
+              <img src="${escapeHtml(item.opponent_logo || '/assets/logo-default.svg')}" alt="" style="width:20px;height:20px;object-fit:contain;border-radius:3px;background:#fff;border:1px solid var(--border-color);padding:1px;">
+              <span class="team-name-text" style="font-weight:700;">${escapeHtml(item.opponent_name)}</span>
+              <span style="font-size:11.5px;color:var(--text-muted);">(${Number(item.opponent_rating_before || 1200).toFixed(1)})</span>
+            </a>
+          </td>
+          <td style="white-space:nowrap;">
+            <span class="xcr-outcome-pill ${om.cls}">${isEn ? om.en : om.zh}</span>
+            <strong style="margin-left:4px;">${escapeHtml(item.score_text)}</strong>
+            ${item.penalty_text ? `<span style="font-size:11.5px;color:var(--text-muted);margin-left:2px;">(${isEn ? 'P ' : '点 '}${escapeHtml(item.penalty_text)})</span>` : ''}
+          </td>
+          <td style="white-space:nowrap;font-size:12.5px;">${item.importance_weight} × ${Number(item.gd_multiplier || 1).toFixed(2)}</td>
+          <td style="white-space:nowrap;font-size:12.5px;">${(Number(item.expected_score || 0.5) * 100).toFixed(1)}%</td>
+          <td style="white-space:nowrap;">${deltaBadge}</td>
+          <td class="standings-pts" style="font-size:14.5px;white-space:nowrap;">${Number(item.rating_after || 1200).toFixed(1)}</td>
+        </tr>
+      `;
+    };
+
+    const formulaCardsHtml = isEn
+      ? `
+        <div class="ranking-formula-box">
+          <div class="ranking-formula-title">1. Core Formula (Base 1200)</div>
+          <p class="ranking-formula-desc">
+            Every college team starts at <strong>1200.0</strong> from its first recorded official match and updates match-by-match:
+            <code>P = P_before + I × G × (W - We)</code>, where <code>We = 1 / (10^(-dr/400) + 1)</code> and <code>dr</code> is the pre-match rating gap.
+          </p>
+        </div>
+        <div class="ranking-formula-box">
+          <div class="ranking-formula-title">2. Match Importance Weight (I)</div>
+          <p class="ranking-formula-desc">
+            <strong>Spring / Autumn League</strong>: Group <code>30</code> · R16/QF <code>40</code> · SF/3rd <code>45</code> · Grand Final <code>50</code>.<br>
+            <strong>Freshmen Cup</strong>: Group <code>15</code> · Knockout <code>20</code> · Final <code>25</code>. <strong>Other Events</strong>: Group <code>10</code> · Knockout <code>15</code>. Hometown &amp; Women's events are excluded.
+          </p>
+        </div>
+        <div class="ranking-formula-box">
+          <div class="ranking-formula-title">3. Result (W), PSO &amp; GD Cap (G)</div>
+          <p class="ranking-formula-desc">
+            Normal time: Win <code>1.0</code> · Draw <code>0.5</code> · Loss <code>0</code>. Penalty shoot-out (FIFA rule): Winner <code>0.75</code> · Loser <code>0.50</code>.<br>
+            Normal-time goal-difference multiplier <code>G</code>: 1 goal <code>1.00</code> · 2 goals <code>1.20</code> · 3 goals <code>1.35</code> · <strong>4+ goals capped at <code>1.45</code></strong>.
+          </p>
+        </div>
+        <div class="ranking-formula-box">
+          <div class="ranking-formula-title">4. Knockout Shield &amp; Seasonal Reversion</div>
+          <p class="ranking-formula-desc">
+            In Spring/Autumn League &amp; Freshmen Cup knockouts, FIFA protection applies: if <code>W - We &lt; 0</code>, then <strong>0 points are deducted</strong>.
+            At each new academic year, ratings regress 25% toward 1200 (<code>1200 + 0.75 × (P - 1200)</code>) to mirror campus 4-year roster turnover.
+          </p>
+        </div>
+      `
+      : `
+        <div class="ranking-formula-box">
+          <div class="ranking-formula-title">1. 核心公式（统一基准分 1200）</div>
+          <p class="ranking-formula-desc">
+            所有书院队自首场完整赛果起均以 <strong>1200.0</strong> 起步，每场按时间顺序实时演进：
+            <code>P = P赛前 + I × G × (W - We)</code>，其中预期胜率 <code>We = 1 / (10^(-dr/400) + 1)</code>，<code>dr</code> 为双方赛前分差，赢强队加分多、爆冷回报高。
+          </p>
+        </div>
+        <div class="ranking-formula-box">
+          <div class="ranking-formula-title">2. 赛事重要性权重（I）</div>
+          <p class="ranking-formula-desc">
+            <strong>春/秋联赛</strong>：小组赛 <code>30</code> · 1/8与1/4决赛 <code>40</code> · 半决赛与三四名 <code>45</code> · 总决赛 <code>50</code>；<br>
+            <strong>新生杯</strong>：小组赛 <code>15</code> · 淘汰赛 <code>20</code> · 总决赛 <code>25</code>；<strong>其他赛事</strong>：常规 <code>10</code> · 淘汰 <code>15</code>；老乡杯与女足赛事不计入 XCR。
+          </p>
+        </div>
+        <div class="ranking-formula-box">
+          <div class="ranking-formula-title">3. 赛果 W、点球规则与 4 球封顶系数 G</div>
+          <p class="ranking-formula-desc">
+            常规时间：胜 <code>1.0</code> · 平 <code>0.5</code> · 负 <code>0</code>；点球大战沿用 FIFA 规则：点胜 <code>0.75</code> · 点负 <code>0.50</code>。<br>
+            常规分胜负按净胜球乘以系数 <code>G</code>：1球 <code>1.00</code> · 2球 <code>1.20</code> · 3球 <code>1.35</code> · <strong>4球及以上封顶 <code>1.45</code></strong>（杜绝刷净胜球）。
+          </p>
+        </div>
+        <div class="ranking-formula-box">
+          <div class="ranking-formula-title">4. FIFA 淘汰赛保护与跨学年换血回归</div>
+          <p class="ranking-formula-desc">
+            春/秋联赛与新生杯淘汰赛阶段沿用 FIFA 保护条款：若 <code>W - We &lt; 0</code> 则本场<strong>扣 0 分</strong>（出线不吃亏）；<br>
+            每进入新学年，积分执行 25% 均值回归 <code>1200 + 0.75 × (P - 1200)</code>，贴合高校本科四年换血周期。
+          </p>
+        </div>
+      `;
+
+    const INITIAL_LEDGER_ROWS = 20;
+    const initLedger = ledger.slice(0, INITIAL_LEDGER_ROWS);
+    const remainLedger = ledger.length - initLedger.length;
 
     mainEl.innerHTML = `
       <div class="container detail-container">
@@ -2378,102 +2544,164 @@
           <img src="${escapeHtml(t.logo_url || '/assets/logo-default.svg')}" alt="${escapeHtml(t.name)}" class="team-hero-logo">
           <div style="flex:1;min-width:220px;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-              <span class="badge badge-blue">${escapeHtml(t.category)}</span>
+              <span class="badge badge-blue">交大足协书院排名（XCR）</span>
+              <span class="xcr-algo-tag">XJTUFA-SUM</span>
             </div>
-            <h1 style="margin:0 0 6px;font-size:25px;font-weight:900;color:var(--xjtu-blue-dark);"><span class="team-name-text">${escapeHtml(t.name)}</span> · 赛事积分详情</h1>
-            <div style="font-size:14px;color:var(--text-secondary);">
-              当前排名：<strong>${displayRank ? `第 ${displayRank} 名` : '—'}</strong>${displayTotal ? `（${escapeHtml(t.category)}共 ${displayTotal} 队）` : ''}
-              · 累计赛事积分：<strong style="color:#b45309;font-size:16px;">${Number(st.ranking_points || 0).toFixed(1)} 分</strong>
-              · 计分赛事：<strong>${breakdown.length}</strong> 届
-            </div>
+            <h1 style="margin:0 0 6px;font-size:25px;font-weight:900;color:var(--xjtu-blue-dark);"><span class="team-name-text">${escapeHtml(t.name)}</span> · XCR 实力积分详情</h1>
+            ${
+              isCollegeTeam
+                ? `<div style="font-size:14px;color:var(--text-secondary);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;">
+                    <span>${isEn ? 'Current XCR Rank: ' : '当前 XCR 排名：'}<strong>${displayRank ? (isEn ? `#${displayRank}` : `第 ${displayRank} 名`) : (isEn ? 'Unranked' : '暂未上榜')}</strong>${displayTotal ? (isEn ? ` (of ${displayTotal})` : `（共 ${displayTotal} 队）`) : ''}</span>
+                    <span>${isEn ? 'Current XCR: ' : '当前 XCR 积分：'}<strong style="color:#b45309;font-size:16px;">${Number(st.ranking_points || 1200).toFixed(1)}${isEn ? ' pts' : ' 分'}</strong></span>
+                    ${ratedCount > 0 ? `<span>${isEn ? 'Peak: ' : '历史峰值：'}<strong>${Number(st.ranking_peak || 1200).toFixed(1)}</strong></span>` : ''}
+                    <span>${isEn ? 'Rated Matches: ' : '计分场次：'}<strong>${ratedCount}</strong></span>
+                  </div>`
+                : `<div style="font-size:14px;color:var(--text-secondary);">交大足协书院排名（XCR）基于 XJTUFA-SUM 算法，仅面向书院足球队统计，老乡杯足球队不参与该积分体系。</div>`
+            }
           </div>
         </div>
 
         <article class="detail-card" style="margin-bottom:20px;">
-          <h2 style="margin:0 0 14px;font-size:19px;color:var(--xjtu-blue-dark);">积分计算方式</h2>
+          <h2 style="margin:0 0 14px;font-size:19px;color:var(--xjtu-blue-dark);">XJTUFA-SUM 算法说明</h2>
           <div class="ranking-formula-grid">
-            <div class="ranking-formula-box">
-              <div class="ranking-formula-title">1. 单届名次基础分</div>
-              <p class="ranking-formula-desc">
-                冠军 <strong>100</strong> 分 · 亚军 <strong>75</strong> 分 · 季军 <strong>58</strong> 分 · 殿军 <strong>48</strong> 分 · 八强 <strong>36</strong> 分 · 十六强/其他淘汰赛 <strong>24</strong> 分；
-                小组赛阶段球队按 <code>10 + (场均积分/3)×14 + 净胜球修正(-3~+4)</code> 计分（最低 8 分）。
-              </p>
-            </div>
-            <div class="ranking-formula-box">
-              <div class="ranking-formula-title">2. 胜平战绩加分</div>
-              <p class="ranking-formula-desc">
-                每胜一场加 <strong>+2.0</strong> 分，每平一场加 <strong>+0.5</strong> 分，单届赛事战绩加分上限为 <strong>+12.0</strong> 分，鼓励球队在每一场比赛中全力争胜。
-              </p>
-            </div>
-            <div class="ranking-formula-box">
-              <div class="ranking-formula-title">3. 届数几何衰减系数</div>
-              <p class="ranking-formula-desc">
-                同一系列赛事（如春季联赛、秋季联赛、新生杯等）按时间由近及远编号为第 0、1、2… 届，衰减系数为 <code>max(0.15, 0.75^届数)</code>（最新一届 100%、上一届 75%、两届前 56.3%…），真实反映球队当前竞技实力。
-              </p>
-            </div>
-            <div class="ranking-formula-box">
-              <div class="ranking-formula-title">4. 单届实得与总分汇总</div>
-              <p class="ranking-formula-desc">
-                <strong>单届实得积分 = (名次基础分 + 战绩加分) × 衰减系数</strong>。累加全部计分赛事得分即为球队总赛事积分；总分相同时依次比较历史总胜场、总净胜球与荣誉数。
-              </p>
-            </div>
+            ${formulaCardsHtml}
           </div>
         </article>
 
-        <article class="detail-card">
-          <h2 style="margin:0 0 14px;font-size:19px;color:var(--xjtu-blue-dark);">逐届赛事积分明细</h2>
-          ${
-            breakdown.length
-              ? `<div style="overflow-x:auto;">
-                  <table class="standings-table">
-                    <thead>
-                      <tr>
-                        <th class="st-team-col">赛事与学年</th>
-                        <th>系列类别</th>
-                        <th>取得名次</th>
-                        <th>战绩</th>
-                        <th>基础分</th>
-                        <th>战绩加分</th>
-                        <th>届数衰减</th>
-                        <th>实得积分</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      ${breakdown
-                        .map(
-                          (b) => `
-                        <tr>
-                          <td class="st-team-col">
-                            <a href="#/archives/${b.archive_id}" style="font-weight:700;color:var(--xjtu-blue-dark);">${escapeHtml(b.title)}</a>
-                            <div style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(b.academic_year)}</div>
-                          </td>
-                          <td><span class="badge badge-gray">${escapeHtml(b.event_type)}</span></td>
-                          <td>
-                            <span class="badge ${b.rank <= 3 ? 'badge-gold' : 'badge-blue'}">${escapeHtml(b.rank_label || b.stage_label)}</span>
-                          </td>
-                          <td>${b.wins}胜 ${b.draws}平 ${b.losses}负</td>
-                          <td>${Number(b.base_points || 0).toFixed(1)}</td>
-                          <td>+${Number(b.match_bonus || 0).toFixed(1)}</td>
-                          <td>×${Number(b.decay || 1).toFixed(2)} <span style="font-size:11px;color:var(--text-muted);">(近第${Number(b.edition_index || 0) + 1}届)</span></td>
-                          <td class="standings-pts" style="font-size:15px;">${Number(b.weighted_points || 0).toFixed(1)}</td>
-                        </tr>
-                      `
-                        )
-                        .join('')}
-                    </tbody>
-                    <tfoot>
-                      <tr>
-                        <td colspan="7" style="text-align:right;font-weight:800;padding:10px 12px;">累计赛事积分总计：</td>
-                        <td class="standings-pts" style="font-size:16px;padding:10px 8px;">${Number(st.ranking_points || 0).toFixed(1)} 分</td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>`
-              : '<p style="margin:0;color:var(--text-muted);font-size:14px;">该球队暂无已计分的完赛赛事记录</p>'
-          }
-        </article>
+        ${
+          isCollegeTeam
+            ? `<article class="detail-card">
+                <div class="xcr-ledger-head">
+                  <h2 style="margin:0;font-size:19px;color:var(--xjtu-blue-dark);">XJTUFA-SUM 积分变动明细</h2>
+                  <div class="xcr-tabs" id="xcrViewTabs" role="tablist">
+                    <button type="button" class="xcr-tab-btn active" data-xcr-tab="ledger" role="tab" aria-selected="true">逐场积分流水</button>
+                    <button type="button" class="xcr-tab-btn" data-xcr-tab="archives" role="tab" aria-selected="false">按赛事汇总</button>
+                  </div>
+                </div>
+
+                <div data-xcr-panel="ledger">
+                  ${
+                    ledger.length
+                      ? `<div style="overflow-x:auto;">
+                          <table class="standings-table xcr-ledger-table">
+                            <thead>
+                              <tr>
+                                <th class="st-team-col">赛事与轮次</th>
+                                <th class="st-team-col">对手（赛前分）</th>
+                                <th>比分</th>
+                                <th>I × G</th>
+                                <th>预期 We</th>
+                                <th>变动 ΔP</th>
+                                <th>赛后积分</th>
+                              </tr>
+                            </thead>
+                            <tbody id="xcrLedgerBody">
+                              ${initLedger.map(renderLedgerRow).join('')}
+                            </tbody>
+                            <tfoot>
+                              <tr>
+                                <td colspan="6" style="text-align:right;font-weight:800;padding:10px 12px;">当前 XCR 实力积分：</td>
+                                <td class="standings-pts" style="font-size:16px;padding:10px 8px;white-space:nowrap;">${Number(st.ranking_points || 1200).toFixed(1)} 分</td>
+                              </tr>
+                            </tfoot>
+                          </table>
+                        </div>
+                        ${
+                          remainLedger > 0
+                            ? `<div id="xcrLedgerMoreWrap" style="margin-top:14px;text-align:center;">
+                                <button type="button" class="btn btn-outline btn-sm" id="xcrLedgerMoreBtn">查看更多（还有 ${remainLedger} 条）</button>
+                              </div>`
+                            : ''
+                        }`
+                      : '<p style="margin:0;color:var(--text-muted);font-size:14px;">该书院队暂无已计分的正式完赛记录（当前保持初始基准分 1200.0）</p>'
+                  }
+                </div>
+
+                <div data-xcr-panel="archives" class="hidden">
+                  ${
+                    breakdown.length
+                      ? `<div style="overflow-x:auto;">
+                          <table class="standings-table">
+                            <thead>
+                              <tr>
+                                <th class="st-team-col">赛事与学年</th>
+                                <th>系列类别</th>
+                                <th>计分场次</th>
+                                <th>战绩</th>
+                                <th>赛前积分</th>
+                                <th>本届净变动</th>
+                                <th>赛后积分</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              ${breakdown
+                                .map((b) => {
+                                  const dNum = Number(b.rating_delta || 0);
+                                  const dCls = dNum > 0.005 ? 'is-pos' : dNum < -0.005 ? 'is-neg' : 'is-zero';
+                                  return `
+                                <tr>
+                                  <td class="st-team-col">
+                                    <a href="#/archives/${b.archive_id}" style="font-weight:700;color:var(--xjtu-blue-dark);">${escapeHtml(b.title)}</a>
+                                    <div style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(b.academic_year)}</div>
+                                  </td>
+                                  <td><span class="badge badge-gray">${escapeHtml(b.event_type)}</span></td>
+                                  <td>${b.matches_count}</td>
+                                  <td>${b.wins}胜 ${b.draws}平 ${b.losses}负</td>
+                                  <td>${Number(b.rating_start || 1200).toFixed(1)}</td>
+                                  <td><span class="xcr-delta-chip ${dCls}">${formatSigned(dNum, 2)}</span></td>
+                                  <td class="standings-pts" style="font-size:15px;">${Number(b.rating_end || 1200).toFixed(1)}</td>
+                                </tr>
+                              `;
+                                })
+                                .join('')}
+                            </tbody>
+                          </table>
+                        </div>`
+                      : '<p style="margin:0;color:var(--text-muted);font-size:14px;">暂无赛事汇总记录</p>'
+                  }
+                </div>
+              </article>`
+            : ''
+        }
       </div>
     `;
+
+    const tabBar = document.getElementById('xcrViewTabs');
+    if (tabBar) {
+      tabBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-xcr-tab]');
+        if (!btn) return;
+        const target = btn.getAttribute('data-xcr-tab');
+        tabBar.querySelectorAll('[data-xcr-tab]').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        mainEl.querySelectorAll('[data-xcr-panel]').forEach((p) => {
+          p.classList.toggle('hidden', p.getAttribute('data-xcr-panel') !== target);
+        });
+      });
+    }
+
+    const moreBtn = document.getElementById('xcrLedgerMoreBtn');
+    const bodyEl = document.getElementById('xcrLedgerBody');
+    const moreWrap = document.getElementById('xcrLedgerMoreWrap');
+    if (moreBtn && bodyEl && ledger.length > INITIAL_LEDGER_ROWS) {
+      let shown = INITIAL_LEDGER_ROWS;
+      moreBtn.addEventListener('click', () => {
+        const nextSlice = ledger.slice(shown, shown + 20);
+        if (nextSlice.length) {
+          bodyEl.insertAdjacentHTML('beforeend', nextSlice.map(renderLedgerRow).join(''));
+          shown += nextSlice.length;
+        }
+        const rem = ledger.length - shown;
+        if (rem > 0) {
+          moreBtn.textContent = isEn ? `Show More (${rem} left)` : `查看更多（还有 ${rem} 条）`;
+        } else if (moreWrap) {
+          moreWrap.innerHTML = `<span style="font-size:12.5px;color:var(--text-muted);">${isEn ? `Showing all ${ledger.length} entries` : `已展示全部 ${ledger.length} 条记录`}</span>`;
+        }
+      });
+    }
   }
 
   /* ---------- 5.6 球队历史荣誉详情页（仅保留冠亚季军统计卡片） ---------- */

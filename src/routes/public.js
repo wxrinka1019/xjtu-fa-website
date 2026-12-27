@@ -721,10 +721,14 @@ router.get('/teams', (req, res) => {
           honors_count: st ? st.honors_count : 0,
           players_count: st ? st.players_count : 0,
           ranking_points: st ? st.ranking_points : 0,
+          rated_matches_count: st ? st.rated_matches_count : 0,
+          latest_season_delta: st ? st.latest_season_delta : 0,
           overall_rank: st ? st.overall_rank : 0,
           category_rank: st ? st.category_rank : 0,
         };
       }),
+      ranking_algorithm: 'XJTUFA-SUM',
+      ranking_system: 'XCR',
       rankings,
     };
   };

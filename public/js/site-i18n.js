@@ -49,8 +49,31 @@
     '⚽ 生涯进球榜': '⚽ Career Top Scorers',
     '生涯进球榜': 'Career Top Scorers',
     '全站球员历史总进球排行': 'All-Time Goal Scorers',
-    '🏆 球队积分排行榜': 'Team Power Rankings',
-    '球队积分排行榜': 'Team Power Rankings',
+    '🏆 球队积分排行榜': 'XJTUFA College Ranking (XCR)',
+    '球队积分排行榜': 'XJTUFA College Ranking (XCR)',
+    '交大足协书院排名（XCR）': 'XJTUFA College Ranking (XCR)',
+    'XCR 积分': 'XCR Rating',
+    '暂未上榜': 'Unranked',
+    '暂无计分比赛': 'No rated matches',
+    '查看 XJTUFA-SUM 积分详情 →': 'XJTUFA-SUM Details →',
+    '· XCR 实力积分详情': '· XCR Rating Details',
+    'XJTUFA-SUM 算法说明': 'XJTUFA-SUM Algorithm',
+    'XJTUFA-SUM 积分变动明细': 'XJTUFA-SUM Rating History',
+    '逐场积分流水': 'Match Ledger',
+    '按赛事汇总': 'By Competition',
+    '赛事与轮次': 'Competition & Round',
+    '对手（赛前分）': 'Opponent (Pre)',
+    '比分': 'Score',
+    '预期 We': 'Exp. We',
+    '变动 ΔP': 'Delta ΔP',
+    '赛后积分': 'Post Rating',
+    '赛前积分': 'Pre Rating',
+    '本届净变动': 'Net Delta',
+    '计分场次': 'Rated',
+    '当前 XCR 实力积分：': 'Current XCR Rating:',
+    '交大足协书院排名（XCR）基于 XJTUFA-SUM 算法，仅面向书院足球队统计，老乡杯足球队不参与该积分体系。': 'XJTUFA College Ranking (XCR) uses the XJTUFA-SUM algorithm and applies exclusively to College Teams.',
+    '该书院队暂无已计分的正式完赛记录（当前保持初始基准分 1200.0）': 'No rated official matches yet (currently at baseline 1200.0).',
+    '暂无赛事汇总记录': 'No competition summary records yet',
     '分': ' pts',
     '按历届赛事名次与战绩随届数衰减计算': 'Weighted by tournament results with edition decay',
     '球队排名': 'Team Ranking',
@@ -532,8 +555,8 @@
     if (hometownTeamMatch) {
       return lead + `Hometown: ${translateEntityName(hometownTeamMatch[1])}` + tail;
     }
-    const h2hWinMatch = trimmed.match(/^(.+?)\s*胜$/);
-    if (h2hWinMatch && !/^\d+$/.test(h2hWinMatch[1])) {
+    const h2hWinMatch = trimmed.match(/^(.+?)\s+胜$/);
+    if (h2hWinMatch && !/^\d+$/.test(h2hWinMatch[1]) && !h2hWinMatch[1].includes('·')) {
       return lead + `${translateEntityName(h2hWinMatch[1])} Wins` + tail;
     }
     const honorArchMatch = trimmed.match(/^(?:(\d{4}-\d{4}学年|\d{4})\s+)?(.+?)\s+(冠军|亚军|季军|金靴奖|FMVP)$/);
@@ -616,6 +639,9 @@
       [/^(?:🥉 )?季军荣誉（(\d+)）$/, 'Third Place ($1)'],
       [/^(?:🏅 )?其他荣誉（(\d+)）$/, 'Other Honors ($1)'],
       [/^冠军 (\d+) 次 · 亚军 (\d+) 次 · 季军 (\d+) 次$/, '1st: $1 · 2nd: $2 · 3rd: $3'],
+      [/^(\d+) 场计分 · (\d+)胜$/, '$1 Rated · $2W'],
+      [/^查看更多（还有 (\d+) 条）$/, 'Show More ($1 left)'],
+      [/^已展示全部 (\d+) 条记录$/, 'Showing all $1 entries'],
       [/^(\d+)胜 · (\d+) 项荣誉$/, '$1W · $2 Honors'],
       [/^历届参与赛事（(\d+) 届）$/, 'Competitions Officiated ($1)'],
       [/^执裁记录（(\d+) 场）$/, 'Officiated Matches ($1)'],

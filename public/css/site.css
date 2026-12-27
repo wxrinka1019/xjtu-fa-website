@@ -4628,6 +4628,11 @@ a.honor-pill-other:hover {
   padding: 15px 18px 12px;
   background: linear-gradient(135deg, #f2f7fc 0%, #eaf3fd 100%);
   border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .sidebar-ranking-title {
@@ -4711,6 +4716,12 @@ a.honor-pill-other:hover {
   text-overflow: ellipsis;
 }
 
+.sidebar-rank-val-col {
+  text-align: right;
+  flex-shrink: 0;
+  line-height: 1.15;
+}
+
 .sidebar-rank-val {
   font-size: 15px;
   font-weight: 900;
@@ -4724,6 +4735,219 @@ a.honor-pill-other:hover {
   font-weight: 700;
   margin-left: 2px;
   color: var(--text-muted);
+}
+
+.sidebar-rank-delta {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sidebar-rank-delta.is-pos {
+  color: #15803d;
+}
+
+.sidebar-rank-delta.is-neg {
+  color: #dc2626;
+}
+
+.xcr-algo-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--xjtu-blue-soft);
+  color: var(--xjtu-blue-dark);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.xcr-ledger-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.xcr-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-muted);
+  border: 1px solid var(--border-color);
+}
+
+.xcr-tab-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.xcr-tab-btn.active {
+  background: var(--xjtu-blue);
+  color: #ffffff;
+}
+
+.xcr-delta-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.xcr-delta-chip.is-pos {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.xcr-delta-chip.is-neg {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.xcr-delta-chip.is-protected {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.xcr-delta-chip.is-zero {
+  background: #f1f5f9;
+  color: var(--text-muted);
+}
+
+.xcr-outcome-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.xcr-outcome-pill.is-win,
+.xcr-outcome-pill.is-pso-win {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.xcr-outcome-pill.is-loss {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.xcr-outcome-pill.is-draw,
+.xcr-outcome-pill.is-pso-loss {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.xcr-reversion-row td {
+  background: #f5f9ff !important;
+  border-top: 1px solid #cbdcf5;
+  border-bottom: 1px solid #cbdcf5;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.xcr-rev-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  margin-right: 8px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: var(--xjtu-blue-dark);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.xcr-rev-note {
+  margin-left: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+[data-theme="dark"] .xcr-algo-tag {
+  background: rgba(77, 163, 255, 0.18);
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .xcr-tabs {
+  background: #131e31;
+  border-color: #273b59;
+}
+
+[data-theme="dark"] .xcr-tab-btn {
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .xcr-delta-chip.is-pos,
+[data-theme="dark"] .xcr-outcome-pill.is-win,
+[data-theme="dark"] .xcr-outcome-pill.is-pso-win {
+  background: rgba(22, 163, 74, 0.24);
+  color: #86efac;
+}
+
+[data-theme="dark"] .xcr-delta-chip.is-neg,
+[data-theme="dark"] .xcr-outcome-pill.is-loss {
+  background: rgba(220, 38, 38, 0.24);
+  color: #fca5a5;
+}
+
+[data-theme="dark"] .xcr-delta-chip.is-protected {
+  background: rgba(14, 165, 233, 0.24);
+  color: #7dd3fc;
+}
+
+[data-theme="dark"] .xcr-delta-chip.is-zero {
+  background: #253652;
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .xcr-outcome-pill.is-draw,
+[data-theme="dark"] .xcr-outcome-pill.is-pso-loss {
+  background: rgba(217, 119, 6, 0.25);
+  color: #fcd34d;
+}
+
+[data-theme="dark"] .xcr-reversion-row td {
+  background: #16253b !important;
+  border-color: #2c4366;
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .xcr-rev-badge {
+  background: rgba(59, 130, 246, 0.25);
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .sidebar-rank-delta.is-pos {
+  color: #86efac;
+}
+
+[data-theme="dark"] .sidebar-rank-delta.is-neg {
+  color: #fca5a5;
 }
 
 @media (max-width: 1024px) {
