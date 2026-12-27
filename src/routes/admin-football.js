@@ -13,6 +13,10 @@ const {
 } = require('../utils/football-stats');
 const { generateOrderBookDocxBuffer } = require('../utils/order-book-docx');
 const { buildPlayerImportTemplateXlsx, parsePlayerImportXlsx } = require('../utils/player-import-xlsx');
+const {
+  runArchiveMatchesBatchImport,
+  runSingleMatchEventsBatchImport,
+} = require('../utils/match-batch-importer');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -1653,7 +1657,59 @@ router.delete('/matches/:id', (req, res) => {
   return res.json({ ok: true, message: '比赛及赛况已删除' });
 });
 
-// 添加赛况（进球、点球、失点球、乌龙球、助攻、黄牌、红牌、换人）
+// 批量快捷导入整届赛事的赛程、赛果、首发与赛况（适配足球中国 App 信息页 + 赛况长截图识图文本）
+router.post('/archives/:id/matches/batch-import', (req, res) => {
+  const archiveId = parsePositiveId(req.params.id);
+  if (!archiveId) return res.status(400).json({ error: '无效的赛事 ID' });
+  const body = req.body || {};
+  const rawText = String(body.text || '');
+  if (!rawText.trim()) {
+    return res.status(400).json({ error: '请先粘贴要导入的赛程与赛况文本' });
+  }
+  const result = runArchiveMatchesBatchImport(
+    archiveId,
+    rawText,
+    {
+      dry_run: Boolean(body.dry_run),
+      duplicate_mode: body.duplicate_mode,
+      events_mode: body.events_mode,
+      auto_create_players: body.auto_create_players !== false,
+      auto_enroll_teams: body.auto_enroll_teams !== false,
+    },
+    req.user
+  );
+  if (result.error) {
+    return res.status(result.status || 400).json({ error: result.error, ...(result.payload || {}) });
+  }
+  return res.json(result.payload);
+});
+
+// 单场比赛批量快捷导入赛况与首发（无需重复填写主客队与赛程元信息）
+router.post('/matches/:id/events/batch-import', (req, res) => {
+  const matchId = parsePositiveId(req.params.id);
+  if (!matchId) return res.status(400).json({ error: '无效的比赛 ID' });
+  const body = req.body || {};
+  const rawText = String(body.text || '');
+  if (!rawText.trim()) {
+    return res.status(400).json({ error: '请先粘贴要导入的赛况文本' });
+  }
+  const result = runSingleMatchEventsBatchImport(
+    matchId,
+    rawText,
+    {
+      dry_run: Boolean(body.dry_run),
+      events_mode: body.events_mode,
+      auto_create_players: body.auto_create_players !== false,
+    },
+    req.user
+  );
+  if (result.error) {
+    return res.status(result.status || 400).json({ error: result.error, ...(result.payload || {}) });
+  }
+  return res.json(result.payload);
+});
+
+// 添加赛况（进球、点球、失点球、乌龙球、助攻、黄牌、红牌、换人；支持球队官员红黄牌）
 router.post('/matches/:id/events', (req, res) => {
   const matchId = parsePositiveId(req.params.id);
   if (!matchId) return res.status(400).json({ error: '无效的比赛 ID' });
@@ -1681,9 +1737,12 @@ router.post('/matches/:id/events', (req, res) => {
   const extraMinute = isHalftime ? 0 : Math.min(30, Math.max(0, parseInt(body.extra_minute || '0', 10) || 0));
   const playerId = parsePositiveId(body.player_id);
   const relatedPlayerId = parsePositiveId(body.related_player_id);
-  const note = String(body.note || '').trim().slice(0, 120);
-
-  if (!playerId) {
+  let note = String(body.note || '').trim().slice(0, 120);
+  const officialLabel = String(body.official_name || '').trim().slice(0, 80);
+  const isCardType = eventType === 'yellow_card' || eventType === 'second_yellow_red' || eventType === 'red_card';
+  if (!playerId && isCardType && (officialLabel || /^官员[:：]/.test(note))) {
+    if (officialLabel && !/^官员[:：]/.test(note)) note = `官员:${officialLabel}`;
+  } else if (!playerId) {
     return res.status(400).json({ error: '请选择关联的球员' });
   }
 

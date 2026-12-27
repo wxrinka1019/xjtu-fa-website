@@ -1329,3 +1329,155 @@
   font-weight: 600;
   color: var(--text-primary);
 }
+
+/* ==================== 足球中国赛程与赛况批量快捷导入组件 ==================== */
+.bi-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #cbdcf5;
+  background: #f2f7fc;
+}
+
+.bi-textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.bi-options-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: #fafcff;
+}
+
+@media (max-width: 720px) {
+  .bi-options-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bi-inline-box {
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px dashed var(--xjtu-blue);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+}
+
+.bi-summary-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #bfd7f5;
+  background: #eef5fc;
+  font-size: 13px;
+  color: var(--xjtu-blue-dark);
+}
+
+.bi-new-players-box {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+  font-size: 12.5px;
+}
+
+.bi-new-players-box summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.bi-new-players-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.bi-match-card {
+  border: 1px solid var(--border-color);
+  border-left: 4px solid #16a34a;
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  background: #ffffff;
+}
+
+.bi-match-card.is-warn {
+  border-left-color: #d97706;
+}
+
+.bi-match-card.is-err {
+  border-left-color: #dc2626;
+  background: #fff8f8;
+}
+
+.bi-match-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.bi-match-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.bi-alert {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.bi-alert.is-err {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
+.bi-alert.is-warn {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+
+.bi-ev-details {
+  margin-top: 8px;
+}
+
+.bi-ev-details summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--xjtu-blue);
+}
+
+.bi-preview-table th,
+.bi-preview-table td {
+  padding: 5px 8px;
+  font-size: 12px;
+}

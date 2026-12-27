@@ -2,7 +2,7 @@
    交大足协管理后台 - 发布人、球队、球员与赛事竞赛中心模块
    ========================================================= */
 (function (global) {
-  const { apiFetch, escapeHtml, showToast, uploadImageWithCompress } = global.AppApi;
+  const { apiFetch, escapeHtml, showToast, copyText, uploadImageWithCompress } = global.AppApi;
 
   let ctx = null;
 
@@ -1756,7 +1756,10 @@
         <div class="panel-card">
           <div class="panel-header">
             <h2 class="panel-title">赛程（${matches.length} 场）</h2>
-            <button type="button" class="btn btn-primary btn-sm" id="addMatchBtn">+ 新增比赛</button>
+            <div class="toolbar-inline">
+              <button type="button" class="btn btn-green btn-sm" id="batchImportMatchesBtn">⚡ 批量快捷导入</button>
+              <button type="button" class="btn btn-primary btn-sm" id="addMatchBtn">+ 新增比赛</button>
+            </div>
           </div>
           ${matchGroupsHtml}
         </div>
@@ -1970,6 +1973,10 @@
     document.getElementById('compTabBracketBtn').addEventListener('click', () => reload('bracket'));
 
     if (activeSub === 'matches') {
+      document.getElementById('batchImportMatchesBtn').addEventListener('click', () =>
+        openBatchImportMatchesModal(archiveId, archive, () => reload('matches'))
+      );
+
       document.getElementById('addMatchBtn').addEventListener('click', () =>
         openMatchModal(archiveId, null, allTeams, enrolledTeams, refereesList, knockout, () => reload('matches'))
       );
@@ -3817,7 +3824,33 @@
       },
       bodyHtml: `
         <div style="padding:14px;background:#f8fbff;border:1px solid #cbdcf5;border-radius:var(--radius-md);margin-bottom:16px;">
-          <div style="font-weight:800;font-size:14px;color:var(--xjtu-blue-dark);margin-bottom:10px;">+ 录入赛况</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="font-weight:800;font-size:14px;color:var(--xjtu-blue-dark);">+ 录入赛况</div>
+            <button type="button" class="btn btn-green btn-sm" id="evToggleBatchBtn" style="padding:3px 10px;font-size:12.5px;">⚡ 批量粘贴赛况</button>
+          </div>
+
+          <div id="evBatchBox" class="bi-inline-box hidden">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <strong style="font-size:13px;color:var(--xjtu-blue-dark);">足球中国赛况快捷粘贴导入</strong>
+              <button type="button" class="btn btn-outline btn-sm" id="evCopyPromptBtn" style="padding:2px 9px;font-size:12px;">📋 复制 AI 识图提示词</button>
+            </div>
+            <textarea class="form-textarea bi-textarea" id="evBatchText" rows="6" placeholder="每行一条事件，例如：&#10;主 24 进 19 # 杨泽&#10;客 14 进 10 # MOHAMED TERENAH SHEK&#10;客 23 黄 官员:主教练 DMITRII ADAMOV&#10;客 42 换 3上 44下 # SOHEIL KESHMIRI / GALSTYAN RUBEN&#10;客 69 双黄 17 # RAKHIMBERDIEV AKBAR"></textarea>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;">
+              <select class="form-select" id="evBatchMode" style="width:170px;padding:5px 8px;font-size:12.5px;">
+                <option value="replace">替换本场现有赛况</option>
+                <option value="append">追加到现有赛况</option>
+              </select>
+              <label class="checkbox-inline" style="font-size:12.5px;">
+                <input type="checkbox" id="evBatchAutoCreate" checked> 自动为未注册球员建档
+              </label>
+              <div style="margin-left:auto;display:flex;gap:6px;">
+                <button type="button" class="btn btn-outline btn-sm" id="evBatchPreviewBtn">🔍 解析预览</button>
+                <button type="button" class="btn btn-primary btn-sm" id="evBatchCommitBtn" disabled>✅ 确认写入</button>
+              </div>
+            </div>
+            <div id="evBatchPreviewMount" style="margin-top:8px;"></div>
+          </div>
+
           <div class="form-row-3">
             <div class="form-group">
               <label class="form-label" for="evTeam">所属球队 *</label>
@@ -4023,7 +4056,456 @@
       }
     });
 
+    // 单场弹窗内的「批量粘贴赛况」交互
+    const evBatchBox = document.getElementById('evBatchBox');
+    const evBatchText = document.getElementById('evBatchText');
+    const evBatchMode = document.getElementById('evBatchMode');
+    const evBatchAutoCreate = document.getElementById('evBatchAutoCreate');
+    const evBatchPreviewMount = document.getElementById('evBatchPreviewMount');
+    const evBatchCommitBtn = document.getElementById('evBatchCommitBtn');
+    let evBatchReady = false;
+
+    document.getElementById('evToggleBatchBtn').addEventListener('click', () => {
+      evBatchBox.classList.toggle('hidden');
+      if (!evBatchBox.classList.contains('hidden')) evBatchText.focus();
+    });
+    document.getElementById('evCopyPromptBtn').addEventListener('click', async () => {
+      const ok = await copyText(ZUQIU_CHINA_AI_PROMPT);
+      showToast(ok ? '已复制足球中国 AI 识图提示词' : '复制失败，请手动复制', ok ? 'success' : 'warning');
+    });
+    const resetEvBatchReady = () => {
+      evBatchReady = false;
+      evBatchCommitBtn.disabled = true;
+    };
+    evBatchText.addEventListener('input', resetEvBatchReady);
+    evBatchMode.addEventListener('change', resetEvBatchReady);
+    evBatchAutoCreate.addEventListener('change', resetEvBatchReady);
+
+    document.getElementById('evBatchPreviewBtn').addEventListener('click', async () => {
+      const raw = evBatchText.value.trim();
+      if (!raw) return showToast('请先粘贴赛况文本', 'warning');
+      evBatchPreviewMount.innerHTML = '<div style="font-size:12.5px;color:var(--text-muted);">正在解析并匹配球员...</div>';
+      try {
+        const res = await apiFetch(`/api/admin/matches/${matchId}/events/batch-import`, {
+          method: 'POST',
+          body: {
+            text: raw,
+            dry_run: true,
+            events_mode: evBatchMode.value,
+            auto_create_players: evBatchAutoCreate.checked,
+          },
+        });
+        evBatchPreviewMount.innerHTML = renderSingleEventBatchPreviewHtml(res);
+        evBatchReady = !res.errors || res.errors.length === 0;
+        evBatchCommitBtn.disabled = !evBatchReady;
+      } catch (err) {
+        evBatchReady = false;
+        evBatchCommitBtn.disabled = true;
+        evBatchPreviewMount.innerHTML = `<div class="bi-alert is-err">${escapeHtml(err.message || '解析失败')}</div>`;
+      }
+    });
+
+    evBatchCommitBtn.addEventListener('click', async () => {
+      if (!evBatchReady) return;
+      evBatchCommitBtn.disabled = true;
+      try {
+        const res = await apiFetch(`/api/admin/matches/${matchId}/events/batch-import`, {
+          method: 'POST',
+          body: {
+            text: evBatchText.value.trim(),
+            dry_run: false,
+            events_mode: evBatchMode.value,
+            auto_create_players: evBatchAutoCreate.checked,
+          },
+        });
+        dirty = true;
+        showToast(res.message || '赛况已批量写入', 'success');
+        evBatchText.value = '';
+        evBatchPreviewMount.innerHTML = '';
+        evBatchBox.classList.add('hidden');
+        // 同步刷新本届名单映射与时间轴
+        const compLatest = await apiFetch(`/api/admin/archives/${archiveId}/competition`);
+        (compLatest.teams || []).forEach((t) => rosterMap.set(Number(t.team_id), t.players || []));
+        refreshPlayerSelects();
+        const updated = (compLatest.matches || []).find((m) => m.id === matchId);
+        if (updated) {
+          match = updated;
+          renderTimelineMount(match);
+        }
+      } catch (err) {
+        evBatchCommitBtn.disabled = false;
+        showToast(err.message || '批量写入失败', 'error');
+      }
+    });
+
     document.getElementById('evDoneBtn').addEventListener('click', ctx.closeModal);
+  }
+
+  /* ---------- 足球中国 App 赛程与赛况批量快捷导入弹窗与预览渲染 ---------- */
+  const ZUQIU_CHINA_AI_PROMPT = [
+    '请将我发送的足球中国 App「信息页」和「赛况页」长截图整理为以下固定格式，直接输出纯文本代码块（如有多场比赛，每场之间用 --- 分隔）：',
+    '',
+    '比赛: 主队名 主队比分-客队比分 客队名',
+    '轮次: （原样填写，如 淘汰赛 决赛 / 小组赛 A组第1轮）',
+    '时间: （原样填写，如 2026.12.02 星期三 12:30）',
+    '场地: （原样填写，如 东南足球场）',
+    '点球: （仅有点球大战时填写，如 4-3，否则不要写此行）',
+    '主 24 进 19 # 杨泽',
+    '客 14 进 10 # MOHAMED TERENAH SHEK',
+    '客 23 黄 官员:主教练 DMITRII ADAMOV',
+    '客 42 换 3上 44下 # SOHEIL KESHMIRI / GALSTYAN RUBEN',
+    '主 53 点 1 # 阿依别克·阿衣江',
+    '客 69 双黄 17 # RAKHIMBERDIEV AKBAR',
+    '',
+    '规则：',
+    '1. 左侧事件一律标「主」，右侧事件一律标「客」，按时间从上到下逐条输出；',
+    '2. 事件类型仅用：进、点、失点、乌龙、黄、双黄、红、换；',
+    '3. 足球中国同一卡片内同时显示「黄牌 + 双黄变一红」时，只合并输出 1 条「双黄」；',
+    '4. 球员必须优先写球衣号码，行尾用 # 附完整姓名（断行英文名请拼回正常空格格式）；换人格式为「换 换上号码上 换下号码下 # 换上姓名 / 换下姓名」；',
+    '5. 主教练/领队吃牌写成「官员:主教练 姓名」；',
+    '6. 请核对所有「进 / 点 / 对方乌龙」之和是否与比赛比分完全一致。',
+  ].join('\n');
+
+  const ZUQIU_CHINA_SAMPLE_TEXT = [
+    '比赛: 励志书院 3-2 国际教育学院',
+    '轮次: 淘汰赛 决赛',
+    '时间: 2026.12.02 星期三 12:30',
+    '场地: 东南足球场',
+    '客 14 进 10 # MOHAMED TERENAH SHEK',
+    '客 23 黄 官员:主教练 DMITRII ADAMOV',
+    '客 23 黄 10 # MOHAMED TERENAH SHEK',
+    '主 24 进 19 # 杨泽',
+    '客 30 黄 17 # RAKHIMBERDIEV AKBAR',
+    '客 35 红 8 # IBROKHIMJONOV MUKHAM',
+    '客 36 双黄 官员:主教练 DMITRII ADAMOV',
+    '客 42 换 3上 44下 # SOHEIL KESHMIRI / GALSTYAN RUBEN',
+    '主 47 换 17上 14下 # 董永飞 / 唐博伟',
+    '客 48 进 36 # ILYASS AMINY',
+    '客 51 黄 36 # ILYASS AMINY',
+    '主 52 换 18上 10下 # 肖宇轩 / 郝泽楠',
+    '主 53 点 1 # 阿依别克·阿衣江',
+    '主 60 进 1 # 阿依别克·阿衣江',
+    '客 60 换 9上 7下 # MOHAMMAD TAHA VAHEDI / NADIRBEK SERIK',
+    '客 64 换 4上 5下 # MUTTAWALLEE HAYEECHE / MEGHAOURI ABDERRAHIM',
+    '主 65 黄 18 # 肖宇轩',
+    '主 69 黄 官员:主教练 齐子昂',
+    '客 69 双黄 17 # RAKHIMBERDIEV AKBAR',
+    '客 69 双黄 36 # ILYASS AMINY',
+  ].join('\n');
+
+  const BI_EVENT_LABELS = {
+    goal: '进球',
+    penalty_goal: '打进点球',
+    penalty_miss: '失点',
+    own_goal: '乌龙',
+    yellow_card: '黄牌',
+    second_yellow_red: '双黄变一红',
+    red_card: '红牌',
+    substitution: '换人',
+  };
+
+  function renderActorMatchBadge(status) {
+    if (status === 'matched_roster') return '<span class="badge badge-green">本届名单</span>';
+    if (status === 'matched_team_auto_enroll') return '<span class="badge badge-blue">队库补录</span>';
+    if (status === 'auto_create') return '<span class="badge badge-gold">自动建档</span>';
+    if (status === 'official') return '<span class="badge badge-gray">球队官员</span>';
+    return '<span class="badge badge-red">未匹配</span>';
+  }
+
+  function renderEventsPreviewTableHtml(evList) {
+    if (!Array.isArray(evList) || !evList.length) return '';
+    return `
+      <div class="table-responsive" style="margin-top:8px;">
+        <table class="admin-table bi-preview-table">
+          <thead>
+            <tr>
+              <th>主/客</th>
+              <th>时间</th>
+              <th>类型</th>
+              <th>人员</th>
+              <th>关联</th>
+              <th>匹配状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${evList
+              .map(
+                (e) => `
+              <tr>
+                <td><span class="badge ${e.side === 'home' ? 'badge-blue' : 'badge-green'}">${e.side === 'home' ? '主' : '客'}</span></td>
+                <td style="font-weight:700;">${escapeHtml(e.minute)}</td>
+                <td>${escapeHtml(BI_EVENT_LABELS[e.event_type] || e.event_type)}</td>
+                <td><strong>${e.actor_jersey ? `${escapeHtml(e.actor_jersey)} ` : ''}${escapeHtml(e.actor_name)}</strong></td>
+                <td>${e.related_name ? `${e.related_jersey ? `${escapeHtml(e.related_jersey)} ` : ''}${escapeHtml(e.related_name)}` : '—'}</td>
+                <td>${renderActorMatchBadge(e.actor_status)}</td>
+              </tr>
+            `
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderSingleEventBatchPreviewHtml(res) {
+    const errs = Array.isArray(res.errors) ? res.errors : [];
+    const warns = Array.isArray(res.warnings) ? res.warnings : [];
+    const newPls = Array.isArray(res.planned_new_players) ? res.planned_new_players : [];
+    let scoreHtml = '';
+    if (res.score_check === 'ok') {
+      scoreHtml = `<span class="badge badge-green">进球校验通过（${res.event_home_goals}:${res.event_away_goals}）</span>`;
+    } else if (res.score_check === 'mismatch') {
+      scoreHtml = `<span class="badge badge-gold">进球与比分不符（事件 ${res.event_home_goals}:${res.event_away_goals}）</span>`;
+    }
+    return `
+      <div class="bi-summary-bar">
+        <span>识别赛况 <strong>${res.events_count || 0}</strong> 条</span>
+        ${newPls.length ? `<span>待自动建档球员 <strong>${newPls.length}</strong> 名</span>` : ''}
+        ${scoreHtml}
+      </div>
+      ${errs.length ? `<div class="bi-alert is-err">${errs.map((x) => `<div>• ${escapeHtml(x)}</div>`).join('')}</div>` : ''}
+      ${warns.length ? `<div class="bi-alert is-warn">${warns.map((x) => `<div>• ${escapeHtml(x)}</div>`).join('')}</div>` : ''}
+      ${renderEventsPreviewTableHtml(res.events_preview)}
+    `;
+  }
+
+  function openBatchImportMatchesModal(archiveId, archive, onImported) {
+    let previewPassed = false;
+
+    ctx.openModal({
+      title: `批量快捷导入赛程与赛况 · ${archive.title}`,
+      size: 'lg',
+      bodyHtml: `
+        <div class="bi-toolbar">
+          <div style="font-size:13px;color:var(--text-secondary);">
+            完美适配 <strong>足球中国 App</strong>「信息页 + 赛况长截图」识图文本，支持一次粘贴多场比赛（用 <code>---</code> 分隔）。
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="biCopyPromptBtn">📋 复制 AI 识图提示词</button>
+            <button type="button" class="btn btn-outline btn-sm" id="biFillSampleBtn">填入示例</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="biClearBtn">清空</button>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:10px;">
+          <textarea class="form-textarea bi-textarea" id="biRawText" rows="11" placeholder="粘贴单场或多场比赛的文本，例如：&#10;比赛: 励志书院 3-2 国际教育学院&#10;轮次: 淘汰赛 决赛&#10;时间: 2026.12.02 星期三 12:30&#10;场地: 东南足球场&#10;客 14 进 10 # MOHAMED TERENAH SHEK&#10;主 24 进 19 # 杨泽&#10;---&#10;比赛: 下一场主队 1-0 下一场客队 ..."></textarea>
+        </div>
+
+        <div class="bi-options-grid">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="biDupMode">已有同场次时</label>
+            <select class="form-select" id="biDupMode">
+              <option value="update">更新场次信息（推荐）</option>
+              <option value="skip">跳过已存在场次</option>
+              <option value="create">始终新增场次</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="biEvMode">赛况写入策略</label>
+            <select class="form-select" id="biEvMode">
+              <option value="replace">替换该场原有赛况（推荐）</option>
+              <option value="append">追加到现有赛况之后</option>
+            </select>
+          </div>
+          <div style="display:flex;flex-direction:column;justify-content:center;gap:6px;">
+            <label class="checkbox-inline" style="font-size:13px;">
+              <input type="checkbox" id="biAutoCreatePlayers" checked> 未注册球员自动建档并加入本届名单
+            </label>
+            <label class="checkbox-inline" style="font-size:13px;">
+              <input type="checkbox" id="biAutoEnrollTeams" checked> 自动将主客队加入本届参赛球队
+            </label>
+          </div>
+        </div>
+
+        <div id="biPreviewMount" style="margin-top:14px;"></div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-outline" id="biCancelBtn">取消</button>
+        <button type="button" class="btn btn-outline" id="biPreviewBtn">🔍 解析并预览校验</button>
+        <button type="button" class="btn btn-primary" id="biConfirmBtn" disabled>✅ 确认批量导入</button>
+      `,
+    });
+
+    const rawTextEl = document.getElementById('biRawText');
+    const dupSel = document.getElementById('biDupMode');
+    const evModeSel = document.getElementById('biEvMode');
+    const autoCreateChk = document.getElementById('biAutoCreatePlayers');
+    const autoEnrollChk = document.getElementById('biAutoEnrollTeams');
+    const previewMount = document.getElementById('biPreviewMount');
+    const confirmBtn = document.getElementById('biConfirmBtn');
+
+    const invalidatePreview = () => {
+      previewPassed = false;
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = '✅ 确认批量导入';
+    };
+
+    rawTextEl.addEventListener('input', invalidatePreview);
+    dupSel.addEventListener('change', invalidatePreview);
+    evModeSel.addEventListener('change', invalidatePreview);
+    autoCreateChk.addEventListener('change', invalidatePreview);
+    autoEnrollChk.addEventListener('change', invalidatePreview);
+
+    document.getElementById('biCopyPromptBtn').addEventListener('click', async () => {
+      const ok = await copyText(ZUQIU_CHINA_AI_PROMPT);
+      showToast(
+        ok ? '已复制足球中国 AI 识图提示词！把截图和提示词一起发给 AI 即可生成标准导入文本' : '复制失败，请手动复制',
+        ok ? 'success' : 'warning'
+      );
+    });
+
+    document.getElementById('biFillSampleBtn').addEventListener('click', () => {
+      rawTextEl.value = ZUQIU_CHINA_SAMPLE_TEXT;
+      invalidatePreview();
+      showToast('已填入足球中国示例文本，可点击「解析并预览校验」查看识别效果', 'info');
+    });
+
+    document.getElementById('biClearBtn').addEventListener('click', () => {
+      rawTextEl.value = '';
+      previewMount.innerHTML = '';
+      invalidatePreview();
+    });
+
+    document.getElementById('biCancelBtn').addEventListener('click', ctx.closeModal);
+
+    document.getElementById('biPreviewBtn').addEventListener('click', async () => {
+      const raw = rawTextEl.value.trim();
+      if (!raw) return showToast('请先粘贴要导入的赛程与赛况文本', 'warning');
+      previewMount.innerHTML = '<div style="text-align:center;padding:16px;color:var(--text-muted);font-size:13px;">正在解析并对照球队/球员数据...</div>';
+      try {
+        const res = await apiFetch(`/api/admin/archives/${archiveId}/matches/batch-import`, {
+          method: 'POST',
+          body: {
+            text: raw,
+            dry_run: true,
+            duplicate_mode: dupSel.value,
+            events_mode: evModeSel.value,
+            auto_create_players: autoCreateChk.checked,
+            auto_enroll_teams: autoEnrollChk.checked,
+          },
+        });
+        const items = Array.isArray(res.items) ? res.items : [];
+        const newPls = Array.isArray(res.planned_new_players) ? res.planned_new_players : [];
+        const actLabel = { create: '新增场次', update: '更新已有', skip: '跳过已有' };
+        const actBadge = { create: 'badge-green', update: 'badge-blue', skip: 'badge-gray' };
+
+        const newPlsHtml = newPls.length
+          ? `
+            <details class="bi-new-players-box">
+              <summary>将自动建档并加入本届名单的新球员（${newPls.length} 名，点击核对）</summary>
+              <div class="bi-new-players-grid">
+                ${newPls
+                  .map(
+                    (p) =>
+                      `<span class="badge badge-gold">${escapeHtml(p.team_name)} · ${p.jersey ? `${escapeHtml(p.jersey)} ` : ''}${escapeHtml(p.name)}</span>`
+                  )
+                  .join('')}
+              </div>
+            </details>
+          `
+          : '';
+
+        const cardsHtml = items
+          .map((it) => {
+            const hasErr = it.errors && it.errors.length > 0;
+            const hasWarn = it.warnings && it.warnings.length > 0;
+            const scoreStr =
+              it.status === 'completed'
+                ? `${it.home_score ?? 0} : ${it.away_score ?? 0}${it.home_penalty_score !== null && it.away_penalty_score !== null ? ` (点 ${it.home_penalty_score}:${it.away_penalty_score})` : ''}`
+                : 'VS（未开始）';
+            const checkBadge =
+              it.score_check === 'ok'
+                ? '<span class="badge badge-green">进球校验一致</span>'
+                : it.score_check === 'mismatch'
+                ? `<span class="badge badge-gold">事件进球 ${it.event_home_goals}:${it.event_away_goals} 与比分不符</span>`
+                : '';
+            return `
+              <div class="bi-match-card ${hasErr ? 'is-err' : hasWarn ? 'is-warn' : 'is-ok'}">
+                <div class="bi-match-head">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="badge ${actBadge[it.action] || 'badge-gray'}">#${it.index} ${actLabel[it.action] || it.action}</span>
+                    <strong style="font-size:14.5px;color:#000;">${escapeHtml(it.home_team_name || '未知主队')}</strong>
+                    <strong style="font-size:15px;color:var(--xjtu-blue);">${escapeHtml(scoreStr)}</strong>
+                    <strong style="font-size:14.5px;color:#000;">${escapeHtml(it.away_team_name || '未知客队')}</strong>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    ${checkBadge}
+                    <span class="badge badge-blue">赛况 ${it.events_count} 条</span>
+                  </div>
+                </div>
+                <div class="bi-match-meta">
+                  ${it.match_no ? `<span>场序：${escapeHtml(it.match_no)}</span>` : ''}
+                  ${it.stage || it.round_name ? `<span>阶段轮次：${escapeHtml([it.stage, it.round_name].filter(Boolean).join(' · '))}</span>` : ''}
+                  ${it.match_time ? `<span>时间：${escapeHtml(it.match_time)}</span>` : ''}
+                  ${it.venue ? `<span>场地：${escapeHtml(it.venue)}</span>` : ''}
+                  ${it.home_lineup_count || it.away_lineup_count ? `<span>首发：主 ${it.home_lineup_count} / 客 ${it.away_lineup_count}</span>` : ''}
+                </div>
+                ${hasErr ? `<div class="bi-alert is-err">${it.errors.map((e) => `<div>• ${escapeHtml(e)}</div>`).join('')}</div>` : ''}
+                ${hasWarn ? `<div class="bi-alert is-warn">${it.warnings.map((w) => `<div>• ${escapeHtml(w)}</div>`).join('')}</div>` : ''}
+                ${
+                  it.events_preview && it.events_preview.length
+                    ? `<details class="bi-ev-details"${items.length === 1 ? ' open' : ''}>
+                        <summary>展开核对本场赛况明细（${it.events_preview.length} 条）</summary>
+                        ${renderEventsPreviewTableHtml(it.events_preview)}
+                      </details>`
+                    : ''
+                }
+              </div>
+            `;
+          })
+          .join('');
+
+        previewMount.innerHTML = `
+          <div class="bi-summary-bar">
+            <span>共识别 <strong>${res.matches_total}</strong> 场比赛</span>
+            <span>校验通过 <strong>${res.valid_matches}</strong> 场</span>
+            ${res.error_matches ? `<span style="color:#b91c1c;">异常 <strong>${res.error_matches}</strong> 场</span>` : ''}
+            <span>赛况共 <strong>${res.events_total}</strong> 条</span>
+            ${newPls.length ? `<span>自动建档球员 <strong>${newPls.length}</strong> 名</span>` : ''}
+          </div>
+          ${newPlsHtml}
+          <div style="display:flex;flex-direction:column;gap:10px;max-height:360px;overflow-y:auto;margin-top:10px;">
+            ${cardsHtml}
+          </div>
+        `;
+
+        previewPassed = res.error_matches === 0 && res.matches_total > 0;
+        confirmBtn.disabled = !previewPassed;
+        confirmBtn.textContent = previewPassed
+          ? `✅ 确认导入（${res.matches_total} 场 · ${res.events_total} 条赛况）`
+          : '请先修正标红错误';
+      } catch (err) {
+        invalidatePreview();
+        previewMount.innerHTML = `<div class="bi-alert is-err">${escapeHtml(err.message || '解析失败')}</div>`;
+      }
+    });
+
+    confirmBtn.addEventListener('click', async () => {
+      if (!previewPassed) return;
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = '正在导入...';
+      try {
+        const res = await apiFetch(`/api/admin/archives/${archiveId}/matches/batch-import`, {
+          method: 'POST',
+          body: {
+            text: rawTextEl.value.trim(),
+            dry_run: false,
+            duplicate_mode: dupSel.value,
+            events_mode: evModeSel.value,
+            auto_create_players: autoCreateChk.checked,
+            auto_enroll_teams: autoEnrollChk.checked,
+          },
+        });
+        showToast(res.message || '批量导入成功', 'success');
+        ctx.closeModal();
+        if (typeof onImported === 'function') onImported();
+      } catch (err) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = '✅ 确认批量导入';
+        showToast(err.message || '批量导入失败', 'error');
+      }
+    });
   }
 
   global.AdminFootball = {

@@ -51,7 +51,13 @@ function aggregateNormalizedCards(events) {
     const mid = Number(ev.match_id || 0);
     const pid = ev.player_id ? Number(ev.player_id) : 0;
     const tid = ev.team_id ? Number(ev.team_id) : 0;
-    const key = pid ? `${mid}:p:${pid}` : `${mid}:e:${ev.id || seq}`;
+    const rawNote = String(ev.note || '');
+    const officialKey = !pid && /^官员[:：]/.test(rawNote)
+      ? rawNote.replace(/^官员[:：]\s*/, '').trim().toLowerCase()
+      : !pid && ev.is_official_event && ev.player_name
+      ? String(ev.player_name).trim().toLowerCase()
+      : '';
+    const key = pid ? `${mid}:p:${pid}` : officialKey ? `${mid}:o:${tid}:${officialKey}` : `${mid}:e:${ev.id || seq}`;
     const cur = byMatchPlayer.get(key) || {
       match_id: mid,
       player_id: pid,
@@ -1789,6 +1795,9 @@ function enrichMatchEvents(matchIds) {
     const minute = Number(r.minute || 0);
     const extraMinute = Number(r.extra_minute || 0);
     const period = isHalf ? 2 : minute <= halfMin ? 1 : 3;
+    const rawNote = String(r.note || '');
+    const isOfficialEv = !r.player_id && /^官员[:：]/.test(rawNote);
+    const officialName = isOfficialEv ? rawNote.replace(/^官员[:：]\s*/, '').trim() : '';
     map.get(mid).push({
       id: Number(r.id),
       match_id: mid,
@@ -1802,14 +1811,15 @@ function enrichMatchEvents(matchIds) {
       event_type: r.event_type,
       event_label: EVENT_TYPE_LABELS[r.event_type] || r.event_type,
       player_id: r.player_id ? Number(r.player_id) : null,
-      player_name: r.player_name || '',
+      player_name: r.player_name || officialName || '',
       player_jersey: r.player_jersey || '',
       player_is_special: Number(r.player_is_special || 0) === 1,
+      is_official_event: isOfficialEv,
       related_player_id: r.related_player_id ? Number(r.related_player_id) : null,
       related_player_name: r.related_player_name || '',
       related_player_jersey: r.related_player_jersey || '',
       related_player_is_special: Number(r.related_player_is_special || 0) === 1,
-      note: r.note || '',
+      note: isOfficialEv ? '' : rawNote,
     });
   }
 
