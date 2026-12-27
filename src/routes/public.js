@@ -8,6 +8,7 @@ const {
   parseHometownTeamIds,
   getAllTeamStatsMap,
   getTeamRankingsList,
+  getCollegeRankingsPageData,
   getAllPlayerStatsMap,
   getHomeMatchTickerData,
   getMatchDetail,
@@ -734,6 +735,12 @@ router.get('/teams', (req, res) => {
   };
 
   return res.json(q ? buildResult() : getCached(`teams:${category || 'all'}`, buildResult));
+});
+
+// 书院排名（XCR）完整二级榜单与按月统一更新走势数据
+router.get('/teams/rankings', (req, res) => {
+  const payload = getCached('teams:rankings:full', () => getCollegeRankingsPageData());
+  return res.json(payload);
 });
 
 // 单支球队详情（荣誉数量、近期比赛、球队数据与球员）

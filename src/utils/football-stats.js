@@ -622,8 +622,36 @@ function getXjtufaSumGdMultiplier(absGoalDiff, isPso) {
   return 1.45;
 }
 
-function getAllTeamStatsMap() {
-  const teams = db.all('SELECT id, name, category, logo_url, base_honors, honors_json FROM teams');
+function buildConsecutiveMonths(startYm, endYm) {
+  const m1 = String(startYm || '').match(/^(\d{4})-(\d{2})$/);
+  const m2 = String(endYm || '').match(/^(\d{4})-(\d{2})$/);
+  if (!m1 || !m2) return [];
+  let y = parseInt(m1[1], 10);
+  let mo = parseInt(m1[2], 10);
+  const endY = parseInt(m2[1], 10);
+  const endMo = parseInt(m2[2], 10);
+  if (y > endY || (y === endY && mo > endMo)) return [];
+  const totalSpan = (endY - y) * 12 + (endMo - mo) + 1;
+  // 若极端脏数据跨度超过 120 个月，仅保留最近 60 个月防止图轴爆炸
+  if (totalSpan > 120) {
+    const startTotal = endY * 12 + (endMo - 1) - 59;
+    y = Math.floor(startTotal / 12);
+    mo = (startTotal % 12) + 1;
+  }
+  const out = [];
+  while (y < endY || (y === endY && mo <= endMo)) {
+    out.push(`${y}-${String(mo).padStart(2, '0')}`);
+    mo += 1;
+    if (mo > 12) {
+      mo = 1;
+      y += 1;
+    }
+  }
+  return out;
+}
+
+function computeAllTeamStatsBundle() {
+  const teams = db.all('SELECT id, name, name_en, category, logo_url, base_honors, honors_json FROM teams');
   const map = new Map();
 
   for (const t of teams) {
@@ -633,6 +661,7 @@ function getAllTeamStatsMap() {
     map.set(id, {
       id,
       name: t.name || '',
+      name_en: t.name_en || '',
       category: t.category || '书院足球队',
       logo_url: t.logo_url || '',
       played: 0,
@@ -940,6 +969,8 @@ function getAllTeamStatsMap() {
 
       const seasonInfo = parseAcademicSeasonInfo(arch.academic_year, m.match_time || arch.event_date);
       const timeKey = normalizeMatchTimeSortKey(m.match_time) || normalizeMatchTimeSortKey(arch.event_date) || '9999-99-99 00:00';
+      const monthMatch = timeKey.match(/^(\d{4}-\d{2})/);
+      const monthKey = monthMatch && !monthMatch[1].startsWith('9999') ? monthMatch[1] : '';
       const matchNoNum = (() => {
         const mm = String(m.match_no || '').match(/\d+/);
         return mm ? parseInt(mm[0], 10) : 999999;
@@ -952,6 +983,7 @@ function getAllTeamStatsMap() {
         seasonYear: seasonInfo.year,
         seasonLabel: seasonInfo.label,
         timeKey,
+        monthKey,
         matchNoNum,
       });
     }
@@ -965,6 +997,12 @@ function getAllTeamStatsMap() {
     }
     return a.match.id - b.match.id;
   });
+
+  // 生成统一按月时间轴（从最早计分比赛月份到最近计分比赛月份，每月统一更新所有活跃书院队）
+  const validMonthKeys = eligibleMatches.map((e) => e.monthKey).filter(Boolean).sort();
+  const timelineMonths =
+    validMonthKeys.length > 0 ? buildConsecutiveMonths(validMonthKeys[0], validMonthKeys[validMonthKeys.length - 1]) : [];
+  const monthlySnapshots = new Map(); // ym -> Map(teamId -> { rank, points })
 
   const h2hBySeason = new Map();
   let prevSeasonYear = null;
@@ -992,7 +1030,39 @@ function getAllTeamStatsMap() {
     }
   };
 
-  for (const item of eligibleMatches) {
+  const captureMonthlySnapshot = (ym) => {
+    const activeIds = [];
+    for (const [tid, cState] of collegeStates.entries()) {
+      if (cState.hasEntered) activeIds.push(tid);
+    }
+    const curH2H = latestSeasonYear !== null ? h2hBySeason.get(latestSeasonYear) : null;
+    activeIds.sort((idA, idB) => {
+      const ca = collegeStates.get(idA);
+      const cb = collegeStates.get(idB);
+      const diffExact = cb.rating - ca.rating;
+      if (Math.abs(diffExact) > 1e-9) return diffExact;
+      const da = latestSeasonYear !== null ? ca.seasonDeltas.get(latestSeasonYear) || 0 : 0;
+      const dbv = latestSeasonYear !== null ? cb.seasonDeltas.get(latestSeasonYear) || 0 : 0;
+      if (Math.abs(dbv - da) > 1e-9) return dbv - da;
+      if (curH2H) {
+        const hv = curH2H.get(`${idB}:${idA}`) || 0;
+        if (hv !== 0) return hv;
+      }
+      const sa = map.get(idA);
+      const sb = map.get(idB);
+      return (sb ? sb.wins : 0) - (sa ? sa.wins : 0) || (sb ? sb.goal_diff : 0) - (sa ? sa.goal_diff : 0) || idA - idB;
+    });
+    const snap = new Map();
+    activeIds.forEach((tid, idx) => {
+      snap.set(tid, {
+        rank: idx + 1,
+        points: roundRating1(collegeStates.get(tid).rating),
+      });
+    });
+    monthlySnapshots.set(ym, snap);
+  };
+
+  const processEligibleMatch = (item) => {
     const { match: m, arch, cfg, seasonYear, seasonLabel } = item;
 
     if (prevSeasonYear !== null && seasonYear > prevSeasonYear && prevSeasonYear > 0) {
@@ -1010,7 +1080,7 @@ function getAllTeamStatsMap() {
     const aState = collegeStates.get(m.away_team_id);
     const hInfo = map.get(m.home_team_id);
     const aInfo = map.get(m.away_team_id);
-    if (!hState || !aState || !hInfo || !aInfo) continue;
+    if (!hState || !aState || !hInfo || !aInfo) return;
 
     const hs = Number(m.home_score);
     const as = Number(m.away_score);
@@ -1093,6 +1163,7 @@ function getAllTeamStatsMap() {
     const recordSide = (
       sideState,
       teamId,
+      isHomeSide,
       oppId,
       oppInfo,
       oppBefore,
@@ -1119,6 +1190,17 @@ function getAllTeamStatsMap() {
         stage: m.stage || '',
         round_name: m.round_name || '',
         match_time: m.match_time || '',
+        is_home: isHomeSide,
+        home_team_id: m.home_team_id,
+        home_team_name: hInfo.name,
+        home_team_logo: hInfo.logo_url,
+        away_team_id: m.away_team_id,
+        away_team_name: aInfo.name,
+        away_team_logo: aInfo.logo_url,
+        home_score: hs,
+        away_score: as,
+        home_penalty_score: isPso ? hp : null,
+        away_penalty_score: isPso ? ap : null,
         opponent_id: oppId,
         opponent_name: oppInfo.name,
         opponent_logo: oppInfo.logo_url,
@@ -1172,6 +1254,7 @@ function getAllTeamStatsMap() {
     recordSide(
       hState,
       m.home_team_id,
+      true,
       m.away_team_id,
       aInfo,
       awayBefore,
@@ -1190,6 +1273,7 @@ function getAllTeamStatsMap() {
     recordSide(
       aState,
       m.away_team_id,
+      false,
       m.home_team_id,
       hInfo,
       homeBefore,
@@ -1205,6 +1289,27 @@ function getAllTeamStatsMap() {
       ap,
       hp
     );
+  };
+
+  if (timelineMonths.length > 0) {
+    const firstMonth = timelineMonths[0];
+    const matchesByMonth = new Map();
+    for (const item of eligibleMatches) {
+      const bucket = item.monthKey && item.monthKey >= firstMonth ? item.monthKey : firstMonth;
+      if (!matchesByMonth.has(bucket)) matchesByMonth.set(bucket, []);
+      matchesByMonth.get(bucket).push(item);
+    }
+    for (const ym of timelineMonths) {
+      const bucketMatches = matchesByMonth.get(ym) || [];
+      for (const item of bucketMatches) {
+        processEligibleMatch(item);
+      }
+      captureMonthlySnapshot(ym);
+    }
+  } else {
+    for (const item of eligibleMatches) {
+      processEligibleMatch(item);
+    }
   }
 
   for (const [tid, cState] of collegeStates.entries()) {
@@ -1270,7 +1375,88 @@ function getAllTeamStatsMap() {
     delete st._exact_rating;
   }
 
-  return map;
+  const monthlySeries = activeColleges.map((st) => ({
+    team_id: st.id,
+    name: st.name,
+    name_en: st.name_en || '',
+    logo_url: st.logo_url || '',
+    current_rank: st.category_rank,
+    current_points: st.ranking_points,
+    ranks: timelineMonths.map((ym) => {
+      const snap = monthlySnapshots.get(ym);
+      const rec = snap && snap.get(st.id);
+      return rec ? rec.rank : null;
+    }),
+    points: timelineMonths.map((ym) => {
+      const snap = monthlySnapshots.get(ym);
+      const rec = snap && snap.get(st.id);
+      return rec ? rec.points : null;
+    }),
+  }));
+
+  return {
+    statsMap: map,
+    monthlyHistory: {
+      months: timelineMonths,
+      series: monthlySeries,
+    },
+  };
+}
+
+function getAllTeamStatsMap() {
+  return computeAllTeamStatsBundle().statsMap;
+}
+
+function getCollegeRankingsPageData() {
+  const { statsMap, monthlyHistory } = computeAllTeamStatsBundle();
+  const collegeList = Array.from(statsMap.values())
+    .filter((st) => st.category === '书院足球队')
+    .sort((a, b) => {
+      const aRanked = a.category_rank > 0 ? 1 : 0;
+      const bRanked = b.category_rank > 0 ? 1 : 0;
+      if (aRanked !== bRanked) return bRanked - aRanked;
+      if (aRanked && bRanked) return a.category_rank - b.category_rank;
+      return a.id - b.id;
+    })
+    .map((st) => {
+      const matchOnlyLedger = (Array.isArray(st.ranking_ledger) ? st.ranking_ledger : []).filter(
+        (e) => e && e.type === 'match'
+      );
+      const recentMatches = matchOnlyLedger.slice(0, 8);
+      const recentForm = matchOnlyLedger
+        .slice(0, 5)
+        .reverse()
+        .map((m) => ({
+          match_id: m.match_id,
+          outcome: m.outcome,
+          score_text: m.score_text,
+          opponent_name: m.opponent_name,
+        }));
+      return {
+        id: st.id,
+        name: st.name,
+        name_en: st.name_en || '',
+        logo_url: st.logo_url || '',
+        category_rank: st.category_rank,
+        ranking_points: st.ranking_points,
+        ranking_peak: st.ranking_peak || XJTUFA_SUM_BASE_RATING,
+        rated_matches_count: st.rated_matches_count || 0,
+        latest_season_delta: st.latest_season_delta || 0,
+        played: st.played,
+        wins: st.wins,
+        draws: st.draws,
+        losses: st.losses,
+        recent_form: recentForm,
+        recent_rated_matches: recentMatches,
+      };
+    });
+
+  return {
+    ranking_system: 'XCR',
+    ranking_algorithm: 'XJTUFA-SUM',
+    teams: collegeList,
+    monthly_history: monthlyHistory,
+  };
 }
 
 function getTeamRankingsList(category = '书院足球队') {
@@ -3381,6 +3567,7 @@ module.exports = {
   formatMinuteLabel,
   getAllTeamStatsMap,
   getTeamRankingsList,
+  getCollegeRankingsPageData,
   getAllPlayerStatsMap,
   enrichMatchesList,
   getHomeMatchTickerData,

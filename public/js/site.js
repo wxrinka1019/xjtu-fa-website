@@ -112,6 +112,7 @@
     if (/^\/archives\/\d+$/.test(pathPart)) return '← 返回赛事详情';
     if (/^\/matches\/\d+$/.test(pathPart)) return '← 返回比赛详情';
     if (pathPart === '/teams') return '← 返回球队列表';
+    if (pathPart === '/teams/ranking') return '← 返回书院排名';
     if (/^\/teams\/\d+\/ranking$/.test(pathPart)) return '← 返回积分详情';
     if (/^\/teams\/\d+\/honors$/.test(pathPart)) return '← 返回历史荣誉';
     if (/^\/teams\/\d+$/.test(pathPart)) return '← 返回球队详情';
@@ -1807,6 +1808,12 @@
     await window.SiteFootball.renderTeamsPage(mainEl, state.teamFilter, renderTeams);
   }
 
+  async function renderCollegeRankings() {
+    updateActiveNav('teams');
+    await ensureSiteSettings();
+    await window.SiteFootball.renderCollegeRankingsPage(mainEl, getStackReturnInfo());
+  }
+
   async function renderTeamDetail(id) {
     updateActiveNav('teams');
     await ensureSiteSettings();
@@ -2186,6 +2193,8 @@
         await renderMatchDetail(id);
       } else if (pathname === '/teams') {
         await renderTeams();
+      } else if (pathname === '/teams/ranking') {
+        await renderCollegeRankings();
       } else if (/^\/teams\/(\d+)\/ranking$/.test(pathname)) {
         const id = pathname.match(/^\/teams\/(\d+)\/ranking$/)[1];
         await renderTeamRankingDetail(id);
