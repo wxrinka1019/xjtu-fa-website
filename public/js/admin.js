@@ -1787,7 +1787,6 @@
                       <td class="admin-cell-left" style="max-width:260px;">
                         ${a.is_featured ? '<span class="badge badge-gold" style="margin-right:4px;">精选</span>' : ''}
                         <strong>${escapeHtml(a.title)}</strong>
-                        ${a.title_en ? `<div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(a.title_en)}</div>` : ''}
                         <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(a.event_type)}</div>
                       </td>
                       <td style="white-space:nowrap;">${escapeHtml(a.event_date)}${a.end_date && a.end_date !== a.event_date ? ` ~ ${escapeHtml(a.end_date)}` : ''}</td>

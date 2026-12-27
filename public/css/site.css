@@ -5142,6 +5142,104 @@ a.honor-pill-other:hover {
   color: var(--xjtu-blue-dark);
 }
 
+.xcr-expand-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.xcr-range-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-color);
+}
+
+.xcr-range-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition), color var(--transition);
+}
+
+.xcr-range-btn:hover {
+  color: var(--xjtu-blue);
+}
+
+.xcr-range-btn.active {
+  background: var(--xjtu-blue);
+  color: #ffffff;
+}
+
+.xcr-chart-float-tip {
+  position: fixed;
+  z-index: 1200;
+  pointer-events: none;
+  min-width: 118px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.94);
+  color: #f8fafc;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.xcr-ft-time {
+  font-size: 12px;
+  font-weight: 800;
+  color: #93c5fd;
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.xcr-ft-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 1px 0;
+}
+
+.xcr-ft-row span {
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.xcr-ft-row strong {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+[data-theme="dark"] .xcr-range-tabs {
+  background: #131e31;
+  border-color: #273b59;
+}
+
+[data-theme="dark"] .xcr-range-btn {
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .xcr-chart-float-tip {
+  background: rgba(15, 23, 42, 0.96);
+  border-color: rgba(96, 165, 250, 0.42);
+}
+
 .xcr-trend-svg-single {
   min-width: 560px;
 }
