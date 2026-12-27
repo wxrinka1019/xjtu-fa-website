@@ -2181,21 +2181,36 @@
       const sliceLen =
         rangeKey === '1y' ? 12 : rangeKey === '2y' ? 24 : rangeKey === '3y' ? 36 : totalM;
       const startIdx = Math.max(0, totalM - sliceLen);
-      const winMonths = months.slice(startIdx);
-      const winDates = dates.slice(startIdx);
-      const ranksArr = fullRanks.slice(startIdx);
-      const ptsArr = fullPts.slice(startIdx);
+      const rawMonths = months.slice(startIdx);
+      const rawDates = dates.slice(startIdx);
+      const rawRanks = fullRanks.slice(startIdx);
+      const rawPts = fullPts.slice(startIdx);
 
-      const validRanks = ranksArr.filter((r) => r !== null && r !== undefined && r > 0);
-      if (!validRanks.length) {
+      // 横轴按该队实际有数据的区间自适应裁切，避免在球队尚未参赛的空月份留出大段空白横轴
+      let firstValid = -1;
+      let lastValid = -1;
+      for (let i = 0; i < rawRanks.length; i++) {
+        const r = rawRanks[i];
+        if (r !== null && r !== undefined && r > 0) {
+          if (firstValid === -1) firstValid = i;
+          lastValid = i;
+        }
+      }
+      if (firstValid === -1) {
         return `<div class="xcr-expand-empty">${enMode ? 'No ranking history in this period' : '该时间段内暂无历史排名记录'}</div>`;
       }
+
+      const winMonths = rawMonths.slice(firstValid, lastValid + 1);
+      const winDates = rawDates.slice(firstValid, lastValid + 1);
+      const ranksArr = rawRanks.slice(firstValid, lastValid + 1);
+      const ptsArr = rawPts.slice(firstValid, lastValid + 1);
+      const validRanks = ranksArr.filter((r) => r !== null && r !== undefined && r > 0);
 
       const mCount = winMonths.length;
       const svgW = Math.max(660, Math.min(1040, mCount * 54 + 100));
       const svgH = 228;
-      const padL = 28;
-      const padR = 24;
+      const padL = 32;
+      const padR = 30;
       const padT = 20;
       const padB = 38;
       const plotW = svgW - padL - padR;
@@ -2223,12 +2238,16 @@
         }
       }
 
-      const maxXLabels = 10;
-      const xStep = Math.max(1, Math.ceil(mCount / maxXLabels));
+      // 横轴刻度按实际有数据的月数与画布像素宽度自适应排布，首尾必显且相邻不重叠
+      const minLabelGap = enMode ? 58 : 48;
+      const stepPx = mCount > 1 ? plotW / (mCount - 1) : plotW;
+      const xStep = Math.max(1, Math.ceil(minLabelGap / stepPx));
+      const lastX = xAt(mCount - 1);
       const xLabelsHtml = winMonths
         .map((ym, idx) => {
-          const show = idx === 0 || idx === mCount - 1 || idx % xStep === 0;
-          if (!show) return '';
+          const isEdge = idx === 0 || idx === mCount - 1;
+          const isTick = idx % xStep === 0 && lastX - xAt(idx) >= minLabelGap * 0.85;
+          if (!isEdge && !isTick) return '';
           return `<text x="${xAt(idx).toFixed(1)}" y="${svgH - 12}" text-anchor="middle" class="xcr-svg-axis-txt">${escapeHtml(formatChartMonthLabel(ym, enMode))}</text>`;
         })
         .join('');

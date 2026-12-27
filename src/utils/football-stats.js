@@ -622,6 +622,22 @@ function getXjtufaSumGdMultiplier(absGoalDiff, isPso) {
   return 1.45;
 }
 
+function getLatestPublishedReleaseMonthKey(nowDate = new Date()) {
+  // 按北京时间（UTC+8）判定当前已经到达的最新一次「每月 15 日」榜单更新月份，避免提前出现未来月份
+  const bj = new Date(nowDate.getTime() + 8 * 60 * 60 * 1000);
+  let y = bj.getUTCFullYear();
+  let mo = bj.getUTCMonth() + 1;
+  const day = bj.getUTCDate();
+  if (day < 15) {
+    mo -= 1;
+    if (mo < 1) {
+      mo = 12;
+      y -= 1;
+    }
+  }
+  return `${y}-${String(mo).padStart(2, '0')}`;
+}
+
 function getXjtufaReleaseMonthKey(timeKey) {
   const m = String(timeKey || '').match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/);
   if (!m || m[1] === '9999') return '';
@@ -1017,10 +1033,17 @@ function computeAllTeamStatsBundle() {
     return a.match.id - b.match.id;
   });
 
-  // 生成统一按月（每月 15 日）时间轴（从最早计分更新月到最近计分更新月，每月 15 日统一更新所有活跃书院队）
+  // 生成统一按月（每月 15 日）时间轴：仅生成截至当前已到达的最新 15 日更新月，严禁提前展示未来月份（如未到 27 年 1 月时不展示 2027-01）
+  const latestPublishedYm = getLatestPublishedReleaseMonthKey();
   const validMonthKeys = eligibleMatches.map((e) => e.monthKey).filter(Boolean).sort();
-  const timelineMonths =
-    validMonthKeys.length > 0 ? buildConsecutiveMonths(validMonthKeys[0], validMonthKeys[validMonthKeys.length - 1]) : [];
+  const publishedMonthKeys = validMonthKeys.filter((ym) => ym <= latestPublishedYm);
+  let timelineMonths = [];
+  if (publishedMonthKeys.length > 0) {
+    const firstMonth = publishedMonthKeys[0];
+    const rawMaxMonth = validMonthKeys[validMonthKeys.length - 1];
+    const endMonth = rawMaxMonth <= latestPublishedYm ? rawMaxMonth : latestPublishedYm;
+    timelineMonths = buildConsecutiveMonths(firstMonth, endMonth);
+  }
   const timelineDates = timelineMonths.map((ym) => `${ym}-15`);
   const monthlySnapshots = new Map(); // ym -> Map(teamId -> { rank, points })
 
@@ -1313,8 +1336,15 @@ function computeAllTeamStatsBundle() {
 
   if (timelineMonths.length > 0) {
     const firstMonth = timelineMonths[0];
+    const endMonth = timelineMonths[timelineMonths.length - 1];
     const matchesByMonth = new Map();
+    const pendingMatches = [];
     for (const item of eligibleMatches) {
+      // 当月 15 日之后的已完赛场次归入待发布的下一期 15 日快照，但仍实时计入当前积分与榜单
+      if (item.monthKey && item.monthKey > endMonth) {
+        pendingMatches.push(item);
+        continue;
+      }
       const bucket = item.monthKey && item.monthKey >= firstMonth ? item.monthKey : firstMonth;
       if (!matchesByMonth.has(bucket)) matchesByMonth.set(bucket, []);
       matchesByMonth.get(bucket).push(item);
@@ -1325,6 +1355,9 @@ function computeAllTeamStatsBundle() {
         processEligibleMatch(item);
       }
       captureMonthlySnapshot(ym);
+    }
+    for (const item of pendingMatches) {
+      processEligibleMatch(item);
     }
   } else {
     for (const item of eligibleMatches) {

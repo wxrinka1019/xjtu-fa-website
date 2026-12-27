@@ -734,12 +734,14 @@ router.get('/teams', (req, res) => {
     };
   };
 
-  return res.json(q ? buildResult() : getCached(`teams:${category || 'all'}`, buildResult));
+  const bjDayKey = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return res.json(q ? buildResult() : getCached(`teams:${category || 'all'}:${bjDayKey}`, buildResult));
 });
 
 // 书院排名（XCR）完整二级榜单与按月统一更新走势数据
 router.get('/teams/rankings', (req, res) => {
-  const payload = getCached('teams:rankings:full', () => getCollegeRankingsPageData());
+  const bjDayKey = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const payload = getCached(`teams:rankings:full:${bjDayKey}`, () => getCollegeRankingsPageData());
   return res.json(payload);
 });
 
@@ -749,7 +751,8 @@ router.get('/teams/:id', (req, res) => {
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ error: '无效的球队 ID' });
   }
-  const detail = getCached(`team:${id}`, () => getTeamDetail(id));
+  const bjDayKey = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const detail = getCached(`team:${id}:${bjDayKey}`, () => getTeamDetail(id));
   if (!detail) return res.status(404).json({ error: '球队不存在' });
   return res.json({ item: detail });
 });
