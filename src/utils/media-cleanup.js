@@ -31,6 +31,7 @@ function collectReferencedUploadUrls() {
     ['players', ['photo_url', 'bio']],
     ['archive_officials', ['photo_url']],
     ['referees', ['photo_url']],
+    ['recycle_bin', ['payload_json']],
   ];
 
   for (const [table, cols] of tableColumns) {

@@ -270,6 +270,22 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS recycle_bin (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  entity_type TEXT NOT NULL,
+  entity_id INTEGER NOT NULL,
+  entity_label TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  summary TEXT NOT NULL DEFAULT '',
+  permission_scope TEXT NOT NULL DEFAULT 'general',
+  payload_json TEXT NOT NULL,
+  deleted_by_user_id INTEGER,
+  deleted_by_username TEXT NOT NULL DEFAULT '',
+  deleted_by_uid TEXT NOT NULL DEFAULT '',
+  deleted_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_notices_pub ON notices(is_published, is_pinned DESC, published_at DESC);
 CREATE INDEX IF NOT EXISTS idx_news_pub ON news(is_published, published_at DESC);
 CREATE INDEX IF NOT EXISTS idx_news_carousel ON news(is_published, is_carousel DESC, carousel_order DESC, published_at DESC);
@@ -290,6 +306,9 @@ CREATE INDEX IF NOT EXISTS idx_match_lineups_player ON match_lineups(player_id);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_username_id ON audit_logs(username, id DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_user_id_id ON audit_logs(user_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_recycle_bin_deleted ON recycle_bin(deleted_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_recycle_bin_type ON recycle_bin(entity_type, deleted_at DESC);
+CREATE INDEX IF NOT EXISTS idx_recycle_bin_expires ON recycle_bin(expires_at ASC);
 `;
 
 const REQUIRED_TABLES = [

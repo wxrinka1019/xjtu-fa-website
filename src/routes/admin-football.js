@@ -17,6 +17,7 @@ const {
   runArchiveMatchesBatchImport,
   runSingleMatchEventsBatchImport,
 } = require('../utils/match-batch-importer');
+const { pushTrashRecord } = require('../utils/trash-bin');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -127,12 +128,23 @@ router.put('/publishers/:id', (req, res) => {
 router.delete('/publishers/:id', (req, res) => {
   const id = parsePositiveId(req.params.id);
   if (!id) return res.status(400).json({ error: '无效的发布人 ID' });
-  const existing = db.get('SELECT id, name FROM publishers WHERE id = ?', [id]);
+  const existing = db.get('SELECT * FROM publishers WHERE id = ?', [id]);
   if (!existing) return res.status(404).json({ error: '发布人不存在' });
 
-  db.run('DELETE FROM publishers WHERE id = ?', [id]);
-  db.recordAudit(req.user, 'DELETE_PUBLISHER', `删除发布人「${existing.name}」`);
-  return res.json({ ok: true, message: '发布人已删除' });
+  let trashId = 0;
+  db.transaction(() => {
+    trashId = pushTrashRecord({
+      entityType: 'publisher',
+      entityId: existing.id,
+      title: existing.name,
+      summary: '发布人 / 发布部门选项',
+      payload: { row: existing },
+      user: req.user,
+    });
+    db.run('DELETE FROM publishers WHERE id = ?', [id], { persist: false });
+  });
+  db.recordAudit(req.user, 'DELETE_PUBLISHER', `将发布人「${existing.name}」移入回收站`);
+  return res.json({ ok: true, trash_id: trashId, message: '发布人已移入回收站（30天内可恢复）' });
 });
 
 /* ==================== 2. 注册球队管理（书院足球队 / 老乡杯足球队） ==================== */
@@ -305,11 +317,77 @@ router.put('/teams/:id', (req, res) => {
 router.delete('/teams/:id', (req, res) => {
   const id = parsePositiveId(req.params.id);
   if (!id) return res.status(400).json({ error: '无效的球队 ID' });
-  const existing = db.get('SELECT id, name FROM teams WHERE id = ?', [id]);
+  const existing = db.get('SELECT * FROM teams WHERE id = ?', [id]);
   if (!existing) return res.status(404).json({ error: '球队不存在' });
 
+  let trashId = 0;
+  let matchCount = 0;
   db.transaction(() => {
-    const matchRows = db.all('SELECT id FROM matches WHERE home_team_id = ? OR away_team_id = ?', [id, id]);
+    const matchRows = db.all('SELECT * FROM matches WHERE home_team_id = ? OR away_team_id = ?', [id, id]);
+    const matchIds = matchRows.map((m) => Number(m.id));
+    let matchEvents = [];
+    let matchLineups = [];
+    if (matchIds.length) {
+      const ph = matchIds.map(() => '?').join(', ');
+      matchEvents = db.all(`SELECT * FROM match_events WHERE match_id IN (${ph})`, matchIds);
+      matchLineups = db.all(`SELECT * FROM match_lineups WHERE match_id IN (${ph})`, matchIds);
+    }
+    const extraTeamLineups = db.all('SELECT * FROM match_lineups WHERE team_id = ?', [id]);
+    const luSeen = new Set(matchLineups.map((l) => Number(l.id)));
+    for (const l of extraTeamLineups) {
+      if (!luSeen.has(Number(l.id))) matchLineups.push(l);
+    }
+
+    const archiveTeams = db.all('SELECT * FROM archive_teams WHERE team_id = ?', [id]);
+    const archiveOfficials = db.all('SELECT * FROM archive_officials WHERE team_id = ?', [id]);
+    const archiveRosters = db.all('SELECT * FROM archive_rosters WHERE team_id = ?', [id]);
+
+    const collegePlayerIds = db
+      .all('SELECT id FROM players WHERE college_team_id = ?', [id])
+      .map((p) => Number(p.id));
+    const allPlayersForClean = db.all('SELECT id, hometown_team_id, hometown_team_ids_json FROM players');
+    const hometownPlayerIds = [];
+    for (const pl of allPlayersForClean) {
+      const htIds = parseHometownTeamIds(pl);
+      if (htIds.includes(id)) hometownPlayerIds.push(Number(pl.id));
+    }
+
+    const archiveAwardRefs = [];
+    for (const col of ['champion_team_id', 'runner_up_team_id', 'third_place_team_id', 'golden_boot_team_id', 'fmvp_team_id']) {
+      const aRows = db.all(`SELECT id FROM archives WHERE ${col} = ?`, [id]);
+      for (const ar of aRows) archiveAwardRefs.push({ archive_id: Number(ar.id), column: col });
+    }
+
+    matchCount = matchRows.length;
+    const sumParts = [
+      existing.category,
+      matchRows.length ? `${matchRows.length} 场关联比赛` : '',
+      archiveTeams.length ? `${archiveTeams.length} 届参赛记录` : '',
+      collegePlayerIds.length + hometownPlayerIds.length
+        ? `${collegePlayerIds.length + hometownPlayerIds.length} 名关联球员`
+        : '',
+    ].filter(Boolean);
+
+    trashId = pushTrashRecord({
+      entityType: 'team',
+      entityId: existing.id,
+      title: existing.name,
+      summary: sumParts.join(' · '),
+      payload: {
+        row: existing,
+        archive_teams: archiveTeams,
+        archive_officials: archiveOfficials,
+        archive_rosters: archiveRosters,
+        matches: matchRows,
+        match_events: matchEvents,
+        match_lineups: matchLineups,
+        college_player_ids: collegePlayerIds,
+        hometown_player_ids: hometownPlayerIds,
+        archive_award_refs: archiveAwardRefs,
+      },
+      user: req.user,
+    });
+
     for (const m of matchRows) {
       db.run('DELETE FROM match_events WHERE match_id = ?', [m.id], { persist: false });
       db.run('DELETE FROM match_lineups WHERE match_id = ?', [m.id], { persist: false });
@@ -321,7 +399,6 @@ router.delete('/teams/:id', (req, res) => {
     db.run('DELETE FROM archive_teams WHERE team_id = ?', [id], { persist: false });
     db.run('UPDATE players SET college_team_id = NULL WHERE college_team_id = ?', [id], { persist: false });
     db.run('UPDATE players SET hometown_team_id = NULL WHERE hometown_team_id = ?', [id], { persist: false });
-    const allPlayersForClean = db.all('SELECT id, hometown_team_id, hometown_team_ids_json FROM players');
     for (const pl of allPlayersForClean) {
       const htIds = parseHometownTeamIds(pl);
       if (htIds.includes(id)) {
@@ -341,8 +418,8 @@ router.delete('/teams/:id', (req, res) => {
     db.run('DELETE FROM teams WHERE id = ?', [id], { persist: false });
   });
 
-  db.recordAudit(req.user, 'DELETE_TEAM', `删除球队「${existing.name}」`);
-  return res.json({ ok: true, message: '球队已删除' });
+  db.recordAudit(req.user, 'DELETE_TEAM', `将球队「${existing.name}」移入回收站${matchCount ? `（含 ${matchCount} 场关联比赛）` : ''}`);
+  return res.json({ ok: true, trash_id: trashId, message: '球队及关联记录已移入回收站（30天内可恢复）' });
 });
 
 /* ==================== 3. 球员管理 ==================== */
@@ -748,10 +825,42 @@ router.put('/players/:id', (req, res) => {
 router.delete('/players/:id', (req, res) => {
   const id = parsePositiveId(req.params.id);
   if (!id) return res.status(400).json({ error: '无效的球员 ID' });
-  const existing = db.get('SELECT id, name FROM players WHERE id = ?', [id]);
+  const existing = db.get('SELECT * FROM players WHERE id = ?', [id]);
   if (!existing) return res.status(404).json({ error: '球员不存在' });
 
+  let trashId = 0;
   db.transaction(() => {
+    const archiveRosters = db.all('SELECT * FROM archive_rosters WHERE player_id = ?', [id]);
+    const matchLineups = db.all('SELECT * FROM match_lineups WHERE player_id = ?', [id]);
+    const primaryEventIds = db.all('SELECT id FROM match_events WHERE player_id = ?', [id]).map((e) => Number(e.id));
+    const relatedEventIds = db.all('SELECT id FROM match_events WHERE related_player_id = ?', [id]).map((e) => Number(e.id));
+    const goldenBootArchiveIds = db.all('SELECT id FROM archives WHERE golden_boot_player_id = ?', [id]).map((a) => Number(a.id));
+    const fmvpArchiveIds = db.all('SELECT id FROM archives WHERE fmvp_player_id = ?', [id]).map((a) => Number(a.id));
+
+    const sumParts = [
+      existing.jersey_number ? `${existing.jersey_number}号` : '',
+      existing.career_status || '',
+      archiveRosters.length ? `${archiveRosters.length} 条参赛名单` : '',
+      primaryEventIds.length ? `${primaryEventIds.length} 条赛况记录` : '',
+    ].filter(Boolean);
+
+    trashId = pushTrashRecord({
+      entityType: 'player',
+      entityId: existing.id,
+      title: existing.name,
+      summary: sumParts.join(' · '),
+      payload: {
+        row: existing,
+        archive_rosters: archiveRosters,
+        match_lineups: matchLineups,
+        primary_event_ids: primaryEventIds,
+        related_event_ids: relatedEventIds,
+        golden_boot_archive_ids: goldenBootArchiveIds,
+        fmvp_archive_ids: fmvpArchiveIds,
+      },
+      user: req.user,
+    });
+
     db.run('DELETE FROM archive_rosters WHERE player_id = ?', [id], { persist: false });
     db.run('DELETE FROM match_lineups WHERE player_id = ?', [id], { persist: false });
     db.run('UPDATE match_events SET player_id = NULL WHERE player_id = ?', [id], { persist: false });
@@ -761,8 +870,8 @@ router.delete('/players/:id', (req, res) => {
     db.run('DELETE FROM players WHERE id = ?', [id], { persist: false });
   });
 
-  db.recordAudit(req.user, 'DELETE_PLAYER', `删除球员「${existing.name}」`);
-  return res.json({ ok: true, message: '球员已删除' });
+  db.recordAudit(req.user, 'DELETE_PLAYER', `将球员「${existing.name}」移入回收站`);
+  return res.json({ ok: true, trash_id: trashId, message: '球员已移入回收站（30天内可恢复）' });
 });
 
 /* ==================== 3.5 裁判员管理与执裁统计 ==================== */
@@ -882,7 +991,29 @@ router.delete('/referees/:id', (req, res) => {
   const existing = db.get('SELECT * FROM referees WHERE id = ?', [id]);
   if (!existing) return res.status(404).json({ error: '裁判员不存在' });
 
+  let trashId = 0;
   db.transaction(() => {
+    const mainMatchIds = db.all('SELECT id FROM matches WHERE referee_id = ?', [id]).map((m) => Number(m.id));
+    const ar1MatchIds = db.all('SELECT id FROM matches WHERE assistant_referee_1_id = ?', [id]).map((m) => Number(m.id));
+    const ar2MatchIds = db.all('SELECT id FROM matches WHERE assistant_referee_2_id = ?', [id]).map((m) => Number(m.id));
+    const fourthMatchIds = db.all('SELECT id FROM matches WHERE fourth_official_id = ?', [id]).map((m) => Number(m.id));
+    const totalOff = mainMatchIds.length + ar1MatchIds.length + ar2MatchIds.length + fourthMatchIds.length;
+
+    trashId = pushTrashRecord({
+      entityType: 'referee',
+      entityId: existing.id,
+      title: existing.name,
+      summary: [existing.level, existing.status, totalOff ? `${totalOff} 场执裁记录` : ''].filter(Boolean).join(' · '),
+      payload: {
+        row: existing,
+        main_match_ids: mainMatchIds,
+        ar1_match_ids: ar1MatchIds,
+        ar2_match_ids: ar2MatchIds,
+        fourth_match_ids: fourthMatchIds,
+      },
+      user: req.user,
+    });
+
     db.run('UPDATE matches SET referee_id = NULL WHERE referee_id = ?', [id], { persist: false });
     db.run('UPDATE matches SET assistant_referee_1_id = NULL WHERE assistant_referee_1_id = ?', [id], { persist: false });
     db.run('UPDATE matches SET assistant_referee_2_id = NULL WHERE assistant_referee_2_id = ?', [id], { persist: false });
@@ -890,8 +1021,8 @@ router.delete('/referees/:id', (req, res) => {
     db.run('DELETE FROM referees WHERE id = ?', [id], { persist: false });
   });
 
-  db.recordAudit(req.user, 'DELETE_REFEREE', `删除裁判员「${existing.name}」`);
-  return res.json({ ok: true, message: '裁判员已删除' });
+  db.recordAudit(req.user, 'DELETE_REFEREE', `将裁判员「${existing.name}」移入回收站`);
+  return res.json({ ok: true, trash_id: trashId, message: '裁判员已移入回收站（30天内可恢复）' });
 });
 
 /* ==================== 4. 赛事竞赛中心（参赛球队、球队官员、球员名单、赛程赛果、淘汰赛对阵图、赛中事件） ==================== */
@@ -1171,14 +1302,36 @@ router.delete('/archives/:id/teams/:teamId', (req, res) => {
   const teamId = parsePositiveId(req.params.teamId);
   if (!archiveId || !teamId) return res.status(400).json({ error: '无效参数' });
 
+  const atRow = db.get('SELECT * FROM archive_teams WHERE archive_id = ? AND team_id = ?', [archiveId, teamId]);
+  const arch = db.get('SELECT id, title FROM archives WHERE id = ?', [archiveId]);
+  const team = db.get('SELECT id, name FROM teams WHERE id = ?', [teamId]);
+  if (!atRow) return res.status(404).json({ error: '参赛球队记录不存在' });
+
+  let trashId = 0;
   db.transaction(() => {
+    const officials = db.all('SELECT * FROM archive_officials WHERE archive_id = ? AND team_id = ?', [archiveId, teamId]);
+    const rosters = db.all('SELECT * FROM archive_rosters WHERE archive_id = ? AND team_id = ?', [archiveId, teamId]);
+    trashId = pushTrashRecord({
+      entityType: 'archive_team',
+      entityId: atRow.id,
+      title: `${(team && team.name) || `球队 #${teamId}`}（${(arch && arch.title) || `赛事 #${archiveId}`}）`,
+      summary: [atRow.group_name, rosters.length ? `${rosters.length} 名球员` : '', officials.length ? `${officials.length} 名官员` : '']
+        .filter(Boolean)
+        .join(' · '),
+      payload: {
+        row: atRow,
+        archive_officials: officials,
+        archive_rosters: rosters,
+      },
+      user: req.user,
+    });
     db.run('DELETE FROM archive_officials WHERE archive_id = ? AND team_id = ?', [archiveId, teamId], { persist: false });
     db.run('DELETE FROM archive_rosters WHERE archive_id = ? AND team_id = ?', [archiveId, teamId], { persist: false });
     db.run('DELETE FROM archive_teams WHERE archive_id = ? AND team_id = ?', [archiveId, teamId], { persist: false });
   });
 
-  db.recordAudit(req.user, 'REMOVE_ENROLLED_TEAM', `赛事 #${archiveId} 移除参赛球队 #${teamId}`);
-  return res.json({ ok: true, message: '已移除该参赛球队及本届名单' });
+  db.recordAudit(req.user, 'REMOVE_ENROLLED_TEAM', `赛事 #${archiveId} 将参赛球队「${(team && team.name) || teamId}」移入回收站`);
+  return res.json({ ok: true, trash_id: trashId, message: '已将该参赛球队及本届名单移入回收站（30天内可恢复）' });
 });
 
 /* ==================== 4.5 参赛球队官员（主教练 / 领队）管理 ==================== */
@@ -1262,12 +1415,25 @@ router.delete('/archives/:id/officials/:officialId', (req, res) => {
   const officialId = parsePositiveId(req.params.officialId);
   if (!archiveId || !officialId) return res.status(400).json({ error: '无效参数' });
 
-  const existing = db.get('SELECT id, name, role FROM archive_officials WHERE id = ? AND archive_id = ?', [officialId, archiveId]);
+  const existing = db.get('SELECT * FROM archive_officials WHERE id = ? AND archive_id = ?', [officialId, archiveId]);
   if (!existing) return res.status(404).json({ error: '官员记录不存在' });
+  const arch = db.get('SELECT title FROM archives WHERE id = ?', [archiveId]);
+  const team = db.get('SELECT name FROM teams WHERE id = ?', [existing.team_id]);
 
-  db.run('DELETE FROM archive_officials WHERE id = ? AND archive_id = ?', [officialId, archiveId]);
-  db.recordAudit(req.user, 'DELETE_OFFICIAL', `移除赛事 #${archiveId} ${existing.role}「${existing.name}」`);
-  return res.json({ ok: true, message: '已移除该球队官员' });
+  let trashId = 0;
+  db.transaction(() => {
+    trashId = pushTrashRecord({
+      entityType: 'archive_official',
+      entityId: existing.id,
+      title: `${existing.role} ${existing.name}`,
+      summary: [team && team.name, arch && arch.title].filter(Boolean).join(' · '),
+      payload: { row: existing },
+      user: req.user,
+    });
+    db.run('DELETE FROM archive_officials WHERE id = ? AND archive_id = ?', [officialId, archiveId], { persist: false });
+  });
+  db.recordAudit(req.user, 'DELETE_OFFICIAL', `将赛事 #${archiveId} ${existing.role}「${existing.name}」移入回收站`);
+  return res.json({ ok: true, trash_id: trashId, message: '已将该球队官员移入回收站（30天内可恢复）' });
 });
 
 // 注册单名球员到赛事球队名单
@@ -1405,8 +1571,25 @@ router.delete('/archives/:id/rosters/:rosterId', (req, res) => {
   const rosterId = parsePositiveId(req.params.rosterId);
   if (!archiveId || !rosterId) return res.status(400).json({ error: '参数无效' });
 
-  db.run('DELETE FROM archive_rosters WHERE id = ? AND archive_id = ?', [rosterId, archiveId]);
-  return res.json({ ok: true, message: '已移出注册名单' });
+  const existing = db.get('SELECT * FROM archive_rosters WHERE id = ? AND archive_id = ?', [rosterId, archiveId]);
+  if (!existing) return res.status(404).json({ error: '参赛名单记录不存在' });
+  const player = db.get('SELECT name FROM players WHERE id = ?', [existing.player_id]);
+  const team = db.get('SELECT name FROM teams WHERE id = ?', [existing.team_id]);
+  const arch = db.get('SELECT title FROM archives WHERE id = ?', [archiveId]);
+
+  let trashId = 0;
+  db.transaction(() => {
+    trashId = pushTrashRecord({
+      entityType: 'archive_roster',
+      entityId: existing.id,
+      title: `${existing.jersey_number ? `${existing.jersey_number}号 ` : ''}${(player && player.name) || `球员 #${existing.player_id}`}`,
+      summary: [team && team.name, arch && arch.title].filter(Boolean).join(' · '),
+      payload: { row: existing },
+      user: req.user,
+    });
+    db.run('DELETE FROM archive_rosters WHERE id = ? AND archive_id = ?', [rosterId, archiveId], { persist: false });
+  });
+  return res.json({ ok: true, trash_id: trashId, message: '已移出参赛名单并存入回收站' });
 });
 
 function sanitizeLineupIds(raw) {
@@ -1649,17 +1832,51 @@ router.put('/matches/:id/lineups', (req, res) => {
 router.delete('/matches/:id', (req, res) => {
   const id = parsePositiveId(req.params.id);
   if (!id) return res.status(400).json({ error: '无效的比赛 ID' });
-  const existing = db.get('SELECT id FROM matches WHERE id = ?', [id]);
+  const existing = db.get('SELECT * FROM matches WHERE id = ?', [id]);
   if (!existing) return res.status(404).json({ error: '比赛不存在' });
 
+  const arch = db.get('SELECT title FROM archives WHERE id = ?', [existing.archive_id]);
+  const hTeam = db.get('SELECT name FROM teams WHERE id = ?', [existing.home_team_id]);
+  const aTeam = db.get('SELECT name FROM teams WHERE id = ?', [existing.away_team_id]);
+  const scorePart =
+    existing.status === 'completed' && existing.home_score !== null && existing.away_score !== null
+      ? ` ${existing.home_score}:${existing.away_score} `
+      : ' vs ';
+  const matchTitle = `${(hTeam && hTeam.name) || '主队'}${scorePart}${(aTeam && aTeam.name) || '客队'}`;
+
+  let trashId = 0;
+  let evCount = 0;
   db.transaction(() => {
+    const events = db.all('SELECT * FROM match_events WHERE match_id = ?', [id]);
+    const lineups = db.all('SELECT * FROM match_lineups WHERE match_id = ?', [id]);
+    evCount = events.length;
+    trashId = pushTrashRecord({
+      entityType: 'match',
+      entityId: existing.id,
+      title: matchTitle,
+      summary: [
+        arch && arch.title,
+        existing.round_name || existing.stage,
+        existing.match_time,
+        events.length ? `${events.length} 条赛况` : '',
+        lineups.length ? `${lineups.length} 条首发` : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      payload: {
+        row: existing,
+        match_events: events,
+        match_lineups: lineups,
+      },
+      user: req.user,
+    });
     db.run('DELETE FROM match_events WHERE match_id = ?', [id], { persist: false });
     db.run('DELETE FROM match_lineups WHERE match_id = ?', [id], { persist: false });
     db.run('DELETE FROM matches WHERE id = ?', [id], { persist: false });
   });
 
-  db.recordAudit(req.user, 'DELETE_MATCH', `删除比赛 #${id}`);
-  return res.json({ ok: true, message: '比赛及赛况已删除' });
+  db.recordAudit(req.user, 'DELETE_MATCH', `将比赛「${matchTitle}」移入回收站${evCount ? `（含 ${evCount} 条赛况）` : ''}`);
+  return res.json({ ok: true, trash_id: trashId, message: '比赛及赛况已移入回收站（30天内可恢复）' });
 });
 
 // 批量快捷导入整届赛事的赛程、赛果、首发与赛况（适配足球中国 App 信息页 + 赛况长截图识图文本）
@@ -1800,12 +2017,50 @@ router.post('/matches/:id/events', (req, res) => {
 router.delete('/match-events/:id', (req, res) => {
   const id = parsePositiveId(req.params.id);
   if (!id) return res.status(400).json({ error: '无效的事件 ID' });
-  const existing = db.get('SELECT id, match_id FROM match_events WHERE id = ?', [id]);
+  const existing = db.get('SELECT * FROM match_events WHERE id = ?', [id]);
   if (!existing) return res.status(404).json({ error: '赛况记录不存在' });
 
-  db.run('DELETE FROM match_events WHERE id = ?', [id]);
-  db.recordAudit(req.user, 'DELETE_MATCH_EVENT', `删除比赛 #${existing.match_id} 赛况 #${id}`);
-  return res.json({ ok: true, message: '赛况已删除，统计数据已同步更新' });
+  const player = existing.player_id ? db.get('SELECT name FROM players WHERE id = ?', [existing.player_id]) : null;
+  const team = db.get('SELECT name FROM teams WHERE id = ?', [existing.team_id]);
+  const match = db.get(
+    `SELECT m.id, ht.name AS home_name, at.name AS away_name
+     FROM matches m
+     LEFT JOIN teams ht ON ht.id = m.home_team_id
+     LEFT JOIN teams at ON at.id = m.away_team_id
+     WHERE m.id = ?`,
+    [existing.match_id]
+  );
+  const timeLbl = existing.is_postmatch ? '赛后' : existing.is_halftime ? '半场' : `${existing.minute}'`;
+  const evTypeLabels = {
+    goal: '进球',
+    penalty_goal: '点球',
+    own_goal: '乌龙',
+    penalty_miss: '失点',
+    yellow_card: '黄牌',
+    second_yellow_red: '双黄变一红',
+    red_card: '红牌',
+    substitution: '换人',
+    assist: '助攻',
+  };
+  const who = (player && player.name) || String(existing.note || '').replace(/^官员[:：]\s*/, '') || '球员';
+  const evTitle = `${timeLbl} ${evTypeLabels[existing.event_type] || existing.event_type} · ${who}`;
+
+  let trashId = 0;
+  db.transaction(() => {
+    trashId = pushTrashRecord({
+      entityType: 'match_event',
+      entityId: existing.id,
+      title: evTitle,
+      summary: [team && team.name, match ? `${match.home_name || '主队'} vs ${match.away_name || '客队'}` : `比赛 #${existing.match_id}`]
+        .filter(Boolean)
+        .join(' · '),
+      payload: { row: existing },
+      user: req.user,
+    });
+    db.run('DELETE FROM match_events WHERE id = ?', [id], { persist: false });
+  });
+  db.recordAudit(req.user, 'DELETE_MATCH_EVENT', `将比赛 #${existing.match_id} 赛况「${evTitle}」移入回收站`);
+  return res.json({ ok: true, trash_id: trashId, message: '赛况已移入回收站，统计数据已同步更新' });
 });
 
 module.exports = router;

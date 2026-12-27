@@ -339,11 +339,19 @@
 
       document.querySelectorAll('[data-del-pub]').forEach((b) => {
         b.addEventListener('click', async () => {
-          const id = b.getAttribute('data-del-pub');
-          if (!window.confirm(`确定删除该${label}选项吗？`)) return;
+          const id = Number(b.getAttribute('data-del-pub'));
+          const found = list.find((p) => Number(p.id) === id);
+          const ok = await ctx.confirmDanger({
+            title: `移入回收站 · ${label}选项`,
+            targetName: found ? found.name : `${label} #${id}`,
+            message: `确定要删除该${label}选项吗？`,
+            recoverable: true,
+          });
+          if (!ok) return;
           try {
-            await apiFetch(`/api/admin/publishers/${id}`, { method: 'DELETE' });
-            showToast('已删除', 'success');
+            const res = await apiFetch(`/api/admin/publishers/${id}`, { method: 'DELETE' });
+            showToast(res.message || '已移入回收站', 'success');
+            if (ctx.refreshTrashBadge) ctx.refreshTrashBadge();
             renderModalInner();
           } catch (err) {
             showToast(err.message || '删除失败', 'error');
@@ -458,11 +466,22 @@
 
     ctx.adminContent.querySelectorAll('[data-del-team]').forEach((b) => {
       b.addEventListener('click', async () => {
-        const id = b.getAttribute('data-del-team');
-        if (!window.confirm('确定删除该球队吗？（该队关联的赛程记录也会同步移除）')) return;
+        const id = Number(b.getAttribute('data-del-team'));
+        const found = items.find((t) => Number(t.id) === id);
+        const ok = await ctx.confirmDanger({
+          title: '高危防误删 · 删除注册球队',
+          targetName: found ? `${found.name}（${found.category}）` : `球队 #${id}`,
+          message: '即将删除该球队及与之关联的全部比赛记录与参赛名单：',
+          impact: '包含该队参与的所有比赛、赛况、首发、历届参赛名单与球员归属绑定，系统将整包存入回收站以便完整恢复。',
+          recoverable: true,
+          requirePhrase: '确认删除',
+          confirmText: '移入回收站',
+        });
+        if (!ok) return;
         try {
-          await apiFetch(`/api/admin/teams/${id}`, { method: 'DELETE' });
-          showToast('球队已删除', 'success');
+          const res = await apiFetch(`/api/admin/teams/${id}`, { method: 'DELETE' });
+          showToast(res.message || '球队已移入回收站', 'success');
+          if (ctx.refreshTrashBadge) ctx.refreshTrashBadge();
           reload(activeCat);
         } catch (err) {
           showToast(err.message || '删除失败', 'error');
@@ -786,11 +805,20 @@
 
     ctx.adminContent.querySelectorAll('[data-del-player]').forEach((b) => {
       b.addEventListener('click', async () => {
-        const id = b.getAttribute('data-del-player');
-        if (!window.confirm('确定删除该球员吗？')) return;
+        const id = Number(b.getAttribute('data-del-player'));
+        const found = items.find((p) => Number(p.id) === id);
+        const ok = await ctx.confirmDanger({
+          title: '移入回收站 · 球员档案',
+          targetName: found ? `${found.jersey_number ? `${found.jersey_number}号 ` : ''}${found.name}` : `球员 #${id}`,
+          message: '确定要删除该球员档案吗？',
+          impact: '该球员的历届参赛名单、首发与赛况绑定将随档案一并存入回收站，恢复后自动重新关联。',
+          recoverable: true,
+        });
+        if (!ok) return;
         try {
-          await apiFetch(`/api/admin/players/${id}`, { method: 'DELETE' });
-          showToast('球员已删除', 'success');
+          const res = await apiFetch(`/api/admin/players/${id}`, { method: 'DELETE' });
+          showToast(res.message || '球员已移入回收站', 'success');
+          if (ctx.refreshTrashBadge) ctx.refreshTrashBadge();
           reload();
         } catch (err) {
           showToast(err.message || '删除失败', 'error');
@@ -1326,11 +1354,20 @@
 
     ctx.adminContent.querySelectorAll('[data-del-ref]').forEach((b) => {
       b.addEventListener('click', async () => {
-        const id = b.getAttribute('data-del-ref');
-        if (!window.confirm('确定删除该裁判员记录吗？（已指派场次将自动清空裁判关联）')) return;
+        const id = Number(b.getAttribute('data-del-ref'));
+        const found = items.find((r) => Number(r.id) === id);
+        const ok = await ctx.confirmDanger({
+          title: '移入回收站 · 裁判员档案',
+          targetName: found ? `${found.name}（${found.level}）` : `裁判员 #${id}`,
+          message: '确定要删除该裁判员记录吗？',
+          impact: '已指派场次的裁判关联会暂清空并记入快照，从回收站恢复后将自动还原所有执裁指派。',
+          recoverable: true,
+        });
+        if (!ok) return;
         try {
-          await apiFetch(`/api/admin/referees/${id}`, { method: 'DELETE' });
-          showToast('裁判员已删除', 'success');
+          const res = await apiFetch(`/api/admin/referees/${id}`, { method: 'DELETE' });
+          showToast(res.message || '裁判员已移入回收站', 'success');
+          if (ctx.refreshTrashBadge) ctx.refreshTrashBadge();
           reload();
         } catch (err) {
           showToast(err.message || '删除失败', 'error');
@@ -2036,11 +2073,23 @@
 
       ctx.adminContent.querySelectorAll('[data-del-match]').forEach((b) => {
         b.addEventListener('click', async () => {
-          const mid = b.getAttribute('data-del-match');
-          if (!window.confirm('确定删除这场比赛及其全部赛况与首发记录吗？')) return;
+          const mid = Number(b.getAttribute('data-del-match'));
+          const found = matches.find((m) => Number(m.id) === mid);
+          const evCnt = found && Array.isArray(found.events) ? found.events.length : 0;
+          const ok = await ctx.confirmDanger({
+            title: '移入回收站 · 比赛场次',
+            targetName: found
+              ? `${found.home_team_name} ${found.status === 'completed' ? `${found.home_score ?? 0}:${found.away_score ?? 0}` : 'vs'} ${found.away_team_name}${found.round_name ? `（${found.round_name}）` : ''}`
+              : `比赛 #${mid}`,
+            message: '确定要删除这场比赛吗？',
+            impact: evCnt > 0 ? `该场比赛包含 ${evCnt} 条赛况与首发记录，将一并存入回收站以便随时恢复。` : '该场比赛及首发记录将存入回收站以便随时恢复。',
+            recoverable: true,
+          });
+          if (!ok) return;
           try {
-            await apiFetch(`/api/admin/matches/${mid}`, { method: 'DELETE' });
-            showToast('比赛已删除', 'success');
+            const res = await apiFetch(`/api/admin/matches/${mid}`, { method: 'DELETE' });
+            showToast(res.message || '比赛已移入回收站', 'success');
+            if (ctx.refreshTrashBadge) ctx.refreshTrashBadge();
             reload('matches');
           } catch (err) {
             showToast(err.message || '删除失败', 'error');
@@ -2410,11 +2459,18 @@
       });
       ctx.adminContent.querySelectorAll('[data-del-official]').forEach((b) => {
         b.addEventListener('click', async () => {
-          const oid = b.getAttribute('data-del-official');
-          if (!window.confirm('确定删除该球队官员记录吗？')) return;
+          const oid = Number(b.getAttribute('data-del-official'));
+          const ok = await ctx.confirmDanger({
+            title: '移入回收站 · 球队官员',
+            targetName: `球队官员记录 #${oid}`,
+            message: '确定要移除该球队官员记录吗？',
+            recoverable: true,
+          });
+          if (!ok) return;
           try {
-            await apiFetch(`/api/admin/archives/${archiveId}/officials/${oid}`, { method: 'DELETE' });
-            showToast('已删除球队官员', 'success');
+            const res = await apiFetch(`/api/admin/archives/${archiveId}/officials/${oid}`, { method: 'DELETE' });
+            showToast(res.message || '球队官员已移入回收站', 'success');
+            if (ctx.refreshTrashBadge) ctx.refreshTrashBadge();
             reload('rosters');
           } catch (err) {
             showToast(err.message || '删除失败', 'error');
@@ -2439,11 +2495,20 @@
         b.addEventListener('click', async (e) => {
           e.stopPropagation();
           const tid = Number(b.getAttribute('data-rm-enrolled'));
-          if (!window.confirm('确定移除该参赛球队及其本届官员和球员名单吗？')) return;
+          const teamObj = enrolledTeams.find((t) => Number(t.team_id) === tid);
+          const ok = await ctx.confirmDanger({
+            title: '移入回收站 · 参赛球队名单',
+            targetName: teamObj ? `${teamObj.name}` : `参赛球队 #${tid}`,
+            message: '确定移除该参赛球队及其本届官员和球员名单吗？',
+            impact: '该队在本届赛事的参赛报名、官员与球员注册名单将一并存入回收站。',
+            recoverable: true,
+          });
+          if (!ok) return;
           try {
-            await apiFetch(`/api/admin/archives/${archiveId}/teams/${tid}`, { method: 'DELETE' });
+            const res = await apiFetch(`/api/admin/archives/${archiveId}/teams/${tid}`, { method: 'DELETE' });
             expandedTeamIds.delete(tid);
-            showToast('已移除', 'success');
+            showToast(res.message || '已移入回收站', 'success');
+            if (ctx.refreshTrashBadge) ctx.refreshTrashBadge();
             reload('rosters');
           } catch (err) {
             showToast(err.message || '移除失败', 'error');
@@ -2514,9 +2579,17 @@
       ctx.adminContent.querySelectorAll('[data-del-roster]').forEach((b) => {
         b.addEventListener('click', async () => {
           const rid = b.getAttribute('data-del-roster');
+          const ok = await ctx.confirmDanger({
+            title: '移出参赛名单',
+            targetName: `参赛名单记录 #${rid}`,
+            message: '确定将该球员移出本届参赛名单吗？',
+            recoverable: true,
+          });
+          if (!ok) return;
           try {
-            await apiFetch(`/api/admin/archives/${archiveId}/rosters/${rid}`, { method: 'DELETE' });
-            showToast('已移出名单', 'success');
+            const res = await apiFetch(`/api/admin/archives/${archiveId}/rosters/${rid}`, { method: 'DELETE' });
+            showToast(res.message || '已移出名单并存入回收站', 'success');
+            if (ctx.refreshTrashBadge) ctx.refreshTrashBadge();
             reload('rosters');
           } catch (err) {
             showToast(err.message || '移除失败', 'error');
@@ -4073,11 +4146,23 @@
 
       mount.querySelectorAll('[data-del-ev]').forEach((b) => {
         b.addEventListener('click', async () => {
-          const eid = b.getAttribute('data-del-ev');
+          const eid = Number(b.getAttribute('data-del-ev'));
+          const evObj = (curMatch.events || []).find((ev) => Number(ev.id) === eid);
+          const evDesc = evObj
+            ? `${evObj.minute_label || ''} ${evObj.event_label || ''} · ${evObj.player_name || ''}`.trim()
+            : `赛况 #${eid}`;
+          const ok = await ctx.confirmDanger({
+            title: '移入回收站 · 赛况记录',
+            targetName: evDesc,
+            message: '确定要删除这条赛况事件吗？',
+            recoverable: true,
+          });
+          if (!ok) return;
           try {
-            await apiFetch(`/api/admin/match-events/${eid}`, { method: 'DELETE' });
+            const res = await apiFetch(`/api/admin/match-events/${eid}`, { method: 'DELETE' });
             dirty = true;
-            showToast('已删除事件', 'success', 1800);
+            showToast(res.message || '赛况已移入回收站', 'success', 2000);
+            if (ctx.refreshTrashBadge) ctx.refreshTrashBadge();
             await refreshTimelineOnly();
           } catch (err) {
             showToast(err.message || '删除失败', 'error');

@@ -6,6 +6,8 @@ const db = require('../db/database');
 const { requireAuth, requireRoles } = require('../middleware/auth');
 const { uploadImage, uploadFile } = require('../middleware/upload');
 const { sanitizeRichHtml, sanitizeUrl, stripHtmlToText } = require('../utils/sanitize');
+const { collectReferencedUploadUrls } = require('../utils/media-cleanup');
+const { pushTrashRecord, countTrashForRole } = require('../utils/trash-bin');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -70,8 +72,8 @@ function sanitizeGalleryList(list) {
 
 function tryCleanupUnreferencedUpload(fileUrl) {
   if (typeof fileUrl !== 'string' || !fileUrl.startsWith('/uploads/files/')) return;
-  const stillUsed = db.get('SELECT COUNT(*) AS cnt FROM resources WHERE file_url = ?', [fileUrl]);
-  if (stillUsed && Number(stillUsed.cnt) > 0) return;
+  const refs = collectReferencedUploadUrls();
+  if (refs.has(fileUrl)) return;
 
   const rel = fileUrl.slice('/uploads/'.length);
   const resolvedRoot = path.resolve(config.UPLOAD_DIR);
@@ -141,6 +143,7 @@ router.get('/dashboard', (req, res) => {
       totalPlayers,
       totalMatches,
       activeUsers,
+      trashCount: countTrashForRole(req.user && req.user.role),
       dbSizeBytes: dbSize,
       uploadsSizeBytes: uploadsSize,
     },
@@ -368,12 +371,25 @@ router.patch('/news/:id/carousel', (req, res) => {
 
 router.delete('/news/:id', (req, res) => {
   const id = parseInt(req.params.id, 10);
-  const existing = db.get('SELECT id, title FROM news WHERE id = ?', [id]);
+  const existing = db.get('SELECT * FROM news WHERE id = ?', [id]);
   if (!existing) return res.status(404).json({ error: '新闻动态不存在' });
 
-  db.run('DELETE FROM news WHERE id = ?', [id]);
-  db.recordAudit(req.user, 'DELETE_NEWS', `删除新闻《${existing.title}》`);
-  return res.json({ ok: true, message: '新闻动态已删除' });
+  let trashId = 0;
+  db.transaction(() => {
+    trashId = pushTrashRecord({
+      entityType: 'news',
+      entityId: existing.id,
+      title: existing.title,
+      summary: [existing.category, existing.author_name, existing.published_at ? String(existing.published_at).slice(0, 10) : '']
+        .filter(Boolean)
+        .join(' · '),
+      payload: { row: existing },
+      user: req.user,
+    });
+    db.run('DELETE FROM news WHERE id = ?', [id], { persist: false });
+  });
+  db.recordAudit(req.user, 'DELETE_NEWS', `将新闻《${existing.title}》移入回收站`);
+  return res.json({ ok: true, trash_id: trashId, message: '新闻动态已移入回收站（30天内可恢复）' });
 });
 
 // ================= 通知公告 CRUD =================
@@ -518,12 +534,25 @@ router.put('/notices/:id', (req, res) => {
 
 router.delete('/notices/:id', (req, res) => {
   const id = parseInt(req.params.id, 10);
-  const existing = db.get('SELECT id, title FROM notices WHERE id = ?', [id]);
+  const existing = db.get('SELECT * FROM notices WHERE id = ?', [id]);
   if (!existing) return res.status(404).json({ error: '公告不存在' });
 
-  db.run('DELETE FROM notices WHERE id = ?', [id]);
-  db.recordAudit(req.user, 'DELETE_NOTICE', `删除公告《${existing.title}》`);
-  return res.json({ ok: true, message: '公告已删除' });
+  let trashId = 0;
+  db.transaction(() => {
+    trashId = pushTrashRecord({
+      entityType: 'notice',
+      entityId: existing.id,
+      title: existing.title,
+      summary: [existing.category, existing.author_name, existing.published_at ? String(existing.published_at).slice(0, 10) : '']
+        .filter(Boolean)
+        .join(' · '),
+      payload: { row: existing },
+      user: req.user,
+    });
+    db.run('DELETE FROM notices WHERE id = ?', [id], { persist: false });
+  });
+  db.recordAudit(req.user, 'DELETE_NOTICE', `将公告《${existing.title}》移入回收站`);
+  return res.json({ ok: true, trash_id: trashId, message: '公告已移入回收站（30天内可恢复）' });
 });
 
 // ================= 资料下载 CRUD =================
@@ -679,13 +708,24 @@ router.put('/resources/:id', (req, res) => {
 
 router.delete('/resources/:id', (req, res) => {
   const id = parseInt(req.params.id, 10);
-  const existing = db.get('SELECT id, title, file_url FROM resources WHERE id = ?', [id]);
+  const existing = db.get('SELECT * FROM resources WHERE id = ?', [id]);
   if (!existing) return res.status(404).json({ error: '资料不存在' });
 
-  db.run('DELETE FROM resources WHERE id = ?', [id]);
-  tryCleanupUnreferencedUpload(existing.file_url);
-  db.recordAudit(req.user, 'DELETE_RESOURCE', `删除资料《${existing.title}》`);
-  return res.json({ ok: true, message: '资料已删除' });
+  let trashId = 0;
+  db.transaction(() => {
+    trashId = pushTrashRecord({
+      entityType: 'resource',
+      entityId: existing.id,
+      title: existing.title,
+      summary: [existing.category, existing.file_name || existing.file_ext, existing.author_name].filter(Boolean).join(' · '),
+      payload: { row: existing },
+      user: req.user,
+    });
+    db.run('DELETE FROM resources WHERE id = ?', [id], { persist: false });
+  });
+  // 注意：移入回收站时保留磁盘上传文件以便恢复；彻底清除或到期后自动清理未引用文件
+  db.recordAudit(req.user, 'DELETE_RESOURCE', `将资料《${existing.title}》移入回收站`);
+  return res.json({ ok: true, trash_id: trashId, message: '资料已移入回收站（附件已保留，30天内可恢复）' });
 });
 
 // ================= 赛事 CRUD =================
@@ -1001,11 +1041,53 @@ router.put('/archives/:id', (req, res) => {
 
 router.delete('/archives/:id', (req, res) => {
   const id = parseInt(req.params.id, 10);
-  const existing = db.get('SELECT id, title FROM archives WHERE id = ?', [id]);
+  const existing = db.get('SELECT * FROM archives WHERE id = ?', [id]);
   if (!existing) return res.status(404).json({ error: '赛事不存在' });
 
+  let trashId = 0;
+  let matchCount = 0;
+  let eventCount = 0;
   db.transaction(() => {
-    const matchRows = db.all('SELECT id FROM matches WHERE archive_id = ?', [id]);
+    const archiveTeams = db.all('SELECT * FROM archive_teams WHERE archive_id = ?', [id]);
+    const archiveOfficials = db.all('SELECT * FROM archive_officials WHERE archive_id = ?', [id]);
+    const archiveRosters = db.all('SELECT * FROM archive_rosters WHERE archive_id = ?', [id]);
+    const matchRows = db.all('SELECT * FROM matches WHERE archive_id = ?', [id]);
+    const matchIds = matchRows.map((m) => Number(m.id));
+    let matchEvents = [];
+    let matchLineups = [];
+    if (matchIds.length) {
+      const ph = matchIds.map(() => '?').join(', ');
+      matchEvents = db.all(`SELECT * FROM match_events WHERE match_id IN (${ph})`, matchIds);
+      matchLineups = db.all(`SELECT * FROM match_lineups WHERE match_id IN (${ph})`, matchIds);
+    }
+    matchCount = matchRows.length;
+    eventCount = matchEvents.length;
+
+    const sumParts = [
+      existing.academic_year,
+      existing.event_type,
+      archiveTeams.length ? `${archiveTeams.length} 支球队` : '',
+      matchRows.length ? `${matchRows.length} 场比赛` : '',
+      matchEvents.length ? `${matchEvents.length} 条赛况` : '',
+    ].filter(Boolean);
+
+    trashId = pushTrashRecord({
+      entityType: 'archive',
+      entityId: existing.id,
+      title: existing.title,
+      summary: sumParts.join(' · '),
+      payload: {
+        row: existing,
+        archive_teams: archiveTeams,
+        archive_officials: archiveOfficials,
+        archive_rosters: archiveRosters,
+        matches: matchRows,
+        match_events: matchEvents,
+        match_lineups: matchLineups,
+      },
+      user: req.user,
+    });
+
     for (const m of matchRows) {
       db.run('DELETE FROM match_events WHERE match_id = ?', [m.id], { persist: false });
       db.run('DELETE FROM match_lineups WHERE match_id = ?', [m.id], { persist: false });
@@ -1016,8 +1098,12 @@ router.delete('/archives/:id', (req, res) => {
     db.run('DELETE FROM archive_teams WHERE archive_id = ?', [id], { persist: false });
     db.run('DELETE FROM archives WHERE id = ?', [id], { persist: false });
   });
-  db.recordAudit(req.user, 'DELETE_ARCHIVE', `删除赛事《${existing.title}》`);
-  return res.json({ ok: true, message: '赛事已删除' });
+  db.recordAudit(
+    req.user,
+    'DELETE_ARCHIVE',
+    `将赛事《${existing.title}》移入回收站${matchCount ? `（含 ${matchCount} 场比赛 / ${eventCount} 条赛况）` : ''}`
+  );
+  return res.json({ ok: true, trash_id: trashId, message: '赛事及关联赛程已完整移入回收站（30天内可恢复）' });
 });
 
 module.exports = router;

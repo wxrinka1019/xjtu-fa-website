@@ -15,12 +15,15 @@ const authRoutes = require('./routes/auth');
 const adminContentRoutes = require('./routes/admin-content');
 const adminFootballRoutes = require('./routes/admin-football');
 const adminSystemRoutes = require('./routes/admin-system');
+const adminTrashRoutes = require('./routes/admin-trash');
 const { startAutoBackupScheduler } = require('./utils/backup');
+const { purgeExpiredTrashItems } = require('./utils/trash-bin');
 
 async function bootstrap() {
   config.ensureDirectories();
   await db.initDatabase();
   seedInitialDataIfNeeded();
+  purgeExpiredTrashItems();
   startAutoBackupScheduler();
 
   const app = express();
@@ -69,6 +72,7 @@ async function bootstrap() {
   app.use('/share', shareRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/admin/system', adminSystemRoutes);
+  app.use('/api/admin/trash', adminTrashRoutes);
   app.use('/api/admin', adminFootballRoutes);
   app.use('/api/admin', adminContentRoutes);
 

@@ -51,6 +51,7 @@ const DEFAULT_ADMIN_NAV_LABELS = {
   players: '球员管理',
   referees: '裁判员管理',
   resources: '资料下载管理',
+  trash: '回收站',
   settings: '协会与站点设置',
   leadership: '协会领导管理',
   identity: '协会标识管理',

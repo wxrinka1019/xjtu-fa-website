@@ -23,6 +23,7 @@
     players: '球员管理',
     referees: '裁判员管理',
     resources: '资料下载管理',
+    trash: '回收站',
     settings: '协会与站点设置',
     leadership: '协会领导管理',
     identity: '协会标识管理',
@@ -127,12 +128,125 @@
     document.querySelectorAll('.sidebar-item[data-tab]').forEach((el) => {
       const tabKey = el.getAttribute('data-tab');
       if (state.navLabels[tabKey]) {
-        el.textContent = state.navLabels[tabKey];
+        const labelSpan = el.querySelector('.sidebar-item-label');
+        if (labelSpan) labelSpan.textContent = state.navLabels[tabKey];
+        else el.textContent = state.navLabels[tabKey];
       }
     });
     if (state.activeTab && state.navLabels[state.activeTab]) {
       adminPageTitle.textContent = state.navLabels[state.activeTab];
     }
+  }
+
+  function updateTrashBadgeValue(count) {
+    const badge = document.getElementById('trashCountBadge');
+    if (!badge) return;
+    const n = Math.max(0, Number(count || 0));
+    badge.textContent = n > 99 ? '99+' : String(n);
+    badge.classList.toggle('hidden', n <= 0);
+  }
+
+  async function refreshTrashBadge() {
+    if (!state.user) return;
+    try {
+      const res = await apiFetch('/api/admin/trash/summary');
+      updateTrashBadgeValue(res && res.total);
+    } catch (_) {
+      // 忽略静默刷新失败
+    }
+  }
+
+  /* ==================== 顶层防误删二次确认弹窗（支持高危关键词解锁，不覆盖当前业务弹窗） ==================== */
+  const confirmBackdrop = document.getElementById('confirmBackdrop');
+  const confirmIcon = document.getElementById('confirmIcon');
+  const confirmTitle = document.getElementById('confirmTitle');
+  const confirmBody = document.getElementById('confirmBody');
+  const confirmCloseBtn = document.getElementById('confirmCloseBtn');
+  const confirmCancelBtn = document.getElementById('confirmCancelBtn');
+  const confirmOkBtn = document.getElementById('confirmOkBtn');
+
+  function confirmDanger({
+    title = '确认删除',
+    targetName = '',
+    message = '',
+    impact = '',
+    recoverable = true,
+    requirePhrase = '',
+    confirmText = '',
+    tone = 'danger',
+  } = {}) {
+    return new Promise((resolve) => {
+      const phrase = String(requirePhrase || '').trim();
+      confirmIcon.className = `confirm-icon ${tone === 'warn' ? 'is-warn' : 'is-danger'}`;
+      confirmTitle.textContent = title;
+      confirmOkBtn.textContent = confirmText || (recoverable ? '移入回收站' : '永久删除');
+      confirmOkBtn.className = tone === 'warn' ? 'btn btn-primary' : 'btn btn-danger';
+
+      const parts = [];
+      if (message) parts.push(`<p style="margin:0 0 6px;">${escapeHtml(message)}</p>`);
+      if (targetName) parts.push(`<div class="confirm-target-box">${escapeHtml(targetName)}</div>`);
+      if (impact) parts.push(`<p class="confirm-impact-text">${escapeHtml(impact)}</p>`);
+      if (recoverable) {
+        parts.push('<div class="confirm-safe-tip">删除后将保留在「回收站」30 天，期间可随时一键完整恢复。</div>');
+      } else {
+        parts.push('<div class="confirm-danger-tip">警告：此操作不可撤销，数据与关联文件将被永久删除。</div>');
+      }
+      if (phrase) {
+        parts.push(`
+          <div class="confirm-phrase-wrap">
+            <label class="confirm-phrase-label" for="confirmPhraseInput">为防止误删，请输入<span class="confirm-phrase-code">${escapeHtml(phrase)}</span>以启用确认按钮：</label>
+            <input type="text" class="form-input" id="confirmPhraseInput" autocomplete="off" placeholder="请输入「${escapeHtml(phrase)}」">
+          </div>
+        `);
+      }
+      confirmBody.innerHTML = parts.join('');
+
+      const phraseInput = phrase ? document.getElementById('confirmPhraseInput') : null;
+      confirmOkBtn.disabled = Boolean(phrase);
+      confirmBackdrop.classList.remove('hidden');
+
+      let settled = false;
+      const cleanup = (result) => {
+        if (settled) return;
+        settled = true;
+        confirmBackdrop.classList.add('hidden');
+        confirmBody.innerHTML = '';
+        confirmOkBtn.disabled = false;
+        confirmCancelBtn.removeEventListener('click', onCancel);
+        confirmCloseBtn.removeEventListener('click', onCancel);
+        confirmOkBtn.removeEventListener('click', onConfirm);
+        document.removeEventListener('keydown', onKeyDown);
+        if (phraseInput) phraseInput.removeEventListener('input', onPhraseInput);
+        resolve(result);
+      };
+
+      const onCancel = () => cleanup(false);
+      const onConfirm = () => {
+        if (phrase && (!phraseInput || phraseInput.value.trim() !== phrase)) return;
+        cleanup(true);
+      };
+      const onKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          cleanup(false);
+        }
+      };
+      const onPhraseInput = () => {
+        confirmOkBtn.disabled = !phraseInput || phraseInput.value.trim() !== phrase;
+      };
+
+      confirmCancelBtn.addEventListener('click', onCancel);
+      confirmCloseBtn.addEventListener('click', onCancel);
+      confirmOkBtn.addEventListener('click', onConfirm);
+      document.addEventListener('keydown', onKeyDown);
+      if (phraseInput) {
+        phraseInput.addEventListener('input', onPhraseInput);
+        setTimeout(() => phraseInput.focus(), 20);
+      } else {
+        // 默认聚焦取消按钮，防止手误敲回车触发删除
+        setTimeout(() => confirmCancelBtn.focus(), 20);
+      }
+    });
   }
 
   /* ==================== 弹窗辅助 ==================== */
@@ -344,6 +458,7 @@
       return;
     }
 
+    refreshTrashBadge();
     switchTab('dashboard');
   }
 
@@ -462,7 +577,7 @@
       return;
     }
     const role = state.user ? state.user.role : '';
-    const matchAllowedTabs = new Set(['dashboard', 'archives', 'teams', 'players', 'referees']);
+    const matchAllowedTabs = new Set(['dashboard', 'archives', 'teams', 'players', 'referees', 'trash']);
     const superOnlyTabs = new Set(['settings', 'leadership', 'identity', 'menu_labels', 'users', 'backup', 'logs']);
     if (role === 'match_admin' && !matchAllowedTabs.has(tab)) {
       tab = 'archives';
@@ -487,6 +602,7 @@
       else if (tab === 'teams') await window.AdminFootball.renderTeamsPanel('书院足球队', '');
       else if (tab === 'players') await window.AdminFootball.renderPlayersPanel(0, '');
       else if (tab === 'referees') await window.AdminFootball.renderRefereesPanel('', '全部');
+      else if (tab === 'trash') await renderTrashPanel('全部', '');
       else if (tab === 'settings') await renderSettingsPanel();
       else if (tab === 'leadership') await renderLeadershipPanel();
       else if (tab === 'identity') await renderIdentityPanel();
@@ -508,6 +624,7 @@
   async function renderDashboard() {
     const data = await apiFetch('/api/admin/dashboard');
     const st = data.stats;
+    updateTrashBadgeValue(st.trashCount || 0);
     const isMatchAdmin = state.user && state.user.role === 'match_admin';
 
     if (isMatchAdmin) {
@@ -949,11 +1066,19 @@
 
     adminContent.querySelectorAll('[data-del-news]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-del-news');
-        if (!window.confirm('确定要永久删除这条新闻动态吗？')) return;
+        const id = Number(btn.getAttribute('data-del-news'));
+        const item = state.news.find((n) => n.id === id);
+        const ok = await confirmDanger({
+          title: '移入回收站 · 新闻动态',
+          targetName: item ? `《${item.title}》` : `新闻 #${id}`,
+          message: '确定要删除这条新闻动态吗？',
+          recoverable: true,
+        });
+        if (!ok) return;
         try {
-          await apiFetch(`/api/admin/news/${id}`, { method: 'DELETE' });
-          showToast('新闻动态已删除', 'success');
+          const res = await apiFetch(`/api/admin/news/${id}`, { method: 'DELETE' });
+          showToast(res.message || '新闻动态已移入回收站', 'success');
+          refreshTrashBadge();
           const f = getFilterValues();
           renderNewsPanel(f.q, f.cat);
         } catch (err) {
@@ -1255,11 +1380,19 @@
 
     adminContent.querySelectorAll('[data-del-notice]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-del-notice');
-        if (!window.confirm('确定要永久删除这条通知公告吗？')) return;
+        const id = Number(btn.getAttribute('data-del-notice'));
+        const item = state.notices.find((n) => n.id === id);
+        const ok = await confirmDanger({
+          title: '移入回收站 · 通知公告',
+          targetName: item ? `《${item.title}》` : `公告 #${id}`,
+          message: '确定要删除这条通知公告吗？',
+          recoverable: true,
+        });
+        if (!ok) return;
         try {
-          await apiFetch(`/api/admin/notices/${id}`, { method: 'DELETE' });
-          showToast('公告已删除', 'success');
+          const res = await apiFetch(`/api/admin/notices/${id}`, { method: 'DELETE' });
+          showToast(res.message || '公告已移入回收站', 'success');
+          refreshTrashBadge();
           reloadNotices();
         } catch (err) {
           showToast(err.message, 'error');
@@ -1534,11 +1667,20 @@
 
     adminContent.querySelectorAll('[data-del-res]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-del-res');
-        if (!window.confirm('确定要删除这份资料吗？（若为本地上传文件且无其他引用，也会同步释放服务器磁盘空间）')) return;
+        const id = Number(btn.getAttribute('data-del-res'));
+        const item = state.resources.find((r) => r.id === id);
+        const ok = await confirmDanger({
+          title: '移入回收站 · 资料下载',
+          targetName: item ? `《${item.title}》` : `资料 #${id}`,
+          message: '确定要删除这份资料吗？',
+          impact: '本地上传的附件文件会在回收站保留期内完整保留，彻底清理后才会释放磁盘空间。',
+          recoverable: true,
+        });
+        if (!ok) return;
         try {
-          await apiFetch(`/api/admin/resources/${id}`, { method: 'DELETE' });
-          showToast('资料已删除', 'success');
+          const res = await apiFetch(`/api/admin/resources/${id}`, { method: 'DELETE' });
+          showToast(res.message || '资料已移入回收站', 'success');
+          refreshTrashBadge();
           reloadRes();
         } catch (err) {
           showToast(err.message, 'error');
@@ -1852,11 +1994,22 @@
 
     adminContent.querySelectorAll('[data-del-arch]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-del-arch');
-        if (!window.confirm('确定要删除这条赛事吗？')) return;
+        const id = Number(btn.getAttribute('data-del-arch'));
+        const item = state.archives.find((a) => a.id === id);
+        const ok = await confirmDanger({
+          title: '高危防误删 · 删除整届赛事',
+          targetName: item ? `${item.academic_year ? `${item.academic_year} ` : ''}《${item.title}》` : `赛事 #${id}`,
+          message: '即将删除整届赛事及其全部关联数据：',
+          impact: '包含本届全部参赛球队、官员与球员名单、赛程赛果、首发阵容与赛况记录，系统将整包存入回收站以便完整恢复。',
+          recoverable: true,
+          requirePhrase: '确认删除',
+          confirmText: '移入回收站',
+        });
+        if (!ok) return;
         try {
-          await apiFetch(`/api/admin/archives/${id}`, { method: 'DELETE' });
-          showToast('赛事已删除', 'success');
+          const res = await apiFetch(`/api/admin/archives/${id}`, { method: 'DELETE' });
+          showToast(res.message || '赛事已移入回收站', 'success');
+          refreshTrashBadge();
           reloadArch();
         } catch (err) {
           showToast(err.message, 'error');
@@ -3213,10 +3366,18 @@
         });
       });
       adminContent.querySelectorAll('[data-term-del]').forEach((b) => {
-        b.addEventListener('click', (e) => {
+        b.addEventListener('click', async (e) => {
           e.stopPropagation();
           const i = Number(b.getAttribute('data-term-del'));
-          if (!window.confirm(`确定要删除「${terms[i].term || '该届'}」吗？`)) return;
+          const ok = await confirmDanger({
+            title: '移除届次草稿',
+            targetName: terms[i].term || '该届',
+            message: '确定要移除这一届主席团部长团记录吗？（点击页面右上角「保存」前刷新可撤销）',
+            recoverable: true,
+            confirmText: '确认移除',
+            tone: 'warn',
+          });
+          if (!ok) return;
           terms.splice(i, 1);
           renderTermsUI();
         });
@@ -3672,10 +3833,18 @@
         });
       });
       adminContent.querySelectorAll('[data-ann-del]').forEach((b) => {
-        b.addEventListener('click', (e) => {
+        b.addEventListener('click', async (e) => {
           e.stopPropagation();
           const i = Number(b.getAttribute('data-ann-del'));
-          if (!window.confirm(`确定要删除「${cfg.anniversaries[i].title || cfg.anniversaries[i].label || '该项目'}」吗？`)) return;
+          const ok = await confirmDanger({
+            title: '移除标识项目',
+            targetName: cfg.anniversaries[i].title || cfg.anniversaries[i].label || '该项目',
+            message: '确定要移除这项其他标识配置吗？（保存前刷新页面可撤销）',
+            recoverable: true,
+            confirmText: '确认移除',
+            tone: 'warn',
+          });
+          if (!ok) return;
           cfg.anniversaries.splice(i, 1);
           renderIdentityUI();
         });
@@ -3755,6 +3924,7 @@
       { key: 'players', group: '内容维护' },
       { key: 'referees', group: '内容维护' },
       { key: 'resources', group: '内容维护' },
+      { key: 'trash', group: '内容维护' },
       { key: 'settings', group: '协会与系统' },
       { key: 'leadership', group: '协会与系统' },
       { key: 'identity', group: '协会与系统' },
@@ -3902,11 +4072,20 @@
     });
     adminContent.querySelectorAll('[data-del-user]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-del-user');
-        if (!window.confirm('确定要永久删除该账号吗？（离任成员建议选择停用）')) return;
+        const id = Number(btn.getAttribute('data-del-user'));
+        const item = state.users.find((u) => u.id === id);
+        const ok = await confirmDanger({
+          title: '永久删除管理员账号',
+          targetName: item ? `${item.username}${item.owner_name ? `（${item.owner_name}）` : ''}` : `账号 #${id}`,
+          message: '离任成员建议选择「停用」而非删除，删除账号后不会进入回收站。',
+          recoverable: false,
+          requirePhrase: '确认删除',
+          confirmText: '永久删除账号',
+        });
+        if (!ok) return;
         try {
           await apiFetch(`/api/admin/system/users/${id}`, { method: 'DELETE' });
-          showToast('账号已删除', 'success');
+          showToast('账号已永久删除', 'success');
           renderUsersPanel();
         } catch (err) {
           showToast(err.message, 'error');
@@ -4234,7 +4413,14 @@
     adminContent.querySelectorAll('[data-del-snapshot]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const fn = btn.getAttribute('data-del-snapshot');
-        if (!window.confirm(`确定删除快照 ${fn} 吗？`)) return;
+        const ok = await confirmDanger({
+          title: '永久删除备份快照',
+          targetName: fn,
+          message: '确定要永久删除该自动备份快照文件吗？',
+          recoverable: false,
+          confirmText: '永久删除',
+        });
+        if (!ok) return;
         try {
           await apiFetch(`/api/admin/system/auto-backup/${encodeURIComponent(fn)}`, { method: 'DELETE' });
           showToast('快照已删除', 'success');
@@ -4247,7 +4433,15 @@
 
     document.getElementById('rescanMediaBtn').addEventListener('click', () => renderBackupPanel());
     document.getElementById('cleanAllOrphanMediaBtn').addEventListener('click', async () => {
-      if (!window.confirm(`确定永久清理全部 ${mediaReport.orphanCount} 个未引用文件（预计释放 ${formatBytes(mediaReport.orphanBytes)}）吗？`)) return;
+      const ok = await confirmDanger({
+        title: '批量永久清理未引用文件',
+        targetName: `全部 ${mediaReport.orphanCount} 个未引用文件（预计释放 ${formatBytes(mediaReport.orphanBytes)}）`,
+        message: '回收站内待恢复内容引用的文件已被自动保护，仅清理真正无引用的孤立文件。',
+        recoverable: false,
+        requirePhrase: '确认删除',
+        confirmText: '永久清理全部',
+      });
+      if (!ok) return;
       try {
         const res = await apiFetch('/api/admin/system/media/cleanup', { method: 'POST', body: { clean_all: true } });
         showToast(`${res.message}（释放 ${formatBytes(res.freedBytes)}）`, 'success');
@@ -4361,7 +4555,14 @@
           showToast(ok ? '相对路径已复制' : '复制失败，请手动复制', ok ? 'success' : 'warning');
         });
         document.getElementById('orphanDeleteOneBtn').addEventListener('click', async () => {
-          if (!window.confirm(`确定永久清理未引用文件 ${f.filename || f.url} 吗？`)) return;
+          const ok = await confirmDanger({
+            title: '永久清理未引用文件',
+            targetName: f.filename || f.url,
+            message: '确定要从服务器磁盘永久移除这个未引用文件吗？',
+            recoverable: false,
+            confirmText: '永久清理',
+          });
+          if (!ok) return;
           try {
             const res = await apiFetch('/api/admin/system/media/cleanup', { method: 'POST', body: { urls: [f.url] } });
             showToast(`${res.message}（释放 ${formatBytes(res.freedBytes)}）`, 'success');
@@ -4387,7 +4588,14 @@
     adminContent.querySelectorAll('[data-del-orphan]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const u = btn.getAttribute('data-del-orphan');
-        if (!window.confirm(`确定清理未引用文件 ${u} 吗？`)) return;
+        const ok = await confirmDanger({
+          title: '永久清理未引用文件',
+          targetName: u,
+          message: '确定要从服务器磁盘永久移除这个未引用文件吗？',
+          recoverable: false,
+          confirmText: '永久清理',
+        });
+        if (!ok) return;
         try {
           const res = await apiFetch('/api/admin/system/media/cleanup', { method: 'POST', body: { urls: [u] } });
           showToast(`${res.message}（释放 ${formatBytes(res.freedBytes)}）`, 'success');
@@ -4582,7 +4790,14 @@
       adminContent.querySelectorAll('[data-del-log]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const id = Number(btn.getAttribute('data-del-log'));
-          if (!window.confirm('确定要删除这条操作日志吗？')) return;
+          const ok = await confirmDanger({
+            title: '永久删除操作日志',
+            targetName: `操作日志 #${id}`,
+            message: '确定要永久删除这条操作留痕记录吗？',
+            recoverable: false,
+            confirmText: '永久删除',
+          });
+          if (!ok) return;
           try {
             await apiFetch(`/api/admin/system/logs/${id}`, { method: 'DELETE' });
             showToast('日志已删除', 'success');
@@ -4597,7 +4812,14 @@
         delSelBtn.addEventListener('click', async () => {
           const ids = getCheckedIds();
           if (!ids.length) return;
-          if (!window.confirm(`确定要删除选中的 ${ids.length} 条操作日志吗？`)) return;
+          const ok = await confirmDanger({
+            title: '批量永久删除操作日志',
+            targetName: `已选中的 ${ids.length} 条操作日志`,
+            message: '确定要永久删除这些操作留痕记录吗？',
+            recoverable: false,
+            confirmText: '永久删除选中',
+          });
+          if (!ok) return;
           try {
             const res = await apiFetch('/api/admin/system/logs', { method: 'DELETE', body: { ids } });
             showToast(res.message || '日志已删除', 'success');
@@ -4616,7 +4838,15 @@
             curAct === '全部' && curAcc === '全部'
               ? `全部 ${total} 条操作日志`
               : `当前筛选下的 ${total} 条操作日志`;
-          if (!window.confirm(`确定要永久清空${scopeDesc}吗？此操作不可恢复。`)) return;
+          const ok = await confirmDanger({
+            title: '高危确认 · 永久清空操作日志',
+            targetName: scopeDesc,
+            message: '清空操作留痕日志后将无法恢复。',
+            recoverable: false,
+            requirePhrase: '确认删除',
+            confirmText: '永久清空',
+          });
+          if (!ok) return;
           try {
             const body = { action: curAct, account: curAcc };
             if (curAct === '全部' && curAcc === '全部') body.clear_all = true;
@@ -4631,11 +4861,297 @@
     }
   }
 
+  /* ==================== 8. 回收站（防误删找回中心） ==================== */
+  const TRASH_TYPE_LABELS = {
+    archive: '赛事',
+    match: '比赛场次',
+    match_event: '赛况记录',
+    team: '球队',
+    player: '球员',
+    referee: '裁判员',
+    archive_team: '参赛球队名单',
+    archive_official: '球队官员',
+    archive_roster: '参赛名单球员',
+    news: '新闻动态',
+    notice: '通知公告',
+    resource: '资料下载',
+    publisher: '发布人选项',
+  };
+
+  function getTrashTypeBadgeClass(type) {
+    if (type === 'archive' || type === 'team') return 'badge-gold';
+    if (type === 'match' || type === 'match_event' || type === 'archive_team') return 'badge-green';
+    if (type === 'news' || type === 'notice' || type === 'resource') return 'badge-blue';
+    return 'badge-gray';
+  }
+
+  async function renderTrashPanel(typeFilter = '全部', q = '') {
+    const params = new URLSearchParams();
+    if (typeFilter && typeFilter !== '全部') params.set('type', typeFilter);
+    if (q) params.set('q', q);
+    const data = await apiFetch(`/api/admin/trash?${params.toString()}`);
+    const items = Array.isArray(data.items) ? data.items : [];
+    const countsByType = data.counts_by_type || {};
+    const totalAll = Number(data.total_all || 0);
+    const canPurge = Boolean(data.can_purge);
+    const retentionDays = Number(data.retention_days || 30);
+    const isMatchAdmin = state.user && state.user.role === 'match_admin';
+
+    updateTrashBadgeValue(totalAll);
+
+    const visibleTypes = isMatchAdmin
+      ? ['archive', 'match', 'match_event', 'team', 'player', 'referee', 'archive_team', 'archive_official', 'archive_roster']
+      : ['archive', 'match', 'match_event', 'team', 'player', 'referee', 'archive_team', 'archive_official', 'archive_roster', 'news', 'notice', 'resource', 'publisher'];
+
+    const typeOptionsHtml = [
+      `<option value="全部"${typeFilter === '全部' ? ' selected' : ''}>全部类型（${totalAll}）</option>`,
+      ...visibleTypes.map((t) => {
+        const cnt = Number(countsByType[t] || 0);
+        return `<option value="${t}"${typeFilter === t ? ' selected' : ''}>${TRASH_TYPE_LABELS[t] || t}${cnt > 0 ? `（${cnt}）` : ''}</option>`;
+      }),
+    ].join('');
+
+    adminContent.innerHTML = `
+      <div class="trash-banner">
+        <div>
+          <strong>回收站防误删保护已开启：</strong>删除的内容及关联记录将保留 <strong>${retentionDays} 天</strong>（到期自动清理），期间可随时一键完整恢复；关联图片与附件也会自动受到保护，不会被误清理。
+        </div>
+        <span class="badge badge-blue" style="font-size:12.5px;">共 ${totalAll} 项可恢复</span>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-header">
+          <h2 class="panel-title">回收站（${items.length}）</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-green btn-sm hidden" id="trashBatchRestoreBtn">恢复选中 (0)</button>
+            ${canPurge ? '<button type="button" class="btn btn-danger btn-sm hidden" id="trashBatchPurgeBtn">彻底删除选中 (0)</button>' : ''}
+            ${canPurge && totalAll > 0 ? '<button type="button" class="btn btn-outline btn-sm" id="trashEmptyBtn" style="color:var(--danger);border-color:#fca5a5;">清空回收站</button>' : ''}
+            <button type="button" class="btn btn-outline btn-sm" id="trashRefreshBtn">刷新</button>
+          </div>
+        </div>
+
+        <div class="panel-body">
+          <div class="toolbar">
+            <select class="form-select" id="trashTypeFilter" style="width:auto;min-width:168px;">
+              ${typeOptionsHtml}
+            </select>
+            <div class="search-inline">
+              <input type="search" class="form-input" id="trashSearchInput" value="${escapeHtml(q)}" placeholder="搜索标题、摘要或删除人...">
+              <button type="button" class="btn btn-outline" id="trashSearchBtn">筛选</button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th style="width:42px;text-align:center;"><input type="checkbox" id="trashCheckAll" aria-label="全选"></th>
+                  <th style="text-align:center;">类型</th>
+                  <th class="col-title-head">删除内容与关联摘要</th>
+                  <th style="text-align:center;">操作人</th>
+                  <th style="text-align:center;">删除时间</th>
+                  <th style="text-align:center;">剩余保留</th>
+                  <th style="text-align:center;">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  items.length
+                    ? items
+                        .map(
+                          (it) => `
+                      <tr>
+                        <td style="text-align:center;"><input type="checkbox" data-trash-check="${it.id}" aria-label="选中"></td>
+                        <td style="text-align:center;"><span class="badge ${getTrashTypeBadgeClass(it.entity_type)}">${escapeHtml(it.entity_label)}</span></td>
+                        <td class="col-title-cell">
+                          <div style="font-weight:700;color:var(--text-primary);">${escapeHtml(it.title)}</div>
+                          ${it.summary ? `<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${escapeHtml(it.summary)}</div>` : ''}
+                        </td>
+                        <td style="text-align:center;white-space:nowrap;">
+                          <strong>${escapeHtml(it.deleted_by_username || '管理员')}</strong>
+                          ${it.deleted_by_uid ? `<div style="font-size:11px;color:var(--text-muted);font-family:monospace;">${escapeHtml(it.deleted_by_uid)}</div>` : ''}
+                        </td>
+                        <td style="text-align:center;white-space:nowrap;">${formatDateTime(it.deleted_at)}</td>
+                        <td style="text-align:center;white-space:nowrap;">
+                          <span class="trash-remain-pill${it.remaining_days <= 5 ? ' is-urgent' : ''}">${it.remaining_days} 天</span>
+                        </td>
+                        <td style="text-align:center;">
+                          <div class="table-actions">
+                            <button type="button" class="btn btn-green btn-sm" data-trash-restore="${it.id}">恢复</button>
+                            ${canPurge ? `<button type="button" class="btn btn-danger btn-sm" data-trash-purge="${it.id}">彻底删除</button>` : ''}
+                          </div>
+                        </td>
+                      </tr>
+                    `
+                        )
+                        .join('')
+                    : '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:34px;">回收站暂无可恢复记录</td></tr>'
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const typeSel = document.getElementById('trashTypeFilter');
+    const qInp = document.getElementById('trashSearchInput');
+    const reloadTrash = () => renderTrashPanel(typeSel.value, qInp.value.trim());
+
+    typeSel.addEventListener('change', reloadTrash);
+    document.getElementById('trashSearchBtn').addEventListener('click', reloadTrash);
+    document.getElementById('trashRefreshBtn').addEventListener('click', reloadTrash);
+    qInp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') reloadTrash();
+    });
+
+    const checkAll = document.getElementById('trashCheckAll');
+    const batchRestoreBtn = document.getElementById('trashBatchRestoreBtn');
+    const batchPurgeBtn = document.getElementById('trashBatchPurgeBtn');
+    const getCheckedIds = () =>
+      Array.from(adminContent.querySelectorAll('[data-trash-check]:checked'))
+        .map((c) => Number(c.getAttribute('data-trash-check')))
+        .filter((n) => n > 0);
+
+    function syncBatchBtns() {
+      const n = getCheckedIds().length;
+      if (batchRestoreBtn) {
+        batchRestoreBtn.textContent = `恢复选中 (${n})`;
+        batchRestoreBtn.classList.toggle('hidden', n === 0);
+      }
+      if (batchPurgeBtn) {
+        batchPurgeBtn.textContent = `彻底删除选中 (${n})`;
+        batchPurgeBtn.classList.toggle('hidden', n === 0);
+      }
+    }
+
+    if (checkAll) {
+      checkAll.addEventListener('change', () => {
+        adminContent.querySelectorAll('[data-trash-check]').forEach((c) => {
+          c.checked = checkAll.checked;
+        });
+        syncBatchBtns();
+      });
+    }
+    adminContent.querySelectorAll('[data-trash-check]').forEach((c) => {
+      c.addEventListener('change', syncBatchBtns);
+    });
+
+    adminContent.querySelectorAll('[data-trash-restore]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-trash-restore'));
+        btn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/admin/trash/${id}/restore`, { method: 'POST' });
+          showToast(res.message || '恢复成功', 'success');
+          reloadTrash();
+        } catch (err) {
+          btn.disabled = false;
+          showToast(err.message || '恢复失败', 'error');
+        }
+      });
+    });
+
+    if (batchRestoreBtn) {
+      batchRestoreBtn.addEventListener('click', async () => {
+        const ids = getCheckedIds();
+        if (!ids.length) return;
+        batchRestoreBtn.disabled = true;
+        try {
+          const res = await apiFetch('/api/admin/trash/batch-restore', { method: 'POST', body: { ids } });
+          showToast(res.message || '批量恢复完成', res.failed && res.failed.length ? 'warning' : 'success');
+          reloadTrash();
+        } catch (err) {
+          batchRestoreBtn.disabled = false;
+          showToast(err.message || '批量恢复失败', 'error');
+        }
+      });
+    }
+
+    adminContent.querySelectorAll('[data-trash-purge]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-trash-purge'));
+        const item = items.find((x) => x.id === id);
+        const ok = await confirmDanger({
+          title: '彻底删除回收站记录',
+          targetName: item ? `[${item.entity_label}] ${item.title}` : `记录 #${id}`,
+          message: '彻底删除后该条记录及其快照将从回收站永久清除，无法再次找回。',
+          recoverable: false,
+          requirePhrase: '确认删除',
+          confirmText: '彻底删除',
+        });
+        if (!ok) return;
+        try {
+          const res = await apiFetch(`/api/admin/trash/${id}`, { method: 'DELETE' });
+          showToast(res.message || '已彻底删除', 'success');
+          reloadTrash();
+        } catch (err) {
+          showToast(err.message || '删除失败', 'error');
+        }
+      });
+    });
+
+    if (batchPurgeBtn) {
+      batchPurgeBtn.addEventListener('click', async () => {
+        const ids = getCheckedIds();
+        if (!ids.length) return;
+        const ok = await confirmDanger({
+          title: '批量彻底删除回收站记录',
+          targetName: `已选中的 ${ids.length} 条回收站记录`,
+          message: '这些记录及其关联快照将被永久清除，无法再次找回。',
+          recoverable: false,
+          requirePhrase: '确认删除',
+          confirmText: '彻底删除选中',
+        });
+        if (!ok) return;
+        try {
+          const res = await apiFetch('/api/admin/trash', { method: 'DELETE', body: { ids } });
+          showToast(res.message || '已彻底清理选中记录', 'success');
+          reloadTrash();
+        } catch (err) {
+          showToast(err.message || '清理失败', 'error');
+        }
+      });
+    }
+
+    const emptyBtn = document.getElementById('trashEmptyBtn');
+    if (emptyBtn) {
+      emptyBtn.addEventListener('click', async () => {
+        const curType = typeSel.value;
+        const scopeLabel =
+          curType === '全部'
+            ? `全部 ${totalAll} 条回收站记录`
+            : `「${TRASH_TYPE_LABELS[curType] || curType}」分类下的 ${items.length} 条记录`;
+        const ok = await confirmDanger({
+          title: '高危确认 · 清空回收站',
+          targetName: scopeLabel,
+          message: '清空后所有记录与未引用资料附件将被永久清除，无法找回。',
+          recoverable: false,
+          requirePhrase: '确认删除',
+          confirmText: '彻底清空',
+        });
+        if (!ok) return;
+        try {
+          const res = await apiFetch('/api/admin/trash', {
+            method: 'DELETE',
+            body: { clear_all: true, type: curType },
+          });
+          showToast(res.message || '回收站已清空', 'success');
+          reloadTrash();
+        } catch (err) {
+          showToast(err.message || '清空失败', 'error');
+        }
+      });
+    }
+  }
+
   if (window.AdminFootball && typeof window.AdminFootball.init === 'function') {
     window.AdminFootball.init({
       adminContent,
       openModal,
       closeModal,
+      confirmDanger,
+      refreshTrashBadge,
       reorderArray,
       showToast,
       switchTab,

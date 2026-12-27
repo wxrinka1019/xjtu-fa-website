@@ -6,8 +6,8 @@
   <title>管理后台 - 西安交通大学学生足球协会官方网站</title>
   <link rel="icon" id="adminFavicon" href="/assets/logo-default.svg">
   <link rel="apple-touch-icon" id="adminAppleIcon" href="/assets/logo-default.svg">
-  <link rel="stylesheet" href="/css/common.css?v=20261227m">
-  <link rel="stylesheet" href="/css/admin.css?v=20261227m">
+  <link rel="stylesheet" href="/css/common.css?v=20261227n">
+  <link rel="stylesheet" href="/css/admin.css?v=20261227n">
 </head>
 <body>
   <!-- 登录视图 -->
@@ -62,6 +62,7 @@
         <button type="button" class="sidebar-item" data-tab="players">球员管理</button>
         <button type="button" class="sidebar-item" data-tab="referees">裁判员管理</button>
         <button type="button" class="sidebar-item general-admin-only" data-tab="resources">资料下载管理</button>
+        <button type="button" class="sidebar-item" data-tab="trash"><span class="sidebar-item-label">回收站</span><span class="sidebar-badge hidden" id="trashCountBadge">0</span></button>
 
         <div class="sidebar-group-label superadmin-only">协会与系统（高级管理员）</div>
         <button type="button" class="sidebar-item superadmin-only" data-tab="settings">协会与站点设置</button>
@@ -126,14 +127,30 @@
     </div>
   </div>
 
+  <!-- 防误删二次确认弹窗（独立顶层，不覆盖当前业务弹窗） -->
+  <div class="confirm-backdrop hidden" id="confirmBackdrop">
+    <div class="confirm-dialog" id="confirmDialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="confirm-header">
+        <span class="confirm-icon is-danger" id="confirmIcon" aria-hidden="true">!</span>
+        <h3 class="confirm-title" id="confirmTitle">确认操作</h3>
+        <button type="button" class="modal-close" id="confirmCloseBtn" aria-label="取消">&times;</button>
+      </div>
+      <div class="confirm-body" id="confirmBody"></div>
+      <div class="confirm-footer">
+        <button type="button" class="btn btn-outline" id="confirmCancelBtn">取消</button>
+        <button type="button" class="btn btn-danger" id="confirmOkBtn">确认删除</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast 通知栈 -->
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="/js/api.js?v=20261227m"></script>
-  <script src="/js/cropper.js?v=20261227m"></script>
-  <script src="/js/editor.js?v=20261227m"></script>
-  <script src="/js/poster.js?v=20261227m"></script>
-  <script src="/js/admin-football.js?v=20261227m"></script>
-  <script src="/js/admin.js?v=20261227m"></script>
+  <script src="/js/api.js?v=20261227n"></script>
+  <script src="/js/cropper.js?v=20261227n"></script>
+  <script src="/js/editor.js?v=20261227n"></script>
+  <script src="/js/poster.js?v=20261227n"></script>
+  <script src="/js/admin-football.js?v=20261227n"></script>
+  <script src="/js/admin.js?v=20261227n"></script>
 </body>
 </html>

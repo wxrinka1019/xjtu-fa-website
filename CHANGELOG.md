@@ -9,6 +9,20 @@
 
 ---
 
+## [v2.4.0] - 2026-12-27 · 新增功能
+
+### 全新上线后台「分级防误删确认机制」与「回收站」找回子系统（支持全站 13 类实体深层关联快照、30 天无损恢复与媒体文件自动保护）
+- **全新独立「回收站」后台一级模块与深层快照恢复引擎（[trash-bin.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/trash-bin.js)、[admin-trash.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/admin-trash.js)、[schema.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/db/schema.js)）**：
+  - 新增 `recycle_bin` 回收站表及 `/api/admin/trash` 完整接口，覆盖后台全部 **13 类可删除业务内容**（新闻动态、通知公告、资料下载、发布人选项、整届赛事、注册球队、球员档案、裁判员档案、比赛场次、赛况记录、参赛球队名单、球队官员、参赛名单球员）；
+  - **深层关联无损快照与一键完整还原**：删除整届赛事、球队、比赛、球员或裁判员时，自动打包保存全部级联子记录与外键关联（如赛程、赛况、首发、参赛名单、球队官员、冠亚季军与执裁指派），恢复时按原 ID 优先完整还原所有关联数据，支持单条与按依赖顺序批量恢复；
+  - **30 天自动保留期 & 上传文件保护（[media-cleanup.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/media-cleanup.js)）**：回收站内容默认保留 30 天（到期自动清理），期间关联的图片与资料附件受未引用媒体扫描器自动保护不会被误删，仅在彻底清除或到期后才释放对应磁盘文件；
+  - **三级权限隔离与侧栏实时角标**：赛务管理员仅可见并恢复赛事/球队/球员/裁判类记录；中级与高级管理员可管理全部业务回收站；**彻底删除与清空回收站仅限高级管理员执行**；侧栏「回收站」按钮实时显示可恢复数量角标，并已纳入「页面名称设置」。
+- **全站分级「防误删二次确认弹窗」（[admin.html](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/admin.html)、[admin.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)、[admin.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/admin.css)）**：
+  - 全面替换原有浏览器原生 `confirm` 弹窗与无确认直接删除按钮（如赛况事件 `×`、移出参赛名单），升级为独立顶层防误删确认弹窗（浮于业务弹窗之上、点击空白不误关、默认聚焦取消按钮防回车误触）；
+  - **二级高危关键词解锁**：删除整届赛事、注册球队、彻底清空回收站、永久删除管理员账号、批量清理全部未引用文件与清空操作日志时，需手动输入 **`确认删除`** 方可解锁确认按钮，从交互层彻底杜绝手误删库。
+
+---
+
 ## [v2.3.3] - 2026-12-27 · 修改与优化
 
 ### 赛况时间轴全面支持「赛后」阶段（手动录入、批量快捷导入与无框断开样式均与上半场/下半场保持一致）
