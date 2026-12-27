@@ -228,20 +228,61 @@ function parseLineupTokens(raw) {
     });
 }
 
+function normalizeOfficialRole(rawRole) {
+  const r = String(rawRole || '').trim();
+  if (!r || r === '教练' || r === '主教练') return '主教练';
+  return r.slice(0, 30);
+}
+
+function parseOfficialRoleAndName(rawLabel) {
+  const clean = String(rawLabel || '').trim();
+  const m = clean.match(/^(主教练|助理教练|领队|教练|队医)\s*(.*)$/);
+  if (m) {
+    const role = normalizeOfficialRole(m[1]);
+    const name = String(m[2] || '').trim();
+    return {
+      role,
+      name: name || role,
+      label: name ? `${role} ${name}` : role,
+    };
+  }
+  return {
+    role: '主教练',
+    name: clean || '主教练',
+    label: clean ? `主教练 ${clean}` : '主教练',
+  };
+}
+
 function parseActorSpec(rawSpec, commentName) {
   const s = String(rawSpec || '').trim();
   const cName = String(commentName || '').trim();
 
-  // 球队官员（主教练 / 领队 / 助理教练 / 教练）
+  // 球队官员（统一「教练」→「主教练」，同时兼容领队 / 助理教练 / 队医）
   const offPref = s.match(/^官员\s*[:：]\s*(.+)$/);
   if (offPref) {
-    const label = offPref[1].trim() || cName;
-    return { is_official: true, official_label: label, jersey: '', name: label };
+    const rawBody = offPref[1].trim() || cName;
+    const parsed = parseOfficialRoleAndName(rawBody);
+    return {
+      is_official: true,
+      official_role: parsed.role,
+      official_name: parsed.name,
+      official_label: parsed.label,
+      jersey: '',
+      name: parsed.label,
+    };
   }
   const offRole = s.match(/^(主教练|助理教练|领队|教练|队医)\s*(.*)$/);
   if (offRole) {
     const combined = `${offRole[1]}${offRole[2] ? ` ${offRole[2].trim()}` : cName ? ` ${cName}` : ''}`.trim();
-    return { is_official: true, official_label: combined, jersey: '', name: combined };
+    const parsed = parseOfficialRoleAndName(combined);
+    return {
+      is_official: true,
+      official_role: parsed.role,
+      official_name: parsed.name,
+      official_label: parsed.label,
+      jersey: '',
+      name: parsed.label,
+    };
   }
 
   // 纯号码
@@ -553,6 +594,22 @@ function buildArchiveMatchResolverContext(archiveId) {
     });
   }
 
+  const officialRows = db.all(
+    'SELECT id, team_id, role, name FROM archive_officials WHERE archive_id = ?',
+    [archiveId]
+  );
+  const officialsByTeam = new Map();
+  for (const o of officialRows) {
+    const tid = Number(o.team_id);
+    if (!officialsByTeam.has(tid)) officialsByTeam.set(tid, []);
+    officialsByTeam.get(tid).push({
+      id: Number(o.id),
+      role: normalizeOfficialRole(o.role),
+      name: o.name || '',
+      norm_name: normalizePersonName(o.name),
+    });
+  }
+
   const playersByTeam = new Map();
   for (const p of allPlayers) {
     const pid = Number(p.id);
@@ -627,6 +684,7 @@ function buildArchiveMatchResolverContext(archiveId) {
     teamById: new Map(allTeams.map((t) => [Number(t.id), t])),
     enrolledTeamMap,
     rosterByTeam,
+    officialsByTeam,
     playersByTeam,
     allPlayers,
     refByName,
@@ -636,19 +694,40 @@ function buildArchiveMatchResolverContext(archiveId) {
 }
 
 function createPlayerPlanner(ctx, autoCreatePlayers) {
-  // 记录本次批量导入中规划新建的虚拟球员（同队同号/同姓名去重）
+  // 记录本次批量导入中规划新建的虚拟球员（同队同号/同姓名去重）与待自动加入本届球队的官员
   const plannedNewPlayers = []; // [{ temp_key, team_id, jersey, name }]
   const plannedNewMap = new Map();
   const plannedEnrollKeys = new Set();
+  const plannedNewOfficials = []; // [{ team_id, role, name, norm_name }]
+  const plannedOfficialKeys = new Set();
 
   function resolveActor(teamId, actorSpec) {
     if (!actorSpec) return { status: 'empty' };
     if (actorSpec.is_official) {
+      const tid = Number(teamId);
+      const role = normalizeOfficialRole(actorSpec.official_role);
+      const offName = String(actorSpec.official_name || actorSpec.official_label || '').trim().slice(0, 50);
+      const normOffName = normalizePersonName(offName);
+      const label = offName && offName !== role ? `${role} ${offName}` : role;
+      const existingList = (ctx.officialsByTeam && ctx.officialsByTeam.get(tid)) || [];
+      const alreadyExists = normOffName && existingList.some((o) => o.norm_name === normOffName);
+      const offKey = `${tid}:${normOffName}`;
+      if (!alreadyExists && normOffName && offName !== role && !plannedOfficialKeys.has(offKey)) {
+        plannedOfficialKeys.add(offKey);
+        plannedNewOfficials.push({
+          team_id: tid,
+          role,
+          name: offName,
+          norm_name: normOffName,
+        });
+      }
       return {
         status: 'official',
         player_id: null,
-        display_name: actorSpec.official_label,
-        note: `官员:${actorSpec.official_label}`,
+        official_role: role,
+        official_name: offName,
+        display_name: label,
+        note: `官员:${label}`,
       };
     }
 
@@ -753,7 +832,7 @@ function createPlayerPlanner(ctx, autoCreatePlayers) {
     };
   }
 
-  return { resolveActor, plannedNewPlayers, plannedEnrollKeys };
+  return { resolveActor, plannedNewPlayers, plannedEnrollKeys, plannedNewOfficials };
 }
 
 function findExistingMatchInArchive(existingMatches, matchNo, homeTeamId, awayTeamId, matchTime, roundName) {
@@ -972,6 +1051,12 @@ function runArchiveMatchesBatchImport(archiveId, rawText, options = {}, user = n
       jersey: p.jersey,
       name: p.name,
     })),
+    planned_new_officials: planner.plannedNewOfficials.map((o) => ({
+      team_id: o.team_id,
+      team_name: (ctx.teamById.get(o.team_id) && ctx.teamById.get(o.team_id).name) || '',
+      role: o.role,
+      name: o.name,
+    })),
     planned_enroll_count: planner.plannedEnrollKeys.size + planner.plannedNewPlayers.length,
   };
 
@@ -1034,6 +1119,7 @@ function runArchiveMatchesBatchImport(archiveId, rawText, options = {}, user = n
   let skippedMatches = 0;
   let insertedEvents = 0;
   let createdPlayersCount = 0;
+  let createdOfficialsCount = 0;
 
   db.transaction(() => {
     // 1. 若开启自动建档，先创建未注册球员并自动加入本届赛事参赛名单
@@ -1092,6 +1178,25 @@ function runArchiveMatchesBatchImport(archiveId, rawText, options = {}, user = n
         [archiveId, tid, pid, (pRow && pRow.jersey_number) || '', now],
         { persist: false }
       );
+    }
+
+    // 2.5. 自动将赛况中出现的球队官员（主教练/领队等）加入到当届赛事对应参赛球队的官员名单中
+    for (const no of planner.plannedNewOfficials) {
+      if (autoEnrollTeams) {
+        db.run(
+          `INSERT OR IGNORE INTO archive_teams (archive_id, team_id, group_name, created_at) VALUES (?, ?, '', ?)`,
+          [archiveId, no.team_id, now],
+          { persist: false }
+        );
+      }
+      db.run(
+        `INSERT INTO archive_officials (
+          archive_id, team_id, role, name, student_id, class_name, contact, photo_url, sort_order, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, '', '', '', '', 0, ?, ?)`,
+        [archiveId, no.team_id, no.role, no.name, now, now],
+        { persist: false }
+      );
+      createdOfficialsCount += 1;
     }
 
     const resolveFinalPlayerId = (resObj) => {
@@ -1264,7 +1369,7 @@ function runArchiveMatchesBatchImport(archiveId, rawText, options = {}, user = n
     db.recordAudit(
       user,
       'BATCH_IMPORT_MATCHES',
-      `赛事《${ctx.archive.title}》批量快捷导入：新增 ${createdMatches} 场、更新 ${updatedMatches} 场、写入赛况 ${insertedEvents} 条${createdPlayersCount ? `、自动建档 ${createdPlayersCount} 名球员` : ''}`
+      `赛事《${ctx.archive.title}》批量快捷导入：新增 ${createdMatches} 场、更新 ${updatedMatches} 场、写入赛况 ${insertedEvents} 条${createdPlayersCount ? `、自动建档 ${createdPlayersCount} 名球员` : ''}${createdOfficialsCount ? `、自动添加 ${createdOfficialsCount} 名官员` : ''}`
     );
   }
 
@@ -1278,7 +1383,8 @@ function runArchiveMatchesBatchImport(archiveId, rawText, options = {}, user = n
       skipped_matches: skippedMatches,
       inserted_events: insertedEvents,
       created_players: createdPlayersCount,
-      message: `批量导入成功：新增 ${createdMatches} 场、更新 ${updatedMatches} 场、写入 ${insertedEvents} 条赛况${createdPlayersCount ? `（自动建档 ${createdPlayersCount} 名新球员）` : ''}`,
+      created_officials: createdOfficialsCount,
+      message: `批量导入成功：新增 ${createdMatches} 场、更新 ${updatedMatches} 场、写入 ${insertedEvents} 条赛况${createdPlayersCount ? `（自动建档 ${createdPlayersCount} 名新球员）` : ''}${createdOfficialsCount ? `（自动添加 ${createdOfficialsCount} 名球队官员）` : ''}`,
     },
   };
 }
@@ -1371,6 +1477,12 @@ function runSingleMatchEventsBatchImport(matchId, rawText, options = {}, user = 
       jersey: p.jersey,
       name: p.name,
     })),
+    planned_new_officials: planner.plannedNewOfficials.map((o) => ({
+      team_id: o.team_id,
+      team_name: (ctx.teamById.get(o.team_id) && ctx.teamById.get(o.team_id).name) || '',
+      role: o.role,
+      name: o.name,
+    })),
     warnings,
     errors,
   };
@@ -1401,6 +1513,7 @@ function runSingleMatchEventsBatchImport(matchId, rawText, options = {}, user = 
   const now = db.nowIso();
   const createdTempPlayerIds = new Map();
   let createdPlayersCount = 0;
+  let createdOfficialsCount = 0;
 
   db.transaction(() => {
     for (const np of planner.plannedNewPlayers) {
@@ -1438,6 +1551,22 @@ function runSingleMatchEventsBatchImport(matchId, rawText, options = {}, user = 
         [match.archive_id, tid, pid, (pRow && pRow.jersey_number) || '', now],
         { persist: false }
       );
+    }
+
+    for (const no of planner.plannedNewOfficials) {
+      db.run(
+        `INSERT OR IGNORE INTO archive_teams (archive_id, team_id, group_name, created_at) VALUES (?, ?, '', ?)`,
+        [match.archive_id, no.team_id, now],
+        { persist: false }
+      );
+      db.run(
+        `INSERT INTO archive_officials (
+          archive_id, team_id, role, name, student_id, class_name, contact, photo_url, sort_order, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, '', '', '', '', 0, ?, ?)`,
+        [match.archive_id, no.team_id, no.role, no.name, now, now],
+        { persist: false }
+      );
+      createdOfficialsCount += 1;
     }
 
     const resolveFinalPlayerId = (resObj) => {
@@ -1512,7 +1641,8 @@ function runSingleMatchEventsBatchImport(matchId, rawText, options = {}, user = 
       ok: true,
       inserted_events: resolvedEvents.length,
       created_players: createdPlayersCount,
-      message: `已批量写入 ${resolvedEvents.length} 条赛况${createdPlayersCount ? `（自动建档 ${createdPlayersCount} 名新球员）` : ''}`,
+      created_officials: createdOfficialsCount,
+      message: `已批量写入 ${resolvedEvents.length} 条赛况${createdPlayersCount ? `（自动建档 ${createdPlayersCount} 名新球员）` : ''}${createdOfficialsCount ? `（自动添加 ${createdOfficialsCount} 名球队官员）` : ''}`,
     },
   };
 }

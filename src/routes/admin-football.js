@@ -1181,12 +1181,17 @@ router.delete('/archives/:id/teams/:teamId', (req, res) => {
   return res.json({ ok: true, message: '已移除该参赛球队及本届名单' });
 });
 
-/* ==================== 4.5 参赛球队官员（教练 / 领队）管理 ==================== */
+/* ==================== 4.5 参赛球队官员（主教练 / 领队）管理 ==================== */
+function normalizeOfficialRoleName(rawRole) {
+  const r = String(rawRole || '领队').trim().slice(0, 30) || '领队';
+  return r === '教练' ? '主教练' : r;
+}
+
 router.post('/archives/:id/officials', (req, res) => {
   const archiveId = parsePositiveId(req.params.id);
   const body = req.body || {};
   const teamId = parsePositiveId(body.team_id);
-  const role = String(body.role || '领队').trim().slice(0, 30) || '领队';
+  const role = normalizeOfficialRoleName(body.role || '领队');
   const name = String(body.name || '').trim().slice(0, 50);
   const studentId = String(body.student_id || '').trim().slice(0, 40);
   const className = String(body.class_name || '').trim().slice(0, 60);
@@ -1232,7 +1237,7 @@ router.put('/archives/:id/officials/:officialId', (req, res) => {
   if (!existing) return res.status(404).json({ error: '官员记录不存在' });
 
   const body = req.body || {};
-  const role = String(body.role || existing.role || '领队').trim().slice(0, 30) || '领队';
+  const role = normalizeOfficialRoleName(body.role || existing.role || '领队');
   const name = String(body.name || '').trim().slice(0, 50);
   const studentId = String(body.student_id || '').trim().slice(0, 40);
   const className = String(body.class_name || '').trim().slice(0, 60);
@@ -1740,17 +1745,44 @@ router.post('/matches/:id/events', (req, res) => {
   let note = String(body.note || '').trim().slice(0, 120);
   const officialLabel = String(body.official_name || '').trim().slice(0, 80);
   const isCardType = eventType === 'yellow_card' || eventType === 'second_yellow_red' || eventType === 'red_card';
+  let autoOfficialInfo = null;
   if (!playerId && isCardType && (officialLabel || /^官员[:：]/.test(note))) {
-    if (officialLabel && !/^官员[:：]/.test(note)) note = `官员:${officialLabel}`;
+    const rawOff = officialLabel || note.replace(/^官员[:：]\s*/, '').trim();
+    const mOff = rawOff.match(/^(主教练|助理教练|领队|教练|队医)\s*(.*)$/);
+    const offRole = normalizeOfficialRoleName(mOff ? mOff[1] : '主教练');
+    const offName = (mOff ? mOff[2] : rawOff).trim();
+    const cleanLabel = offName ? `${offRole} ${offName}` : offRole;
+    note = `官员:${cleanLabel}`;
+    if (offName) autoOfficialInfo = { role: offRole, name: offName.slice(0, 50) };
   } else if (!playerId) {
     return res.status(400).json({ error: '请选择关联的球员' });
   }
 
+  const now = db.nowIso();
   const resIns = db.run(
     `INSERT INTO match_events (match_id, team_id, minute, extra_minute, is_halftime, event_type, player_id, related_player_id, note, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [matchId, teamId, minute, extraMinute, isHalftime, eventType, playerId, relatedPlayerId, note, db.nowIso()]
+    [matchId, teamId, minute, extraMinute, isHalftime, eventType, playerId, relatedPlayerId, note, now]
   );
+
+  if (autoOfficialInfo) {
+    const existingOffs = db.all('SELECT name FROM archive_officials WHERE archive_id = ? AND team_id = ?', [
+      match.archive_id,
+      teamId,
+    ]);
+    const normTarget = autoOfficialInfo.name.toLowerCase().replace(/[\s·・.．\-_'’]+/g, '');
+    const exists = existingOffs.some(
+      (o) => String(o.name || '').toLowerCase().replace(/[\s·・.．\-_'’]+/g, '') === normTarget
+    );
+    if (!exists) {
+      db.run(
+        `INSERT INTO archive_officials (
+          archive_id, team_id, role, name, student_id, class_name, contact, photo_url, sort_order, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, '', '', '', '', 0, ?, ?)`,
+        [match.archive_id, teamId, autoOfficialInfo.role, autoOfficialInfo.name, now, now]
+      );
+    }
+  }
 
   db.recordAudit(req.user, 'ADD_MATCH_EVENT', `比赛 #${matchId} 新增赛况（${eventType} · ${isHalftime ? '半场' : `${minute}'`}）`);
   return res.status(201).json({ id: resIns.lastInsertRowid, message: '赛况已记录，球员与球队数据已自动更新' });

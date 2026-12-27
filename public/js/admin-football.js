@@ -125,7 +125,11 @@
     const buckets = [];
     const byPlayer = new Map();
     (list || []).forEach((ev, idx) => {
-      const key = ev.player_id ? `p:${Number(ev.player_id)}` : `e:${Number(ev.id || idx)}`;
+      const key = ev.player_id
+        ? `p:${Number(ev.player_id)}`
+        : ev.is_official_event && ev.player_name
+        ? `o:${String(ev.player_name).trim().toLowerCase()}`
+        : `e:${Number(ev.id || idx)}`;
       let b = byPlayer.get(key);
       if (!b) {
         b = { primary: ev, events: [] };
@@ -143,20 +147,33 @@
     const pBadge = renderJerseyBadge(first.player_jersey, true);
     const pWho = `<span class="timeline-ev-who">${pBadge}<strong class="player-name-text">${escapeHtml(first.player_name || '球员')}</strong>${renderPlayerRoleBadges({ isSpecial: first.player_is_special })}</span>`;
 
-    const iconRowsHtml = evList
-      .map((ev) => {
-        const isSub = ev.event_type === 'substitution';
-        const iconHtml = isSub
-          ? `<span class="timeline-ev-ic" title="换上">${renderEventSvgIcon('sub_in', 17)}</span>`
-          : `<span class="timeline-ev-ic" title="${escapeHtml(ev.event_label || '')}">${renderEventSvgIcon(ev.event_type, 18)}</span>`;
-        const delBtn = `<button type="button" class="timeline-del-btn" data-del-ev="${ev.id}" title="删除此事件">&times;</button>`;
-        return `<span class="timeline-ev-ic-row">${isHomeSide ? `${iconHtml}${delBtn}` : `${iconHtml}${delBtn}`}</span>`;
-      })
-      .join('');
+    // 同步前台显示逻辑：吃到第二张黄牌两黄变一红时，先在第一行展示「黄牌」，再在第二行展示「双黄变一红」（统计仍仅计 1 张红牌）
+    const syrEvents = evList.filter((ev) => ev.event_type === 'second_yellow_red');
+    const hasExplicitYellow = evList.some((ev) => ev.event_type === 'yellow_card');
+    const headIconRows = [];
+    for (const ev of evList) {
+      if (ev.event_type === 'second_yellow_red') continue;
+      const isSub = ev.event_type === 'substitution';
+      const iconHtml = isSub
+        ? `<span class="timeline-ev-ic" title="换上">${renderEventSvgIcon('sub_in', 17)}</span>`
+        : `<span class="timeline-ev-ic" title="${escapeHtml(ev.event_label || '')}">${renderEventSvgIcon(ev.event_type, 18)}</span>`;
+      const delBtn = `<button type="button" class="timeline-del-btn" data-del-ev="${ev.id}" title="删除此事件">&times;</button>`;
+      headIconRows.push(`<span class="timeline-ev-ic-row">${isHomeSide ? `${iconHtml}${delBtn}` : `${iconHtml}${delBtn}`}</span>`);
+    }
+    if (syrEvents.length > 0 && !hasExplicitYellow) {
+      headIconRows.push(`<span class="timeline-ev-ic-row"><span class="timeline-ev-ic" title="黄牌">${renderEventSvgIcon('yellow_card', 18)}</span></span>`);
+    }
 
     const rows = [
-      `<div class="timeline-ev-head">${pWho}<div class="timeline-ic-stack">${iconRowsHtml}</div></div>`,
+      `<div class="timeline-ev-head">${pWho}<div class="timeline-ic-stack">${headIconRows.join('')}</div></div>`,
     ];
+
+    for (const syrEv of syrEvents) {
+      const delBtn = `<button type="button" class="timeline-del-btn" data-del-ev="${syrEv.id}" title="删除此事件">&times;</button>`;
+      rows.push(
+        `<div class="timeline-ev-line is-syr"><span class="timeline-ev-syr-label">双黄变一红</span><span class="timeline-ev-ic-row"><span class="timeline-ev-ic" title="双黄变一红">${renderEventSvgIcon('second_yellow_red', 18)}</span>${delBtn}</span></div>`
+      );
+    }
 
     for (const ev of evList) {
       const isSub = ev.event_type === 'substitution';
@@ -2834,11 +2851,12 @@
     });
   }
 
-  /* ---------- 球队官员（教练 / 领队）添加与编辑弹窗 ---------- */
+  /* ---------- 球队官员（主教练 / 领队）添加与编辑弹窗 ---------- */
   function openOfficialModal(archiveId, teamObj, existing, onSaved) {
     const isEdit = Boolean(existing);
-    const roleOptions = ['领队', '教练', '主教练', '助理教练'];
-    const curRole = existing && existing.role ? existing.role : '领队';
+    const roleOptions = ['领队', '主教练', '助理教练'];
+    const rawRole = existing && existing.role ? existing.role : '领队';
+    const curRole = rawRole === '教练' ? '主教练' : rawRole;
     if (!roleOptions.includes(curRole)) roleOptions.unshift(curRole);
 
     ctx.openModal({
@@ -4143,27 +4161,56 @@
 
   /* ---------- 足球中国 App 赛程与赛况批量快捷导入弹窗与预览渲染 ---------- */
   const ZUQIU_CHINA_AI_PROMPT = [
-    '请将我发送的足球中国 App「信息页」和「赛况页」长截图整理为以下固定格式，直接输出纯文本代码块（如有多场比赛，每场之间用 --- 分隔）：',
+    '请将我发送的足球中国 App「信息页」和「赛况页」长截图整理为以下固定导入格式，直接输出纯文本代码块，不要加多余解释（多场比赛之间用 --- 分隔）：',
     '',
     '比赛: 主队名 主队比分-客队比分 客队名',
     '轮次: （原样填写，如 淘汰赛 决赛 / 小组赛 A组第1轮）',
     '时间: （原样填写，如 2026.12.02 星期三 12:30）',
     '场地: （原样填写，如 东南足球场）',
-    '点球: （仅有点球大战时填写，如 4-3，否则不要写此行）',
+    '场序: （有场序号时填写纯数字，没有则不要写此行）',
+    '点球: （仅有点球大战时填写，如 4-3，没有则不要写此行）',
     '主 24 进 19 # 杨泽',
     '客 14 进 10 # MOHAMED TERENAH SHEK',
     '客 23 黄 官员:主教练 DMITRII ADAMOV',
+    '客 36 双黄 官员:主教练 DMITRII ADAMOV',
     '客 42 换 3上 44下 # SOHEIL KESHMIRI / GALSTYAN RUBEN',
     '主 53 点 1 # 阿依别克·阿衣江',
     '客 69 双黄 17 # RAKHIMBERDIEV AKBAR',
     '',
-    '规则：',
-    '1. 左侧事件一律标「主」，右侧事件一律标「客」，按时间从上到下逐条输出；',
-    '2. 事件类型仅用：进、点、失点、乌龙、黄、双黄、红、换；',
-    '3. 足球中国同一卡片内同时显示「黄牌 + 双黄变一红」时，只合并输出 1 条「双黄」；',
-    '4. 球员必须优先写球衣号码，行尾用 # 附完整姓名（断行英文名请拼回正常空格格式）；换人格式为「换 换上号码上 换下号码下 # 换上姓名 / 换下姓名」；',
-    '5. 主教练/领队吃牌写成「官员:主教练 姓名」；',
-    '6. 请核对所有「进 / 点 / 对方乌龙」之和是否与比赛比分完全一致。',
+    '严格规则：',
+    '1. 左侧卡片一律标「主」，右侧卡片一律标「客」，按时间轴从上到下逐条输出；',
+    '2. 事件类型仅限 8 种：进、点、失点、乌龙、黄、双黄、红、换；',
+    '3. 两黄变一红规则：足球中国同一卡片内同时出现「黄牌 + 双黄变一红」时，只需输出 1 条「双黄」（系统会自动在时间轴先显示黄牌再显示双黄变一红，并在统计中仅计 1 张红牌）；前面第 1 张黄牌所在时间节点仍正常输出「黄」；',
+    '4. 球员必须优先写清晰球衣号码，行尾用 # 附完整姓名（截断换行的英文名请拼回完整单词与空格）；换人格式为「换 换上号码上 换下号码下 # 换上姓名 / 换下姓名」；若有助攻可写「进 19 助 7 # 进球者 / 助攻者」；',
+    '5. 球队官员职务统一规范为「主教练」「领队」「助理教练」（不要写单独的「教练」，统一写成「主教练」），格式为「官员:主教练 姓名」（导入时会自动把该官员加入当届参赛球队名单）；',
+    '6. 伤停补时写如「45+2」，半场期间事件时间写「半场」；',
+    '7. 输出前请自检：主客队全部「进 / 点 / 对方乌龙」之和必须与比赛比分完全一致。',
+  ].join('\n');
+
+  const ZUQIU_CHINA_TEMPLATE_TEXT = [
+    '# ===== 单场比赛标准导入模板（多场请用 --- 分隔；括号内为填写说明，使用时直接替换） =====',
+    '比赛: 主队名 主队比分-客队比分 客队名',
+    '轮次: 小组赛 A组第1轮',
+    '时间: 2026.12.02 星期三 12:30',
+    '场地: 东南足球场',
+    '# 可选行（无则整行删除）：',
+    '# 场序: 1',
+    '# 点球: 4-3',
+    '# 主裁判: 裁判姓名',
+    '# 一助: 助理裁判1姓名',
+    '# 二助: 助理裁判2姓名',
+    '# 四官: 第四官员姓名',
+    '# 主首发: 1 4 5 7 8 9 10 11 14 18 22',
+    '# 客首发: 1 2 3 6 7 9 10 13 15 17 20',
+    '# 赛况事件（左侧标主、右侧标客；类型：进 / 点 / 失点 / 乌龙 / 黄 / 双黄 / 红 / 换）：',
+    '主 12 进 9 # 进球球员姓名',
+    '主 25 点 10 # 点球球员姓名',
+    '客 30 黄 7 # 黄牌球员姓名',
+    '客 38 黄 官员:主教练 教练姓名',
+    '客 45+2 换 16上 14下 # 换上球员姓名 / 换下球员姓名',
+    '主 半场 黄 官员:领队 领队姓名',
+    '客 68 双黄 7 # 吃到第二张黄牌的球员姓名',
+    '主 75 红 5 # 直接红牌球员姓名',
   ].join('\n');
 
   const ZUQIU_CHINA_SAMPLE_TEXT = [
@@ -4252,6 +4299,7 @@
     const errs = Array.isArray(res.errors) ? res.errors : [];
     const warns = Array.isArray(res.warnings) ? res.warnings : [];
     const newPls = Array.isArray(res.planned_new_players) ? res.planned_new_players : [];
+    const newOffs = Array.isArray(res.planned_new_officials) ? res.planned_new_officials : [];
     let scoreHtml = '';
     if (res.score_check === 'ok') {
       scoreHtml = `<span class="badge badge-green">进球校验通过（${res.event_home_goals}:${res.event_away_goals}）</span>`;
@@ -4262,6 +4310,7 @@
       <div class="bi-summary-bar">
         <span>识别赛况 <strong>${res.events_count || 0}</strong> 条</span>
         ${newPls.length ? `<span>待自动建档球员 <strong>${newPls.length}</strong> 名</span>` : ''}
+        ${newOffs.length ? `<span>自动加入官员 <strong>${newOffs.length}</strong> 名</span>` : ''}
         ${scoreHtml}
       </div>
       ${errs.length ? `<div class="bi-alert is-err">${errs.map((x) => `<div>• ${escapeHtml(x)}</div>`).join('')}</div>` : ''}
@@ -4283,7 +4332,8 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-primary btn-sm" id="biCopyPromptBtn">📋 复制 AI 识图提示词</button>
-            <button type="button" class="btn btn-outline btn-sm" id="biFillSampleBtn">填入示例</button>
+            <button type="button" class="btn btn-outline btn-sm" id="biFillTemplateBtn">📄 填入标准模板</button>
+            <button type="button" class="btn btn-outline btn-sm" id="biFillSampleBtn">填入实测示例</button>
             <button type="button" class="btn btn-ghost btn-sm" id="biClearBtn">清空</button>
           </div>
         </div>
@@ -4355,10 +4405,16 @@
       );
     });
 
+    document.getElementById('biFillTemplateBtn').addEventListener('click', () => {
+      rawTextEl.value = ZUQIU_CHINA_TEMPLATE_TEXT;
+      invalidatePreview();
+      showToast('已填入最新标准模板（含主教练/领队官员与两黄变一红规范）', 'info');
+    });
+
     document.getElementById('biFillSampleBtn').addEventListener('click', () => {
       rawTextEl.value = ZUQIU_CHINA_SAMPLE_TEXT;
       invalidatePreview();
-      showToast('已填入足球中国示例文本，可点击「解析并预览校验」查看识别效果', 'info');
+      showToast('已填入足球中国实测示例文本，可点击「解析并预览校验」查看识别效果', 'info');
     });
 
     document.getElementById('biClearBtn').addEventListener('click', () => {
@@ -4387,8 +4443,25 @@
         });
         const items = Array.isArray(res.items) ? res.items : [];
         const newPls = Array.isArray(res.planned_new_players) ? res.planned_new_players : [];
+        const newOffs = Array.isArray(res.planned_new_officials) ? res.planned_new_officials : [];
         const actLabel = { create: '新增场次', update: '更新已有', skip: '跳过已有' };
         const actBadge = { create: 'badge-green', update: 'badge-blue', skip: 'badge-gray' };
+
+        const newOffsHtml = newOffs.length
+          ? `
+            <details class="bi-new-players-box" style="border-color:#93c5fd;background:#eff6ff;">
+              <summary style="color:#1e40af;">将自动加入到本届参赛球队的球队官员（${newOffs.length} 名，点击核对）</summary>
+              <div class="bi-new-players-grid">
+                ${newOffs
+                  .map(
+                    (o) =>
+                      `<span class="badge badge-blue">${escapeHtml(o.team_name)} · ${escapeHtml(o.role)} ${escapeHtml(o.name)}</span>`
+                  )
+                  .join('')}
+              </div>
+            </details>
+          `
+          : '';
 
         const newPlsHtml = newPls.length
           ? `
@@ -4463,7 +4536,9 @@
             ${res.error_matches ? `<span style="color:#b91c1c;">异常 <strong>${res.error_matches}</strong> 场</span>` : ''}
             <span>赛况共 <strong>${res.events_total}</strong> 条</span>
             ${newPls.length ? `<span>自动建档球员 <strong>${newPls.length}</strong> 名</span>` : ''}
+            ${newOffs.length ? `<span>自动加入官员 <strong>${newOffs.length}</strong> 名</span>` : ''}
           </div>
+          ${newOffsHtml}
           ${newPlsHtml}
           <div style="display:flex;flex-direction:column;gap:10px;max-height:360px;overflow-y:auto;margin-top:10px;">
             ${cardsHtml}

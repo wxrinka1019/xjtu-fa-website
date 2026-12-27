@@ -600,6 +600,11 @@ function runSchemaMigrations(instance) {
   if (!teamColsV520.has('name_en')) {
     instance.run("ALTER TABLE teams ADD COLUMN name_en TEXT NOT NULL DEFAULT ''");
   }
+
+  // v2.3.1：统一球队官员称呼「教练」为「主教练」（幂等无损迁移）
+  instance.run("UPDATE archive_officials SET role = '主教练' WHERE role = '教练'");
+  instance.run("UPDATE match_events SET note = REPLACE(note, '官员:教练 ', '官员:主教练 ') WHERE note LIKE '官员:教练 %'");
+  instance.run("UPDATE match_events SET note = REPLACE(note, '官员：教练 ', '官员:主教练 ') WHERE note LIKE '官员：教练 %'");
 }
 
 module.exports = {

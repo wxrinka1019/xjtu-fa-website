@@ -2568,7 +2568,7 @@ function getArchiveCompetitionData(archiveId, options = {}) {
   const officialRows = db.all(
     `SELECT * FROM archive_officials
      WHERE archive_id = ?
-     ORDER BY CASE role WHEN '领队' THEN 0 WHEN '主教练' THEN 1 WHEN '教练' THEN 2 ELSE 3 END, sort_order ASC, id ASC`,
+     ORDER BY CASE role WHEN '领队' THEN 0 WHEN '主教练' THEN 1 WHEN '助理教练' THEN 2 ELSE 3 END, sort_order ASC, id ASC`,
     [archiveId]
   );
 
@@ -3570,10 +3570,10 @@ function getPublicRefereeDetail(refereeId) {
       completedCount += 1;
       if (isMain) {
         mainCompletedCount += 1;
-        for (const ev of m.events || []) {
-          if (ev.event_type === 'yellow_card') yellowIssued += 1;
-          else if (ev.event_type === 'second_yellow_red') secondYellowRedIssued += 1;
-          else if (ev.event_type === 'red_card') redIssued += 1;
+        for (const c of aggregateNormalizedCards(m.events || [])) {
+          yellowIssued += c.yellow;
+          secondYellowRedIssued += c.second_yellow_red;
+          redIssued += c.direct_red;
         }
       }
     } else {

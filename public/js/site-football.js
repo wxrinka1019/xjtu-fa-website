@@ -375,7 +375,11 @@
     const buckets = [];
     const byPlayer = new Map();
     (list || []).forEach((ev, idx) => {
-      const key = ev.player_id ? `p:${Number(ev.player_id)}` : `e:${Number(ev.id || idx)}`;
+      const key = ev.player_id
+        ? `p:${Number(ev.player_id)}`
+        : ev.is_official_event && ev.player_name
+        ? `o:${String(ev.player_name).trim().toLowerCase()}`
+        : `e:${Number(ev.id || idx)}`;
       let b = byPlayer.get(key);
       if (!b) {
         b = { primary: ev, events: [] };
@@ -396,19 +400,32 @@
       : `<strong class="player-name-text">${escapeHtml(first.player_name || '球员')}</strong>`;
     const pWho = `<span class="timeline-ev-who">${pBadge}${pName}${renderPlayerRoleBadges({ isSpecial: first.player_is_special })}</span>`;
 
-    const primaryIconsHtml = evList
-      .map((ev) => {
-        if (ev.event_type === 'substitution') {
-          return `<span class="timeline-ev-ic" title="换上">${renderEventSvgIcon('sub_in', 17)}</span>`;
-        }
+    // 若该节点包含「双黄变一红」，时间轴视觉上先在第一行展示「黄牌」，随后在第二行展示「双黄变一红」（统计口径仍仅计 1 张红牌）
+    const syrEvents = evList.filter((ev) => ev.event_type === 'second_yellow_red');
+    const hasExplicitYellow = evList.some((ev) => ev.event_type === 'yellow_card');
+    const headIcons = [];
+    for (const ev of evList) {
+      if (ev.event_type === 'second_yellow_red') continue;
+      if (ev.event_type === 'substitution') {
+        headIcons.push(`<span class="timeline-ev-ic" title="换上">${renderEventSvgIcon('sub_in', 17)}</span>`);
+      } else {
         const tip = ev.event_type === 'penalty_goal' ? '打进点球' : ev.event_type === 'goal' ? '进球' : (ev.event_label || '');
-        return `<span class="timeline-ev-ic" title="${escapeHtml(tip)}">${renderEventSvgIcon(ev.event_type, 18)}</span>`;
-      })
-      .join('');
+        headIcons.push(`<span class="timeline-ev-ic" title="${escapeHtml(tip)}">${renderEventSvgIcon(ev.event_type, 18)}</span>`);
+      }
+    }
+    if (syrEvents.length > 0 && !hasExplicitYellow) {
+      headIcons.push(`<span class="timeline-ev-ic" title="黄牌">${renderEventSvgIcon('yellow_card', 18)}</span>`);
+    }
 
     const rows = [
-      `<div class="timeline-ev-head">${pWho}<div class="timeline-ic-stack">${primaryIconsHtml}</div></div>`,
+      `<div class="timeline-ev-head">${pWho}<div class="timeline-ic-stack">${headIcons.join('')}</div></div>`,
     ];
+
+    for (let i = 0; i < syrEvents.length; i++) {
+      rows.push(
+        `<div class="timeline-ev-line is-syr"><span class="timeline-ev-syr-label">双黄变一红</span><span class="timeline-ev-ic" title="双黄变一红">${renderEventSvgIcon('second_yellow_red', 18)}</span></div>`
+      );
+    }
 
     for (const ev of evList) {
       const isSub = ev.event_type === 'substitution';

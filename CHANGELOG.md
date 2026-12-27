@@ -9,6 +9,21 @@
 
 ---
 
+## [v2.3.1] - 2026-12-27 · 修改与优化
+
+### 统一球队官员「主教练」称呼、导入赛况自动将官员加入本届参赛球队、优化两黄变一红时间轴先黄牌后双黄变一红分步显示
+- **统一球队官员称呼为「主教练」**：
+  - 精简后台球队官员职务选项为 **领队 / 主教练 / 助理教练**，移除与「主教练」并存的「教练」选项；
+  - 后端接口、批量导入引擎与数据库启动无损迁移（[schema.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/db/schema.js)）自动将存量与导入的「教练」统一规范为 **「主教练」**。
+- **赛况中出现的球队官员自动加入当届参赛球队**：
+  - [match-batch-importer.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/match-batch-importer.js) 在批量导入（整届与单场）及单条手动录入官员吃牌时，自动检测并将未登记的官员（如主教练、领队）去重加入当届赛事对应参赛球队的 `archive_officials` 名单，预览界面同步展示待自动加入的官员列表。
+- **两黄变一红时间轴分步显示 & 全站统计统一仅计 1 张红牌**：
+  - 前台（[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)）与管理后台（[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)）赛况时间轴中，吃到第二张黄牌触发双黄变一红时，同一卡片内 **第一行先显示球员/官员与黄牌图标，第二行再显示「双黄变一红」与双黄变一红图标**；
+  - 全站数据统计（球员红黄牌榜、球队红黄牌榜、球员生涯统计、公平竞赛积分及裁判员主裁出牌统计）统一按归一化口径将两黄变一红 **仅计为 1 张红牌、不叠计黄牌**；
+  - 同步更新管理后台批量快捷导入弹窗内置的 **「📋 复制 AI 识图提示词」** 并新增 **「📄 填入标准模板」** 按钮，使提示词与标准模板与上述规范完全一致。
+
+---
+
 ## [v2.3.0] - 2026-12-27 · 新增功能
 
 ### 全新上线「足球中国赛程与赛况批量快捷导入工具」（支持多场粘贴、自动建档、号码匹配、比分校验、球队官员红黄牌与一键复制 AI 识图提示词）

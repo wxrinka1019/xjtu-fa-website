@@ -957,6 +957,23 @@ textarea {
   opacity: 0.92;
 }
 
+.timeline-ev-line.is-syr {
+  margin-top: 3px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.4);
+  align-items: center;
+}
+
+.timeline-ev-syr-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #b91c1c;
+}
+
+[data-theme="dark"] .timeline-ev-syr-label {
+  color: #fca5a5;
+}
+
 .timeline-ev-who {
   display: inline-flex;
   align-items: center;
