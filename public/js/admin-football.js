@@ -97,16 +97,28 @@
     return `<span class="jersey-num-badge${small ? ' is-sm' : ''}">${escapeHtml(val)}</span>`;
   }
 
+  function getAdminRoundBadgeClass(roundLabel) {
+    const s = String(roundLabel || '').trim();
+    if (!s) return 'badge-blue';
+    if (/(三四名决赛|三、四名决赛|季军争夺战|季军赛)/.test(s)) return 'badge-round-bronze';
+    if (!/(半决|1\/[248]|四分之一|八分之一|胜者组|败者组|三四名|三、四名|季军)/.test(s) && /(总决赛|^决赛$|\s决赛$)/.test(s)) {
+      return 'badge-round-gold';
+    }
+    return 'badge-blue';
+  }
+
   function groupAdminTimelineEventsByTime(events, homeTeamId) {
     const groups = [];
     const byKey = new Map();
     for (const ev of events || []) {
       const isHt = Boolean(ev.is_halftime);
-      const key = isHt ? 'HT' : `${Number(ev.period || 0)}:${Number(ev.minute || 0)}:${Number(ev.extra_minute || 0)}`;
+      const period = isHt ? 2 : Number(ev.period || 1);
+      const key = isHt ? 'HT' : `${period}:${Number(ev.minute || 0)}:${Number(ev.extra_minute || 0)}`;
       let grp = byKey.get(key);
       if (!grp) {
         grp = {
           key,
+          period,
           is_halftime: isHt,
           minute_label: ev.minute_label || (isHt ? '半场' : `${Number(ev.minute || 0)}'`),
           home: [],
@@ -1655,7 +1667,7 @@
                       <td>
                         <div style="display:flex;gap:4px;flex-wrap:wrap;">
                           ${m.stage ? `<span class="badge badge-gray">${escapeHtml(m.stage)}</span>` : ''}
-                          ${m.round_name ? `<span class="badge badge-blue">${escapeHtml(m.round_name)}</span>` : ''}
+                          ${m.round_name ? `<span class="badge ${getAdminRoundBadgeClass(m.round_name)}">${escapeHtml(m.round_name)}</span>` : ''}
                         </div>
                         <div style="font-size:12.5px;color:var(--text-secondary);margin-top:3px;">${escapeHtml(m.match_time || '待定')}</div>
                         ${m.venue ? `<div style="font-size:12px;color:var(--text-muted);">${escapeHtml(m.venue)}</div>` : ''}
@@ -3998,6 +4010,33 @@
           .map((bucket) => `<div class="timeline-bubble is-icon-right">${renderAdminMergedBucketHtml(bucket, isHomeSide)}</div>`)
           .join('')}</div>`;
       };
+      const renderAdminRows = (list) =>
+        list
+          .map(
+            (grp) => `
+              <div class="timeline-row">
+                <div class="timeline-side timeline-side-home">${renderAdminSideStack(grp.home, true)}</div>
+                <div class="timeline-axis"><span class="timeline-min-pill${grp.is_halftime ? ' is-halftime' : ''}">${escapeHtml(grp.minute_label)}</span></div>
+                <div class="timeline-side timeline-side-away">${renderAdminSideStack(grp.away, false)}</div>
+              </div>
+            `
+          )
+          .join('');
+
+      const upperGroups = groups.filter((g) => g.is_halftime || Number(g.period || 1) <= 2);
+      const secondHalfGroups = groups.filter((g) => !g.is_halftime && Number(g.period || 1) >= 3);
+      const segmentsHtml = [
+        '<div class="timeline-period-divider">上半场</div>',
+        upperGroups.length
+          ? `<div class="timeline-segment">${renderAdminRows(upperGroups)}</div>`
+          : '<div class="timeline-segment is-empty" aria-hidden="true"></div>',
+        ...(secondHalfGroups.length
+          ? [
+              '<div class="timeline-period-divider">下半场</div>',
+              `<div class="timeline-segment">${renderAdminRows(secondHalfGroups)}</div>`,
+            ]
+          : []),
+      ].join('');
 
       mount.innerHTML = `
         <div class="timeline-team-legend">
@@ -4006,17 +4045,7 @@
           <div class="timeline-legend-away team-name-text">${escapeHtml(curMatch.away_team_name || '客队')}</div>
         </div>
         <div class="match-timeline">
-          ${groups
-            .map(
-              (grp) => `
-                <div class="timeline-row">
-                  <div class="timeline-side timeline-side-home">${renderAdminSideStack(grp.home, true)}</div>
-                  <div class="timeline-axis"><span class="timeline-min-pill${grp.is_halftime ? ' is-halftime' : ''}">${escapeHtml(grp.minute_label)}</span></div>
-                  <div class="timeline-side timeline-side-away">${renderAdminSideStack(grp.away, false)}</div>
-                </div>
-              `
-            )
-            .join('')}
+          ${segmentsHtml}
         </div>
       `;
 

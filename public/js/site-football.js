@@ -11,6 +11,30 @@
     return s || e || '待定';
   }
 
+  function getRoundTier(roundLabel) {
+    const s = String(roundLabel || '').trim();
+    if (!s) return '';
+    if (/(三四名决赛|三、四名决赛|季军争夺战|季军赛)/.test(s)) return 'bronze';
+    if (!/(半决|1\/[248]|四分之一|八分之一|胜者组|败者组|三四名|三、四名|季军)/.test(s) && /(总决赛|^决赛$|\s决赛$)/.test(s)) {
+      return 'gold';
+    }
+    return '';
+  }
+
+  function getRoundBadgeClass(roundLabel) {
+    const tier = getRoundTier(roundLabel);
+    if (tier === 'gold') return 'badge-round-gold';
+    if (tier === 'bronze') return 'badge-round-bronze';
+    return 'badge-blue';
+  }
+
+  function getRoundPillClass(roundLabel) {
+    const tier = getRoundTier(roundLabel);
+    if (tier === 'gold') return ' is-gold-round';
+    if (tier === 'bronze') return ' is-bronze-round';
+    return '';
+  }
+
   function normalizeMatchTimeKey(raw) {
     const str = String(raw || '').trim();
     if (!str) return '';
@@ -271,7 +295,7 @@
                     <a href="#/matches/${m.id}" class="match-ticker-card ${idx === defaultIdx ? 'is-active' : ''}" data-ticker-idx="${idx}">
                       <div class="match-ticker-top">
                         <div class="match-ticker-archive" title="${escapeHtml(m.archive_title)}">${escapeHtml(m.archive_title || '协会赛事')}</div>
-                        ${roundLabel ? `<div class="match-ticker-round" title="${escapeHtml(roundLabel)}">${escapeHtml(roundLabel)}</div>` : ''}
+                        ${roundLabel ? `<div class="match-ticker-round${getRoundPillClass(roundLabel)}" title="${escapeHtml(roundLabel)}">${escapeHtml(roundLabel)}</div>` : ''}
                       </div>
                       <div class="match-ticker-main">
                         <img src="${escapeHtml(m.home_team_logo || '/assets/logo-default.svg')}" alt="${escapeHtml(m.home_team_name)}" title="${escapeHtml(m.home_team_name)}" class="match-ticker-logo" loading="lazy">
@@ -352,11 +376,13 @@
     const byKey = new Map();
     for (const ev of events || []) {
       const isHt = Boolean(ev.is_halftime);
-      const key = isHt ? 'HT' : `${Number(ev.period || 0)}:${Number(ev.minute || 0)}:${Number(ev.extra_minute || 0)}`;
+      const period = isHt ? 2 : Number(ev.period || 1);
+      const key = isHt ? 'HT' : `${period}:${Number(ev.minute || 0)}:${Number(ev.extra_minute || 0)}`;
       let grp = byKey.get(key);
       if (!grp) {
         grp = {
           key,
+          period,
           is_halftime: isHt,
           minute_label: ev.minute_label || (isHt ? '半场' : `${Number(ev.minute || 0)}'`),
           home: [],
@@ -471,6 +497,34 @@
         .map((bucket) => `<div class="timeline-bubble is-icon-right">${renderMergedBucketRowsHtml(bucket)}</div>`)
         .join('')}</div>`;
     };
+    const renderRows = (list) =>
+      list
+        .map(
+          (grp) => `
+            <div class="timeline-row">
+              <div class="timeline-side timeline-side-home">${renderSideStack(grp.home)}</div>
+              <div class="timeline-axis"><span class="timeline-min-pill${grp.is_halftime ? ' is-halftime' : ''}">${escapeHtml(grp.minute_label)}</span></div>
+              <div class="timeline-side timeline-side-away">${renderSideStack(grp.away)}</div>
+            </div>
+          `
+        )
+        .join('');
+
+    const upperGroups = groups.filter((g) => g.is_halftime || Number(g.period || 1) <= 2);
+    const secondHalfGroups = groups.filter((g) => !g.is_halftime && Number(g.period || 1) >= 3);
+    const segmentsHtml = [
+      '<div class="timeline-period-divider">上半场</div>',
+      upperGroups.length
+        ? `<div class="timeline-segment">${renderRows(upperGroups)}</div>`
+        : '<div class="timeline-segment is-empty" aria-hidden="true"></div>',
+      ...(secondHalfGroups.length
+        ? [
+            '<div class="timeline-period-divider">下半场</div>',
+            `<div class="timeline-segment">${renderRows(secondHalfGroups)}</div>`,
+          ]
+        : []),
+    ].join('');
+
     return `
       <div class="timeline-team-legend">
         <div class="timeline-legend-home team-name-text">${escapeHtml(match.home_team_name || '主队')}</div>
@@ -478,17 +532,7 @@
         <div class="timeline-legend-away team-name-text">${escapeHtml(match.away_team_name || '客队')}</div>
       </div>
       <div class="match-timeline">
-        ${groups
-          .map(
-            (grp) => `
-              <div class="timeline-row">
-                <div class="timeline-side timeline-side-home">${renderSideStack(grp.home)}</div>
-                <div class="timeline-axis"><span class="timeline-min-pill${grp.is_halftime ? ' is-halftime' : ''}">${escapeHtml(grp.minute_label)}</span></div>
-                <div class="timeline-side timeline-side-away">${renderSideStack(grp.away)}</div>
-              </div>
-            `
-          )
-          .join('')}
+        ${segmentsHtml}
       </div>
     `;
   }
@@ -544,7 +588,7 @@
             ${roleBadgeHtml}
             ${showArchiveLink && m.archive_title ? `<span style="font-weight:700;color:var(--xjtu-blue);">${escapeHtml(m.archive_title)}</span>` : ''}
             ${m.stage ? `<span class="badge badge-gray">${escapeHtml(m.stage)}</span>` : ''}
-            ${m.round_name ? `<span class="badge badge-blue">${escapeHtml(m.round_name)}</span>` : ''}
+            ${m.round_name ? `<span class="badge ${getRoundBadgeClass(m.round_name)}">${escapeHtml(m.round_name)}</span>` : ''}
             ${!isCompleted ? '<span class="badge badge-gray">未开始</span>' : ''}
           </div>
           <div class="match-card-head-center">
@@ -692,8 +736,8 @@
           <div class="match-detail-tags">
             ${m.academic_year ? `<span class="badge badge-gray">${escapeHtml(m.academic_year)}</span>` : ''}
             ${m.archive_title ? `<a href="#/archives/${m.archive_id}" class="badge badge-blue" style="font-size:12.5px;">${escapeHtml(m.archive_title)}</a>` : ''}
-            ${m.stage ? `<span class="badge badge-gold">${escapeHtml(m.stage)}</span>` : ''}
-            ${m.round_name ? `<span class="badge badge-blue">${escapeHtml(m.round_name)}</span>` : ''}
+            ${m.stage ? `<span class="badge badge-gray">${escapeHtml(m.stage)}</span>` : ''}
+            ${m.round_name ? `<span class="badge ${getRoundBadgeClass(m.round_name)}">${escapeHtml(m.round_name)}</span>` : ''}
             ${!isCompleted ? '<span class="badge badge-gray">未开始</span>' : ''}
           </div>
 
@@ -858,7 +902,7 @@
                             <div class="h2h-match-meta">
                               ${hm.academic_year ? `<span class="badge badge-gray">${escapeHtml(hm.academic_year)}</span>` : ''}
                               <span style="font-weight:700;color:var(--xjtu-blue);">${escapeHtml(hm.archive_title)}</span>
-                              ${hm.round_name ? `<span class="badge badge-blue">${escapeHtml(hm.round_name)}</span>` : ''}
+                              ${hm.round_name ? `<span class="badge ${getRoundBadgeClass(hm.round_name)}">${escapeHtml(hm.round_name)}</span>` : ''}
                               ${hm.is_current ? '<span class="badge badge-gold">本场</span>' : ''}
                               ${hm.match_time ? `<span style="color:var(--text-muted);">${escapeHtml(hm.match_time)}</span>` : ''}
                             </div>
@@ -1090,35 +1134,41 @@
                 .map((sl) => `<div class="ko-slot-wrap ko-straight-link">${renderKoSlotCard(sl, slotsMap)}</div>`)
                 .join('');
             } else {
-              // 末轮（决赛 / 胜者组决赛 / 败者组决赛 / 总决赛）
-              const isChampCol = (schema.format === 'single' && rIdx === sec.rounds.length - 1) || isFinalSection;
+              // 末轮（总决赛 / 胜者组决赛 / 败者组决赛）仅保留主树卡片，使半决赛汇聚连线精准指向总决赛中轴
               bodyHtml = visibleSlots
-                .map((sl) => `<div class="ko-slot-wrap">${renderKoSlotCard(sl, slotsMap, isChampCol ? 'is-final-match' : '')}</div>`)
+                .map((sl) => `<div class="ko-slot-wrap">${renderKoSlotCard(sl, slotsMap)}</div>`)
                 .join('');
-              if (schema.format === 'single' && rIdx === sec.rounds.length - 1 && schema.thirdPlace) {
-                bodyHtml += `
-                  <div class="ko-third-place-wrap">
-                    <div class="ko-round-title">三四名决赛</div>
-                    ${renderKoSlotCard(schema.thirdPlace, slotsMap)}
-                  </div>
-                `;
-              }
             }
 
             return `
               <div class="ko-round-col ${rIdx > 0 ? 'has-prev' : ''} ${nextRd ? 'has-next' : ''}">
-                <div class="ko-round-title">${escapeHtml(rd.title)}</div>
+                <div class="ko-round-title${getRoundPillClass(rd.title)}">${escapeHtml(rd.title)}</div>
                 <div class="ko-round-matches">${bodyHtml}</div>
               </div>
             `;
           })
           .join('');
 
+        const thirdPlaceRowHtml =
+          schema.format === 'single' && sec.key === 'main' && schema.thirdPlace
+            ? `
+              <div class="ko-third-place-row">
+                <div class="ko-third-place-wrap">
+                  <div class="ko-round-title is-bronze-round">三四名决赛</div>
+                  ${renderKoSlotCard(schema.thirdPlace, slotsMap)}
+                </div>
+              </div>
+            `
+            : '';
+
         return `
           <div class="ko-zone ko-zone-${sec.tone}">
             ${sec.title ? `<div class="ko-zone-title">${sec.title}</div>` : ''}
             <div class="ko-bracket-scroll">
-              <div class="ko-bracket-tree">${roundsHtml}</div>
+              <div class="ko-bracket-canvas">
+                <div class="ko-bracket-tree">${roundsHtml}</div>
+                ${thirdPlaceRowHtml}
+              </div>
             </div>
           </div>
         `;
@@ -1183,7 +1233,7 @@
           return `
             <a href="#/matches/${m.match_id}" class="lb-rank-match-row">
               <div class="lb-rank-match-left">
-                ${m.round_name ? `<span class="badge badge-blue lb-match-round">${escapeHtml(m.round_name)}</span>` : ''}
+                ${m.round_name ? `<span class="badge ${getRoundBadgeClass(m.round_name)} lb-match-round">${escapeHtml(m.round_name)}</span>` : ''}
                 <span class="lb-rank-match-score"><span class="team-name-text">${escapeHtml(m.home_team_name)}</span> <strong>${m.home_score}:${m.away_score}</strong> <span class="team-name-text">${escapeHtml(m.away_team_name)}</span></span>
               </div>
               <div class="lb-rank-match-right">
@@ -1208,7 +1258,7 @@
           return `
             <a href="#/matches/${m.match_id}" class="lb-rank-match-row">
               <div class="lb-rank-match-left">
-                ${m.round_name ? `<span class="badge badge-blue lb-match-round">${escapeHtml(m.round_name)}</span>` : ''}
+                ${m.round_name ? `<span class="badge ${getRoundBadgeClass(m.round_name)} lb-match-round">${escapeHtml(m.round_name)}</span>` : ''}
                 <span class="lb-rank-match-score"><span class="team-name-text">${escapeHtml(m.home_team_name)}</span> <strong>${m.home_score}:${m.away_score}</strong> <span class="team-name-text">${escapeHtml(m.away_team_name)}</span></span>
               </div>
               <div class="lb-rank-match-right">
@@ -1237,7 +1287,7 @@
             <a href="#/matches/${m.match_id}" class="lb-rank-match-row is-team-card">
               <div class="lb-rank-match-top">
                 <div class="lb-rank-match-left">
-                  ${m.round_name ? `<span class="badge badge-blue lb-match-round">${escapeHtml(m.round_name)}</span>` : ''}
+                  ${m.round_name ? `<span class="badge ${getRoundBadgeClass(m.round_name)} lb-match-round">${escapeHtml(m.round_name)}</span>` : ''}
                   <span class="lb-rank-match-score"><span class="team-name-text">${escapeHtml(m.home_team_name)}</span> <strong>${m.home_score}:${m.away_score}</strong> <span class="team-name-text">${escapeHtml(m.away_team_name)}</span></span>
                 </div>
                 <div class="lb-rank-match-right">
@@ -2057,7 +2107,7 @@
                         <div class="sidebar-rank-info">
                           <div class="sidebar-rank-name sidebar-rank-name-lg team-name-text">${escapeHtml(r.name)}</div>
                         </div>
-                        <div class="sidebar-rank-val">${Number(r.ranking_points || 1200).toFixed(1)}<small>分</small></div>
+                        <div class="sidebar-rank-val">${Number(r.ranking_points || 1200).toFixed(2)}<small>分</small></div>
                       </div>
                     `;
                   })
@@ -2102,7 +2152,7 @@
       const dNum = Number(m.delta || 0);
       let deltaBadge = '<span class="xcr-delta-chip is-zero">0.00</span>';
       if (m.ko_protected) {
-        deltaBadge = `<span class="xcr-delta-chip is-protected">${isEn ? '0.0 Protected' : '0.0 保护'}</span>`;
+        deltaBadge = '<span class="xcr-delta-chip is-zero">0.00</span>';
       } else if (dNum > 0.005) {
         deltaBadge = `<span class="xcr-delta-chip is-pos">+${dNum.toFixed(2)}</span>`;
       } else if (dNum < -0.005) {
@@ -2131,7 +2181,7 @@
             </div>
           </div>
           <div class="xcr-rc-footer">
-            <span class="xcr-rc-after">${isEn ? 'Pts ' : '积分 '}<strong>${Number(m.rating_after || 1200).toFixed(1)}</strong></span>
+            <span class="xcr-rc-after">${isEn ? 'Pts ' : '积分 '}<strong>${Number(m.rating_after || 1200).toFixed(2)}</strong></span>
             ${deltaBadge}
           </div>
         </a>
@@ -2318,7 +2368,7 @@
         .map((p) => {
           const rx = Math.max(padL, p.x - colStep / 2);
           const rw = Math.min(svgW - padR, p.x + colStep / 2) - rx;
-          return `<rect x="${rx.toFixed(1)}" y="${padT}" width="${Math.max(12, rw).toFixed(1)}" height="${plotH}" fill="transparent" class="xcr-svg-hit" data-team-chart-id="${team.id}" data-team-month-idx="${p.idx}" data-tip-cx="${p.x.toFixed(1)}" data-tip-ym="${escapeHtml(p.ym)}" data-tip-date="${escapeHtml(p.dateStr)}" data-tip-rank="${p.rk}" data-tip-pts="${Number(p.pts ?? 1200).toFixed(1)}" />`;
+          return `<rect x="${rx.toFixed(1)}" y="${padT}" width="${Math.max(12, rw).toFixed(1)}" height="${plotH}" fill="transparent" class="xcr-svg-hit" data-team-chart-id="${team.id}" data-team-month-idx="${p.idx}" data-tip-cx="${p.x.toFixed(1)}" data-tip-ym="${escapeHtml(p.ym)}" data-tip-date="${escapeHtml(p.dateStr)}" data-tip-rank="${p.rk}" data-tip-pts="${Number(p.pts ?? 1200).toFixed(2)}" />`;
         })
         .join('');
 
@@ -2367,7 +2417,7 @@
                   </div>
                   <div class="xcr-board-col-form">${formHtml}</div>
                   <div class="xcr-board-col-pts">
-                    <span class="xcr-board-pts">${Number(t.ranking_points || 1200).toFixed(1)}</span>
+                    <span class="xcr-board-pts">${Number(t.ranking_points || 1200).toFixed(2)}</span>
                     <span class="xcr-board-arrow" aria-hidden="true">▼</span>
                   </div>
                 </summary>
@@ -2766,7 +2816,7 @@
                   <div class="football-stat-label">当前排名</div>
                 </a>
                 <a href="#/teams/ranking" class="football-stat-box is-clickable" style="border-top-color:#d97706;" title="查看交大足协书院排名">
-                  <div class="football-stat-val" style="color:#b45309;">${Number(st.ranking_points || 1200).toFixed(1)}</div>
+                  <div class="football-stat-val" style="color:#b45309;">${Number(st.ranking_points || 1200).toFixed(2)}</div>
                   <div class="football-stat-label">当前积分</div>
                 </a>
                 <div class="football-stat-box" style="border-top-color:#15803d;">
@@ -2971,7 +3021,7 @@
               <span class="xcr-rev-note">${isEn ? 'Retain 75% toward 1200' : '保留 75%（向基准分 1200 回归 25%）'}</span>
             </td>
             <td><span class="xcr-delta-chip ${dCls}">${formatSigned(dNum, 2)}</span></td>
-            <td class="standings-pts">${Number(item.rating_after || 1200).toFixed(1)}</td>
+            <td class="standings-pts">${Number(item.rating_after || 1200).toFixed(2)}</td>
           </tr>
         `;
       }
@@ -2987,7 +3037,7 @@
       const dNum = Number(item.delta || 0);
       let deltaBadge = `<span class="xcr-delta-chip is-zero">0.00</span>`;
       if (item.ko_protected) {
-        deltaBadge = `<span class="xcr-delta-chip is-protected">${isEn ? '0.0 Protected' : '0.0 保护'}</span>`;
+        deltaBadge = `<span class="xcr-delta-chip is-zero">0.00</span>`;
       } else if (dNum > 0.005) {
         deltaBadge = `<span class="xcr-delta-chip is-pos">+${dNum.toFixed(2)}</span>`;
       } else if (dNum < -0.005) {
@@ -3009,7 +3059,7 @@
             <a href="#/teams/${item.opponent_id}" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:inherit;">
               <img src="${escapeHtml(item.opponent_logo || '/assets/logo-default.svg')}" alt="" style="width:20px;height:20px;object-fit:contain;border-radius:3px;background:#fff;border:1px solid var(--border-color);padding:1px;">
               <span class="team-name-text" style="font-weight:700;">${escapeHtml(item.opponent_name)}</span>
-              <span style="font-size:11.5px;color:var(--text-muted);">(${Number(item.opponent_rating_before || 1200).toFixed(1)})</span>
+              <span style="font-size:11.5px;color:var(--text-muted);">(${Number(item.opponent_rating_before || 1200).toFixed(2)})</span>
             </a>
           </td>
           <td style="white-space:nowrap;">
@@ -3020,7 +3070,7 @@
           <td style="white-space:nowrap;font-size:12.5px;">${item.importance_weight} × ${Number(item.gd_multiplier || 1).toFixed(2)}</td>
           <td style="white-space:nowrap;font-size:12.5px;">${(Number(item.expected_score || 0.5) * 100).toFixed(1)}%</td>
           <td style="white-space:nowrap;">${deltaBadge}</td>
-          <td class="standings-pts" style="font-size:14.5px;white-space:nowrap;">${Number(item.rating_after || 1200).toFixed(1)}</td>
+          <td class="standings-pts" style="font-size:14.5px;white-space:nowrap;">${Number(item.rating_after || 1200).toFixed(2)}</td>
         </tr>
       `;
     };
@@ -3046,8 +3096,8 @@
               isCollegeTeam
                 ? `<div style="font-size:14px;color:var(--text-secondary);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;">
                     <span>${isEn ? 'Current Rank: ' : '当前排名：'}<strong>${displayRank ? (isEn ? `${displayRank}` : `第 ${displayRank} 名`) : (isEn ? 'Unranked' : '暂未上榜')}</strong>${displayTotal ? (isEn ? ` (of ${displayTotal})` : `（共 ${displayTotal} 队）`) : ''}</span>
-                    <span>${isEn ? 'Current Points: ' : '当前积分：'}<strong style="color:#b45309;font-size:16px;">${Number(st.ranking_points || 1200).toFixed(1)}${isEn ? ' pts' : ' 分'}</strong></span>
-                    ${ratedCount > 0 ? `<span>${isEn ? 'Peak: ' : '历史峰值：'}<strong>${Number(st.ranking_peak || 1200).toFixed(1)}</strong></span>` : ''}
+                    <span>${isEn ? 'Current Points: ' : '当前积分：'}<strong style="color:#b45309;font-size:16px;">${Number(st.ranking_points || 1200).toFixed(2)}${isEn ? ' pts' : ' 分'}</strong></span>
+                    ${ratedCount > 0 ? `<span>${isEn ? 'Peak: ' : '历史峰值：'}<strong>${Number(st.ranking_peak || 1200).toFixed(2)}</strong></span>` : ''}
                     <span>${isEn ? 'Rated Matches: ' : '计分场次：'}<strong>${ratedCount}</strong></span>
                   </div>`
                 : `<div style="font-size:14px;color:var(--text-secondary);">交大足协书院排名仅面向书院足球队统计，老乡杯足球队不参与该积分体系。</div>`
@@ -3088,7 +3138,7 @@
                             <tfoot>
                               <tr>
                                 <td colspan="6" style="text-align:right;font-weight:800;padding:10px 12px;">当前 XCR 实力积分：</td>
-                                <td class="standings-pts" style="font-size:16px;padding:10px 8px;white-space:nowrap;">${Number(st.ranking_points || 1200).toFixed(1)} 分</td>
+                                <td class="standings-pts" style="font-size:16px;padding:10px 8px;white-space:nowrap;">${Number(st.ranking_points || 1200).toFixed(2)} 分</td>
                               </tr>
                             </tfoot>
                           </table>
@@ -3100,7 +3150,7 @@
                               </div>`
                             : ''
                         }`
-                      : '<p style="margin:0;color:var(--text-muted);font-size:14px;">该书院队暂无已计分的正式完赛记录（当前保持初始基准分 1200.0）</p>'
+                      : '<p style="margin:0;color:var(--text-muted);font-size:14px;">该书院队暂无已计分的正式完赛记录（当前保持初始基准分 1200.00）</p>'
                   }
                 </div>
 
@@ -3134,9 +3184,9 @@
                                   <td><span class="badge badge-gray">${escapeHtml(b.event_type)}</span></td>
                                   <td>${b.matches_count}</td>
                                   <td>${b.wins}胜 ${b.draws}平 ${b.losses}负</td>
-                                  <td>${Number(b.rating_start || 1200).toFixed(1)}</td>
+                                  <td>${Number(b.rating_start || 1200).toFixed(2)}</td>
                                   <td><span class="xcr-delta-chip ${dCls}">${formatSigned(dNum, 2)}</span></td>
-                                  <td class="standings-pts" style="font-size:15px;">${Number(b.rating_end || 1200).toFixed(1)}</td>
+                                  <td class="standings-pts" style="font-size:15px;">${Number(b.rating_end || 1200).toFixed(2)}</td>
                                 </tr>
                               `;
                                 })
@@ -3596,7 +3646,7 @@
                               (gm) => `
                             <a href="#/matches/${gm.match_id}" class="player-goal-match-row">
                               <div class="player-goal-match-info">
-                                ${gm.round_name ? `<span class="badge badge-blue" style="font-size:11px;">${escapeHtml(gm.round_name)}</span>` : ''}
+                                ${gm.round_name ? `<span class="badge ${getRoundBadgeClass(gm.round_name)}" style="font-size:11px;">${escapeHtml(gm.round_name)}</span>` : ''}
                                 <strong class="team-name-text">${escapeHtml(gm.home_team_name)} ${gm.home_score}:${gm.away_score} ${escapeHtml(gm.away_team_name)}</strong>
                                 ${gm.match_time ? `<span style="font-size:12px;color:var(--text-muted);">${escapeHtml(gm.match_time)}</span>` : ''}
                               </div>
@@ -3716,7 +3766,7 @@
                       <div class="cal-match-top">
                         <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
                           <span style="font-weight:800;color:var(--xjtu-blue);">${escapeHtml(m.archive_title || '协会赛事')}</span>
-                          ${m.round_name ? `<span class="badge badge-blue">${escapeHtml(m.round_name)}</span>` : ''}
+                          ${m.round_name ? `<span class="badge ${getRoundBadgeClass(m.round_name)}">${escapeHtml(m.round_name)}</span>` : ''}
                           ${!isComp ? '<span class="badge badge-green">未开始</span>' : ''}
                         </div>
                         <div style="font-size:12.5px;color:var(--text-muted);display:flex;gap:10px;flex-wrap:wrap;">

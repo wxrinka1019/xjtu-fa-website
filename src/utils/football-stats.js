@@ -1072,9 +1072,9 @@ function computeAllTeamStatsBundle() {
         from_season: fromLabel,
         to_season: toLabel,
         retention: XJTUFA_SUM_RETENTION,
-        rating_before: roundRating1(before),
+        rating_before: roundRating2(before),
         delta: roundRating2(delta),
-        rating_after: roundRating1(after),
+        rating_after: roundRating2(after),
       });
     }
   };
@@ -1105,7 +1105,7 @@ function computeAllTeamStatsBundle() {
     activeIds.forEach((tid, idx) => {
       snap.set(tid, {
         rank: idx + 1,
-        points: roundRating1(collegeStates.get(tid).rating),
+        points: roundRating2(collegeStates.get(tid).rating),
       });
     });
     monthlySnapshots.set(ym, snap);
@@ -1253,7 +1253,7 @@ function computeAllTeamStatsBundle() {
         opponent_id: oppId,
         opponent_name: oppInfo.name,
         opponent_logo: oppInfo.logo_url,
-        opponent_rating_before: roundRating1(oppBefore),
+        opponent_rating_before: roundRating2(oppBefore),
         score_text: `${selfScore}:${oppScore}`,
         penalty_text: isPso ? `${selfPen}:${oppPen}` : '',
         is_pso: isPso,
@@ -1263,9 +1263,9 @@ function computeAllTeamStatsBundle() {
         expected_score: Number(selfWe.toFixed(4)),
         actual_score: selfW,
         ko_protected: selfProtected,
-        rating_before: roundRating1(selfBefore),
+        rating_before: roundRating2(selfBefore),
         delta: roundRating2(selfDelta),
-        rating_after: roundRating1(selfAfter),
+        rating_after: roundRating2(selfAfter),
       });
 
       const aid = Number(arch.id);
@@ -1286,9 +1286,9 @@ function computeAllTeamStatsBundle() {
           wins: 0,
           draws: 0,
           losses: 0,
-          rating_start: roundRating1(selfBefore),
+          rating_start: roundRating2(selfBefore),
           rating_delta: 0,
-          rating_end: roundRating1(selfAfter),
+          rating_end: roundRating2(selfAfter),
         };
         sideState.archiveMap.set(aid, archEntry);
       }
@@ -1297,7 +1297,7 @@ function computeAllTeamStatsBundle() {
       else if (selfOutcome === 'loss' || selfOutcome === 'pso_loss') archEntry.losses += 1;
       else archEntry.draws += 1;
       archEntry.rating_delta = roundRating2(archEntry.rating_delta + selfDelta);
-      archEntry.rating_end = roundRating1(selfAfter);
+      archEntry.rating_end = roundRating2(selfAfter);
     };
 
     recordSide(
@@ -1375,12 +1375,12 @@ function computeAllTeamStatsBundle() {
     const st = map.get(tid);
     if (!st) continue;
     st._exact_rating = cState.rating;
-    st.ranking_points = roundRating1(cState.rating);
-    st.ranking_peak = roundRating1(cState.peak);
+    st.ranking_points = roundRating2(cState.rating);
+    st.ranking_peak = roundRating2(cState.peak);
     st.rated_matches_count = cState.ratedMatchesCount;
     st.latest_season_label = latestSeasonLabel;
     st.latest_season_delta =
-      latestSeasonYear !== null ? roundRating1(cState.seasonDeltas.get(latestSeasonYear) || 0) : 0;
+      latestSeasonYear !== null ? roundRating2(cState.seasonDeltas.get(latestSeasonYear) || 0) : 0;
     st.ranking_ledger = cState.ledger.slice().reverse();
     st.ranking_breakdown = Array.from(cState.archiveMap.values()).reverse();
   }

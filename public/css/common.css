@@ -174,6 +174,18 @@
   color: #fde047;
 }
 
+[data-theme="dark"] .badge-round-gold {
+  background: rgba(234, 179, 8, 0.26);
+  color: #fde047;
+  border-color: #ca8a04;
+}
+
+[data-theme="dark"] .badge-round-bronze {
+  background: rgba(234, 88, 12, 0.28);
+  color: #fdba74;
+  border-color: #c2410c;
+}
+
 [data-theme="dark"] .badge-red {
   background: rgba(239, 68, 68, 0.22);
   color: #fca5a5;
@@ -417,6 +429,16 @@ textarea {
 .badge-gold {
   background: var(--honor-gold-soft);
   color: #9a6700;
+}
+.badge-round-gold {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+.badge-round-bronze {
+  background: linear-gradient(135deg, #ffedd5 0%, #fed7aa 100%);
+  color: #9a3412;
+  border: 1px solid #ea580c;
 }
 .badge-gray {
   background: var(--bg-muted);
@@ -751,23 +773,53 @@ textarea {
 /* 前后台统一的左右分列赛中事件时间轴（主队在左，时间居中，客队在右） */
 .match-timeline {
   position: relative;
-  padding: 12px 8px 16px;
+  padding: 6px 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.timeline-period-divider {
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #94a3b8;
+  letter-spacing: 0.5px;
+  line-height: 1.4;
+  padding: 6px 0;
+  background: transparent;
+  border: none;
+  user-select: none;
+}
+
+[data-theme="dark"] .timeline-period-divider {
+  color: #7c93b5;
+}
+
+.timeline-segment {
+  position: relative;
+  padding: 10px 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.match-timeline::before {
+.timeline-segment::before {
   content: "";
   position: absolute;
-  top: 12px;
-  bottom: 12px;
+  top: 0;
+  bottom: 0;
   left: 50%;
   width: 2px;
   transform: translateX(-50%);
   background: linear-gradient(180deg, #cbdcf5 0%, var(--xjtu-blue) 50%, #cbdcf5 100%);
   opacity: 0.55;
   pointer-events: none;
+}
+
+.timeline-segment.is-empty {
+  min-height: 24px;
+  padding: 0;
 }
 
 .timeline-team-legend {

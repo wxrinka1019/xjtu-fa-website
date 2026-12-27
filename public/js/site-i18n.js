@@ -106,7 +106,7 @@
     '计分场次': 'Rated',
     '当前 XCR 实力积分：': 'Current XCR Rating:',
     '交大足协书院排名（XCR）基于 XJTUFA-SUM 算法，仅面向书院足球队统计，老乡杯足球队不参与该积分体系。': 'XJTUFA College Ranking (XCR) uses the XJTUFA-SUM algorithm and applies exclusively to College Teams.',
-    '该书院队暂无已计分的正式完赛记录（当前保持初始基准分 1200.0）': 'No rated official matches yet (currently at baseline 1200.0).',
+    '该书院队暂无已计分的正式完赛记录（当前保持初始基准分 1200.00）': 'No rated official matches yet (currently at baseline 1200.00).',
     '暂无赛事汇总记录': 'No competition summary records yet',
     '分': ' pts',
     '按历届赛事名次与战绩随届数衰减计算': 'Weighted by tournament results with edition decay',
@@ -209,6 +209,8 @@
     '换上': 'Sub On',
     '换下': 'Sub Off',
     '半场': 'HT',
+    '上半场': '1st Half',
+    '下半场': '2nd Half',
     '足球特长生': 'Varsity Recruit',
     '🏅 球队名次': '🏅 Final Standings',
     '球队名次': 'Final Standings',
@@ -765,7 +767,7 @@
     }
 
     // 赛中事件片段轻翻译
-    if (/^(进球|打进点球|点球破门|失点|失点球|乌龙|乌龙球|黄牌|红牌|双黄变一红|换上|换下|助攻|半场)$/.test(out)) {
+    if (/^(进球|打进点球|点球破门|失点|失点球|乌龙|乌龙球|黄牌|红牌|双黄变一红|换上|换下|助攻|半场|上半场|下半场)$/.test(out)) {
       return lead + (EXACT_ZH_TO_EN[out] || out) + tail;
     }
     if (out.startsWith('（助攻：') && out.endsWith('）')) {

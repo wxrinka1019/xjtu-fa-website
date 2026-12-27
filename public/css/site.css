@@ -3873,11 +3873,24 @@ a.honor-pill-other:hover {
   border-radius: 999px;
   background: var(--xjtu-blue-soft);
   color: var(--xjtu-blue-dark);
+  border: 1px solid transparent;
   font-size: 11px;
   font-weight: 800;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.match-ticker-round.is-gold-round {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  color: #92400e;
+  border-color: #f59e0b;
+}
+
+.match-ticker-round.is-bronze-round {
+  background: linear-gradient(135deg, #ffedd5 0%, #fed7aa 100%);
+  color: #9a3412;
+  border-color: #ea580c;
 }
 
 .match-ticker-meta {
@@ -6239,6 +6252,12 @@ a.player-goal-match-row:hover {
   padding-bottom: 6px;
 }
 
+.ko-bracket-canvas {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: max-content;
+}
+
 .ko-bracket-tree {
   display: flex;
   align-items: stretch;
@@ -6260,9 +6279,22 @@ a.player-goal-match-row:hover {
   font-weight: 800;
   color: var(--xjtu-blue-dark);
   background: #e6f0fa;
+  border: 1px solid transparent;
   border-radius: 999px;
   padding: 5px 10px;
   margin-bottom: 12px;
+}
+
+.ko-round-title.is-gold-round {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  color: #92400e;
+  border-color: #f59e0b;
+}
+
+.ko-round-title.is-bronze-round {
+  background: linear-gradient(135deg, #ffedd5 0%, #fed7aa 100%);
+  color: #9a3412;
+  border-color: #ea580c;
 }
 
 .ko-round-matches {
@@ -6302,6 +6334,7 @@ a.player-goal-match-row:hover {
   position: absolute;
   right: -28px;
   top: 50%;
+  transform: translateY(-50%);
   width: 14px;
   height: 2px;
   background: #94b8de;
@@ -6319,6 +6352,7 @@ a.player-goal-match-row:hover {
   position: absolute;
   right: -28px;
   top: 50%;
+  transform: translateY(-50%);
   width: 28px;
   height: 2px;
   background: #94b8de;
@@ -6347,15 +6381,6 @@ a.ko-match-link:hover {
   border-color: var(--xjtu-blue);
   box-shadow: var(--shadow-sm);
   color: inherit;
-}
-
-.ko-match-box.is-final-match {
-  border-color: #d97706;
-  box-shadow: 0 3px 12px rgba(217, 119, 6, 0.18);
-}
-
-.ko-match-box.is-third-match {
-  border-color: #c2410c;
 }
 
 .ko-match-meta {
@@ -6483,8 +6508,15 @@ a.ko-team-name:hover {
   font-weight: 600;
 }
 
+.ko-third-place-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px 6px 4px;
+}
+
 .ko-third-place-wrap {
-  margin-top: 16px;
+  width: 204px;
+  flex-shrink: 0;
   padding-top: 12px;
   border-top: 1px dashed var(--border-color);
 }
@@ -6748,6 +6780,21 @@ a.ko-team-name:hover {
 [data-theme="dark"] .ko-round-title {
   background: rgba(77, 163, 255, 0.2);
   color: #93c5fd;
+  border-color: transparent;
+}
+
+[data-theme="dark"] .ko-round-title.is-gold-round,
+[data-theme="dark"] .match-ticker-round.is-gold-round {
+  background: rgba(234, 179, 8, 0.26);
+  color: #fde047;
+  border-color: #ca8a04;
+}
+
+[data-theme="dark"] .ko-round-title.is-bronze-round,
+[data-theme="dark"] .match-ticker-round.is-bronze-round {
+  background: rgba(234, 88, 12, 0.28);
+  color: #fdba74;
+  border-color: #c2410c;
 }
 
 [data-theme="dark"] .ko-team-row.is-winner {

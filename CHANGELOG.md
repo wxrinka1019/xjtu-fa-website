@@ -9,6 +9,21 @@
 
 ---
 
+## [v2.3.2] - 2026-12-27 · 修改与优化
+
+### 赛况时间轴增加上半场/下半场断开提示、修复淘汰赛半决赛连线与总决赛/三四名金铜标注、统一书院积分保留两位小数并移除赛果卡片「保护」字样
+- **赛况时间轴新增「上半场 / 下半场」断开提示**：
+  - 将前后台赛况时间轴（[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)、[common.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/common.css)）拆分为按半场分段的竖线轴，在时间轴最前方显示淡灰色无框的 **「上半场」**，在半场之后与下半场首个时间点前断开时间轴并显示淡灰色无框的 **「下半场」**，并同步适配英文版（`1st Half` / `2nd Half`）与夜间模式。
+- **修复淘汰赛赛程图连线结构与金铜轮次标注**：
+  - 将单败淘汰赛的 **「三四名决赛」** 独立置于「总决赛」正下方（主树容器外对齐），使半决赛两根汇聚连接线精准指向总决赛卡片中轴，不再被三四名决赛挤偏；
+  - 去掉淘汰赛赛程图中总决赛卡片边上的金色描边与阴影，统一使用常规卡片边框；
+  - 为赛程图轮次标题栏及前后台赛程卡片/详情页/日历/榜单中带框的 **「总决赛」** 与 **「三四名决赛」** 轮次标注分别赋予 **金色背景** 与 **铜色背景**（同步适配夜间模式），同时保持赛程图卡片左上角比赛名称（`.ko-match-lbl`）颜色不变。
+- **书院排名（XCR）全站积分统一保留两位小数 & 赛果卡片去掉「保护」字样**：
+  - 后端 [football-stats.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/football-stats.js) 与前台 [site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js) 将所有书院实时积分、历史峰值、月度折线快照积分与赛后积分统一保留小数点后两位，与单场积分加减值位数完全对齐；
+  - 书院排名赛果卡片与积分流水中触发淘汰赛保护的场次去掉 **「保护」** 字样，统一简洁展示为 `0.00`。
+
+---
+
 ## [v2.3.1] - 2026-12-27 · 修改与优化
 
 ### 统一球队官员「主教练」称呼、导入赛况自动将官员加入本届参赛球队、优化两黄变一红时间轴先黄牌后双黄变一红分步显示
