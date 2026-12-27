@@ -9,6 +9,19 @@
 
 ---
 
+## [v2.3.3] - 2026-12-27 · 修改与优化
+
+### 赛况时间轴全面支持「赛后」阶段（手动录入、批量快捷导入与无框断开样式均与上半场/下半场保持一致）
+- **数据库与后端排序支持（[schema.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/db/schema.js)、[football-stats.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/football-stats.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/admin-football.js)）**：
+  - 为 `match_events` 表无损新增 `is_postmatch` 字段，事件按 **上半场 → 半场 → 下半场 → 赛后（`period = 4`）** 严格排序，确保「赛后」事件始终显示在比赛所有时间点之后；
+  - 榜单明细、球员事件记录与审计日志中的 `minute_label` 自动标识为 `赛后`。
+- **前后台赛况时间轴展示与录入（[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)、[site-i18n.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-i18n.js)）**：
+  - 存在赛后事件时，时间轴在所有比赛时间点之后断开竖线，采用与「上半场」「下半场」完全一致的淡灰色无框文字展示 **`赛后`**（英文版同步显示 **`Post-Match`**），并在其下方分段竖线上左右对称展示主客队赛后事件；
+  - 后台手动录入赛况弹窗在「半场」旁新增互斥的 **「赛后」** 勾选框；
+  - 足球中国批量快捷导入引擎（[match-batch-importer.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/match-batch-importer.js)）、内置 AI 识图提示词与标准模板同步支持 `赛后` / `FT` 时间写法（如 `客 赛后 黄 10 # 球员姓名`）。
+
+---
+
 ## [v2.3.2] - 2026-12-27 · 修改与优化
 
 ### 赛况时间轴增加上半场/下半场断开提示、修复淘汰赛半决赛连线与总决赛/三四名金铜标注、统一书院积分保留两位小数并移除赛果卡片「保护」字样

@@ -1735,11 +1735,16 @@ router.post('/matches/:id/events', (req, res) => {
     return res.status(400).json({ error: '无效的赛况事件类型' });
   }
 
-  const isHalftime = body.is_halftime ? 1 : 0;
+  const isPostmatch = body.is_postmatch ? 1 : 0;
+  const isHalftime = !isPostmatch && body.is_halftime ? 1 : 0;
   const archRow = db.get('SELECT half_time_minutes FROM archives WHERE id = ?', [match.archive_id]);
   const halfMin = Math.min(90, Math.max(5, Number((archRow && archRow.half_time_minutes) || 45)));
-  const minute = isHalftime ? halfMin : Math.min(180, Math.max(0, parseInt(body.minute || '0', 10) || 0));
-  const extraMinute = isHalftime ? 0 : Math.min(30, Math.max(0, parseInt(body.extra_minute || '0', 10) || 0));
+  const minute = isPostmatch
+    ? halfMin * 2
+    : isHalftime
+    ? halfMin
+    : Math.min(180, Math.max(0, parseInt(body.minute || '0', 10) || 0));
+  const extraMinute = isPostmatch || isHalftime ? 0 : Math.min(30, Math.max(0, parseInt(body.extra_minute || '0', 10) || 0));
   const playerId = parsePositiveId(body.player_id);
   const relatedPlayerId = parsePositiveId(body.related_player_id);
   let note = String(body.note || '').trim().slice(0, 120);
@@ -1760,9 +1765,9 @@ router.post('/matches/:id/events', (req, res) => {
 
   const now = db.nowIso();
   const resIns = db.run(
-    `INSERT INTO match_events (match_id, team_id, minute, extra_minute, is_halftime, event_type, player_id, related_player_id, note, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [matchId, teamId, minute, extraMinute, isHalftime, eventType, playerId, relatedPlayerId, note, now]
+    `INSERT INTO match_events (match_id, team_id, minute, extra_minute, is_halftime, is_postmatch, event_type, player_id, related_player_id, note, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [matchId, teamId, minute, extraMinute, isHalftime, isPostmatch, eventType, playerId, relatedPlayerId, note, now]
   );
 
   if (autoOfficialInfo) {
@@ -1784,7 +1789,11 @@ router.post('/matches/:id/events', (req, res) => {
     }
   }
 
-  db.recordAudit(req.user, 'ADD_MATCH_EVENT', `比赛 #${matchId} 新增赛况（${eventType} · ${isHalftime ? '半场' : `${minute}'`}）`);
+  db.recordAudit(
+    req.user,
+    'ADD_MATCH_EVENT',
+    `比赛 #${matchId} 新增赛况（${eventType} · ${isPostmatch ? '赛后' : isHalftime ? '半场' : `${minute}'`}）`
+  );
   return res.status(201).json({ id: resIns.lastInsertRowid, message: '赛况已记录，球员与球队数据已自动更新' });
 });
 

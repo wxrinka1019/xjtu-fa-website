@@ -428,7 +428,8 @@ function computeArchiveFinalStandings(archRow, enrolledTeams, matches, knockoutR
   });
 }
 
-function formatMinuteLabel(minute, extraMinute, isHalftime = false) {
+function formatMinuteLabel(minute, extraMinute, isHalftime = false, isPostmatch = false) {
+  if (isPostmatch) return '赛后';
   if (isHalftime) return '半场';
   const m = Number(minute || 0);
   const ex = Number(extraMinute || 0);
@@ -1790,11 +1791,12 @@ function enrichMatchEvents(matchIds) {
   for (const r of rows) {
     const mid = Number(r.match_id);
     if (!map.has(mid)) map.set(mid, []);
-    const isHalf = Number(r.is_halftime || 0) === 1;
+    const isPost = Number(r.is_postmatch || 0) === 1;
+    const isHalf = !isPost && Number(r.is_halftime || 0) === 1;
     const halfMin = Math.min(90, Math.max(5, Number(r.half_time_minutes || 45)));
     const minute = Number(r.minute || 0);
     const extraMinute = Number(r.extra_minute || 0);
-    const period = isHalf ? 2 : minute <= halfMin ? 1 : 3;
+    const period = isPost ? 4 : isHalf ? 2 : minute <= halfMin ? 1 : 3;
     const rawNote = String(r.note || '');
     const isOfficialEv = !r.player_id && /^官员[:：]/.test(rawNote);
     const officialName = isOfficialEv ? rawNote.replace(/^官员[:：]\s*/, '').trim() : '';
@@ -1806,8 +1808,9 @@ function enrichMatchEvents(matchIds) {
       minute,
       extra_minute: extraMinute,
       is_halftime: isHalf,
+      is_postmatch: isPost,
       period,
-      minute_label: formatMinuteLabel(minute, extraMinute, isHalf),
+      minute_label: formatMinuteLabel(minute, extraMinute, isHalf, isPost),
       event_type: r.event_type,
       event_label: EVENT_TYPE_LABELS[r.event_type] || r.event_type,
       player_id: r.player_id ? Number(r.player_id) : null,
@@ -1823,7 +1826,7 @@ function enrichMatchEvents(matchIds) {
     });
   }
 
-  // 上半场 (<= half_time_minutes，含补时) -> 半场 (is_halftime) -> 下半场 (> half_time_minutes)
+  // 上半场 (<= half_time_minutes，含补时) -> 半场 (is_halftime) -> 下半场 (> half_time_minutes) -> 赛后 (is_postmatch)
   for (const list of map.values()) {
     list.sort((a, b) => a.period - b.period || a.minute - b.minute || a.extra_minute - b.extra_minute || a.id - b.id);
   }
@@ -2365,7 +2368,7 @@ function getPlayerDetail(playerId, options = {}) {
       home_score: ev.home_score,
       away_score: ev.away_score,
       team_name: ev.team_name || '',
-      minute_label: formatMinuteLabel(ev.minute, ev.extra_minute),
+      minute_label: formatMinuteLabel(ev.minute, ev.extra_minute, Number(ev.is_halftime || 0) === 1, Number(ev.is_postmatch || 0) === 1),
       event_type: ev.event_type,
       role_desc: roleDesc,
       note: ev.note || '',
@@ -2735,7 +2738,7 @@ function getArchiveCompetitionData(archiveId, options = {}) {
         sm.goals_count += 1;
         if (ev.event_type === 'penalty_goal') sm.penalty_count += 1;
         sm.details.push({
-          minute_label: ev.minute_label || formatMinuteLabel(ev.minute, ev.extra_minute, ev.is_halftime),
+          minute_label: ev.minute_label || formatMinuteLabel(ev.minute, ev.extra_minute, ev.is_halftime, ev.is_postmatch),
           is_penalty: ev.event_type === 'penalty_goal',
         });
         scorerMap.set(ev.player_id, cur);
@@ -2785,7 +2788,7 @@ function getArchiveCompetitionData(archiveId, options = {}) {
     if (c.second_yellow_red > 0) {
       let remYellow = c.yellow;
       for (const re of rawList) {
-        const minLbl = re.minute_label || formatMinuteLabel(re.minute, re.extra_minute, re.is_halftime);
+        const minLbl = re.minute_label || formatMinuteLabel(re.minute, re.extra_minute, re.is_halftime, re.is_postmatch);
         if (re.event_type === 'second_yellow_red' || re.event_type === 'red_card') {
           cardDetails.push({ event_type: re.event_type, minute_label: minLbl });
         } else if (re.event_type === 'yellow_card' && remYellow > 0) {
@@ -2795,7 +2798,7 @@ function getArchiveCompetitionData(archiveId, options = {}) {
       }
     } else {
       for (const re of rawList) {
-        const minLbl = re.minute_label || formatMinuteLabel(re.minute, re.extra_minute, re.is_halftime);
+        const minLbl = re.minute_label || formatMinuteLabel(re.minute, re.extra_minute, re.is_halftime, re.is_postmatch);
         cardDetails.push({ event_type: re.event_type, minute_label: minLbl });
       }
     }

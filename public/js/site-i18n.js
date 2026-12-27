@@ -211,6 +211,7 @@
     '半场': 'HT',
     '上半场': '1st Half',
     '下半场': '2nd Half',
+    '赛后': 'Post-Match',
     '足球特长生': 'Varsity Recruit',
     '🏅 球队名次': '🏅 Final Standings',
     '球队名次': 'Final Standings',
@@ -767,7 +768,7 @@
     }
 
     // 赛中事件片段轻翻译
-    if (/^(进球|打进点球|点球破门|失点|失点球|乌龙|乌龙球|黄牌|红牌|双黄变一红|换上|换下|助攻|半场|上半场|下半场)$/.test(out)) {
+    if (/^(进球|打进点球|点球破门|失点|失点球|乌龙|乌龙球|黄牌|红牌|双黄变一红|换上|换下|助攻|半场|上半场|下半场|赛后)$/.test(out)) {
       return lead + (EXACT_ZH_TO_EN[out] || out) + tail;
     }
     if (out.startsWith('（助攻：') && out.endsWith('）')) {

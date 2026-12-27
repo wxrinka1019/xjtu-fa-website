@@ -111,16 +111,18 @@
     const groups = [];
     const byKey = new Map();
     for (const ev of events || []) {
-      const isHt = Boolean(ev.is_halftime);
-      const period = isHt ? 2 : Number(ev.period || 1);
-      const key = isHt ? 'HT' : `${period}:${Number(ev.minute || 0)}:${Number(ev.extra_minute || 0)}`;
+      const isPost = Boolean(ev.is_postmatch);
+      const isHt = !isPost && Boolean(ev.is_halftime);
+      const period = isPost ? 4 : isHt ? 2 : Number(ev.period || 1);
+      const key = isPost ? 'POST' : isHt ? 'HT' : `${period}:${Number(ev.minute || 0)}:${Number(ev.extra_minute || 0)}`;
       let grp = byKey.get(key);
       if (!grp) {
         grp = {
           key,
           period,
           is_halftime: isHt,
-          minute_label: ev.minute_label || (isHt ? '半场' : `${Number(ev.minute || 0)}'`),
+          is_postmatch: isPost,
+          minute_label: ev.minute_label || (isPost ? '赛后' : isHt ? '半场' : `${Number(ev.minute || 0)}'`),
           home: [],
           away: [],
         };
@@ -3911,6 +3913,9 @@
                 <label class="checkbox-inline" style="margin-left:2px;font-size:13px;white-space:nowrap;">
                   <input type="checkbox" id="evHalfTime"> 半场
                 </label>
+                <label class="checkbox-inline" style="margin-left:2px;font-size:13px;white-space:nowrap;">
+                  <input type="checkbox" id="evPostMatch"> 赛后
+                </label>
               </div>
             </div>
           </div>
@@ -3951,12 +3956,18 @@
     const minInp = document.getElementById('evMin');
     const extraInp = document.getElementById('evExtra');
     const halfTimeChk = document.getElementById('evHalfTime');
+    const postMatchChk = document.getElementById('evPostMatch');
 
-    halfTimeChk.addEventListener('change', () => {
-      const checked = halfTimeChk.checked;
-      minInp.disabled = checked;
-      extraInp.disabled = checked;
-    });
+    function syncSpecialTimeFlags(changed) {
+      if (changed === 'half' && halfTimeChk.checked) postMatchChk.checked = false;
+      if (changed === 'post' && postMatchChk.checked) halfTimeChk.checked = false;
+      const disableNumeric = halfTimeChk.checked || postMatchChk.checked;
+      minInp.disabled = disableNumeric;
+      extraInp.disabled = disableNumeric;
+    }
+
+    halfTimeChk.addEventListener('change', () => syncSpecialTimeFlags('half'));
+    postMatchChk.addEventListener('change', () => syncSpecialTimeFlags('post'));
 
     function refreshPlayerSelects() {
       const tid = Number(teamSel.value);
@@ -4016,27 +4027,38 @@
             (grp) => `
               <div class="timeline-row">
                 <div class="timeline-side timeline-side-home">${renderAdminSideStack(grp.home, true)}</div>
-                <div class="timeline-axis"><span class="timeline-min-pill${grp.is_halftime ? ' is-halftime' : ''}">${escapeHtml(grp.minute_label)}</span></div>
+                <div class="timeline-axis">${
+                  grp.is_postmatch
+                    ? ''
+                    : `<span class="timeline-min-pill${grp.is_halftime ? ' is-halftime' : ''}">${escapeHtml(grp.minute_label)}</span>`
+                }</div>
                 <div class="timeline-side timeline-side-away">${renderAdminSideStack(grp.away, false)}</div>
               </div>
             `
           )
           .join('');
 
-      const upperGroups = groups.filter((g) => g.is_halftime || Number(g.period || 1) <= 2);
-      const secondHalfGroups = groups.filter((g) => !g.is_halftime && Number(g.period || 1) >= 3);
-      const segmentsHtml = [
-        '<div class="timeline-period-divider">上半场</div>',
-        upperGroups.length
-          ? `<div class="timeline-segment">${renderAdminRows(upperGroups)}</div>`
-          : '<div class="timeline-segment is-empty" aria-hidden="true"></div>',
-        ...(secondHalfGroups.length
-          ? [
-              '<div class="timeline-period-divider">下半场</div>',
-              `<div class="timeline-segment">${renderAdminRows(secondHalfGroups)}</div>`,
-            ]
-          : []),
-      ].join('');
+      const upperGroups = groups.filter((g) => !g.is_postmatch && (g.is_halftime || Number(g.period || 1) <= 2));
+      const secondHalfGroups = groups.filter((g) => !g.is_postmatch && !g.is_halftime && Number(g.period || 1) === 3);
+      const postMatchGroups = groups.filter((g) => g.is_postmatch || Number(g.period || 1) >= 4);
+      const segments = [];
+      if (upperGroups.length || secondHalfGroups.length) {
+        segments.push('<div class="timeline-period-divider">上半场</div>');
+        segments.push(
+          upperGroups.length
+            ? `<div class="timeline-segment">${renderAdminRows(upperGroups)}</div>`
+            : '<div class="timeline-segment is-empty" aria-hidden="true"></div>'
+        );
+        if (secondHalfGroups.length) {
+          segments.push('<div class="timeline-period-divider">下半场</div>');
+          segments.push(`<div class="timeline-segment">${renderAdminRows(secondHalfGroups)}</div>`);
+        }
+      }
+      if (postMatchGroups.length) {
+        segments.push('<div class="timeline-period-divider">赛后</div>');
+        segments.push(`<div class="timeline-segment">${renderAdminRows(postMatchGroups)}</div>`);
+      }
+      const segmentsHtml = segments.join('');
 
       mount.innerHTML = `
         <div class="timeline-team-legend">
@@ -4081,13 +4103,15 @@
     typeSel.addEventListener('change', refreshLabelsByType);
 
     document.getElementById('evSubmitBtn').addEventListener('click', async () => {
-      const isHt = halfTimeChk.checked;
+      const isPost = postMatchChk.checked;
+      const isHt = !isPost && halfTimeChk.checked;
       const payload = {
         team_id: Number(teamSel.value),
         event_type: typeSel.value,
         is_halftime: isHt,
-        minute: isHt ? 0 : Number(minInp.value || 0),
-        extra_minute: isHt ? 0 : Number(extraInp.value || 0),
+        is_postmatch: isPost,
+        minute: isHt || isPost ? 0 : Number(minInp.value || 0),
+        extra_minute: isHt || isPost ? 0 : Number(extraInp.value || 0),
         player_id: Number(pSel.value || 0),
         related_player_id: !rWrap.classList.contains('hidden') && rSel.value ? Number(rSel.value) : null,
         note: document.getElementById('evNote').value.trim(),
@@ -4212,7 +4236,7 @@
     '3. 两黄变一红规则：足球中国同一卡片内同时出现「黄牌 + 双黄变一红」时，只需输出 1 条「双黄」（系统会自动在时间轴先显示黄牌再显示双黄变一红，并在统计中仅计 1 张红牌）；前面第 1 张黄牌所在时间节点仍正常输出「黄」；',
     '4. 球员必须优先写清晰球衣号码，行尾用 # 附完整姓名（截断换行的英文名请拼回完整单词与空格）；换人格式为「换 换上号码上 换下号码下 # 换上姓名 / 换下姓名」；若有助攻可写「进 19 助 7 # 进球者 / 助攻者」；',
     '5. 球队官员职务统一规范为「主教练」「领队」「助理教练」（不要写单独的「教练」，统一写成「主教练」），格式为「官员:主教练 姓名」（导入时会自动把该官员加入当届参赛球队名单）；',
-    '6. 伤停补时写如「45+2」，半场期间事件时间写「半场」；',
+    '6. 伤停补时写如「45+2」，半场期间事件时间写「半场」，赛后事件时间写「赛后」；',
     '7. 输出前请自检：主客队全部「进 / 点 / 对方乌龙」之和必须与比赛比分完全一致。',
   ].join('\n');
 
@@ -4240,6 +4264,7 @@
     '主 半场 黄 官员:领队 领队姓名',
     '客 68 双黄 7 # 吃到第二张黄牌的球员姓名',
     '主 75 红 5 # 直接红牌球员姓名',
+    '# 客 赛后 黄 10 # 赛后吃牌球员姓名',
   ].join('\n');
 
   const ZUQIU_CHINA_SAMPLE_TEXT = [

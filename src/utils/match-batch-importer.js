@@ -313,7 +313,7 @@ function parseEventLine(rawLine, lineNo) {
   }
 
   // <主|客> <时间> <事件类型> <主体...>
-  const m = body.match(/^(主队?|客队?|home|away|H|A)\s+(半场|HT|\d+(?:\s*\+\s*\d+)?['′]?)\s+(\S+)\s+(.+)$/i);
+  const m = body.match(/^(主队?|客队?|home|away|H|A)\s+(半场|HT|赛后|完场后|FT|\d+(?:\s*\+\s*\d+)?['′]?)\s+(\S+)\s+(.+)$/i);
   if (!m) {
     return { error: `第 ${lineNo} 行无法解析：「${trimmed.slice(0, 60)}」`, line_no: lineNo, raw: trimmed };
   }
@@ -323,9 +323,12 @@ function parseEventLine(rawLine, lineNo) {
 
   const timeRaw = m[2].replace(/['′\s]/g, '').toUpperCase();
   let isHalftime = false;
+  let isPostmatch = false;
   let minute = 0;
   let extraMinute = 0;
-  if (timeRaw === '半场' || timeRaw === 'HT') {
+  if (timeRaw === '赛后' || timeRaw === '完场后' || timeRaw === 'FT') {
+    isPostmatch = true;
+  } else if (timeRaw === '半场' || timeRaw === 'HT') {
     isHalftime = true;
   } else {
     const tm = timeRaw.match(/^(\d+)(?:\+(\d+))?$/);
@@ -412,6 +415,7 @@ function parseEventLine(rawLine, lineNo) {
     raw: trimmed,
     side,
     is_halftime: isHalftime,
+    is_postmatch: isPostmatch,
     minute,
     extra_minute: extraMinute,
     event_type: eventType,
@@ -461,7 +465,7 @@ function parseBatchTextToBlocks(rawText, options = {}) {
       if (!singleMatchOnly) cur = null;
       continue;
     }
-    if (/^(\/\/|#|上半场$|下半场$|加时赛$|点球大战$)/.test(line)) continue;
+    if (/^(\/\/|#|上半场$|下半场$|加时赛$|点球大战$|赛后$)/.test(line)) continue;
 
     // 忽略足球中国信息页固定元数据行
     if (/^(赛事|赛制|城市)\s*[:：]/.test(line)) continue;
@@ -541,7 +545,7 @@ function parseBatchTextToBlocks(rawText, options = {}) {
     }
 
     // 未加「比赛:」前缀的独立比分/对阵行（非事件行）
-    if (!singleMatchOnly && !/^(主队?|客队?|home|away|H|A)\s+(半场|HT|\d)/i.test(line)) {
+    if (!singleMatchOnly && !/^(主队?|客队?|home|away|H|A)\s+(半场|HT|赛后|完场后|FT|\d)/i.test(line)) {
       const autoHdr = parseMatchHeaderText(line);
       if (autoHdr) {
         cur = null;
@@ -1089,7 +1093,7 @@ function runArchiveMatchesBatchImport(archiveId, rawText, options = {}, user = n
           away_lineup_count: it.away_lineup_count,
           events_preview: it.events.map((e) => ({
             side: e.side,
-            minute: e.is_halftime ? '半场' : e.extra_minute ? `${e.minute}+${e.extra_minute}'` : `${e.minute}'`,
+            minute: e.is_postmatch ? '赛后' : e.is_halftime ? '半场' : e.extra_minute ? `${e.minute}+${e.extra_minute}'` : `${e.minute}'`,
             event_type: e.event_type,
             actor_name: e.actor_resolved.display_name || '',
             actor_jersey: e.actor_resolved.jersey || '',
@@ -1347,16 +1351,17 @@ function runArchiveMatchesBatchImport(archiveId, rawText, options = {}, user = n
         for (const ev of it.events) {
           const pid = resolveFinalPlayerId(ev.actor_resolved);
           const rpid = resolveFinalPlayerId(ev.related_resolved);
-          const isHalf = ev.is_halftime ? 1 : 0;
-          const minVal = isHalf ? halfMin : ev.minute;
-          const exVal = isHalf ? 0 : ev.extra_minute;
+          const isPost = ev.is_postmatch ? 1 : 0;
+          const isHalf = !isPost && ev.is_halftime ? 1 : 0;
+          const minVal = isPost ? halfMin * 2 : isHalf ? halfMin : ev.minute;
+          const exVal = isPost || isHalf ? 0 : ev.extra_minute;
           const noteVal = ev.actor_resolved.status === 'official' ? ev.actor_resolved.note : ev.note || '';
           db.run(
             `INSERT INTO match_events (
-              match_id, team_id, minute, extra_minute, is_halftime, event_type,
+              match_id, team_id, minute, extra_minute, is_halftime, is_postmatch, event_type,
               player_id, related_player_id, note, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [matchId, ev.team_id, minVal, exVal, isHalf, ev.event_type, pid, rpid, noteVal, now],
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [matchId, ev.team_id, minVal, exVal, isHalf, isPost, ev.event_type, pid, rpid, noteVal, now],
             { persist: false }
           );
           insertedEvents += 1;
@@ -1494,7 +1499,7 @@ function runSingleMatchEventsBatchImport(matchId, rawText, options = {}, user = 
         ...summary,
         events_preview: resolvedEvents.map((e) => ({
           side: e.side,
-          minute: e.is_halftime ? '半场' : e.extra_minute ? `${e.minute}+${e.extra_minute}'` : `${e.minute}'`,
+          minute: e.is_postmatch ? '赛后' : e.is_halftime ? '半场' : e.extra_minute ? `${e.minute}+${e.extra_minute}'` : `${e.minute}'`,
           event_type: e.event_type,
           actor_name: e.actor_resolved.display_name || '',
           actor_jersey: e.actor_resolved.jersey || '',
@@ -1610,16 +1615,17 @@ function runSingleMatchEventsBatchImport(matchId, rawText, options = {}, user = 
       for (const ev of resolvedEvents) {
         const pid = resolveFinalPlayerId(ev.actor_resolved);
         const rpid = resolveFinalPlayerId(ev.related_resolved);
-        const isHalf = ev.is_halftime ? 1 : 0;
-        const minVal = isHalf ? halfMin : ev.minute;
-        const exVal = isHalf ? 0 : ev.extra_minute;
+        const isPost = ev.is_postmatch ? 1 : 0;
+        const isHalf = !isPost && ev.is_halftime ? 1 : 0;
+        const minVal = isPost ? halfMin * 2 : isHalf ? halfMin : ev.minute;
+        const exVal = isPost || isHalf ? 0 : ev.extra_minute;
         const noteVal = ev.actor_resolved.status === 'official' ? ev.actor_resolved.note : ev.note || '';
         db.run(
           `INSERT INTO match_events (
-            match_id, team_id, minute, extra_minute, is_halftime, event_type,
+            match_id, team_id, minute, extra_minute, is_halftime, is_postmatch, event_type,
             player_id, related_player_id, note, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [matchId, ev.team_id, minVal, exVal, isHalf, ev.event_type, pid, rpid, noteVal, now],
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [matchId, ev.team_id, minVal, exVal, isHalf, isPost, ev.event_type, pid, rpid, noteVal, now],
           { persist: false }
         );
       }

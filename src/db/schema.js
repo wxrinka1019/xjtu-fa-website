@@ -238,6 +238,7 @@ CREATE TABLE IF NOT EXISTS match_events (
   minute INTEGER NOT NULL DEFAULT 0,
   extra_minute INTEGER NOT NULL DEFAULT 0,
   is_halftime INTEGER NOT NULL DEFAULT 0,
+  is_postmatch INTEGER NOT NULL DEFAULT 0,
   event_type TEXT NOT NULL CHECK(event_type IN (
     'goal', 'penalty_goal', 'own_goal', 'penalty_miss',
     'assist', 'yellow_card', 'second_yellow_red', 'red_card', 'substitution'
@@ -459,6 +460,9 @@ function runSchemaMigrations(instance) {
   const evCols = getTableColumns(instance, 'match_events');
   if (!evCols.has('is_halftime')) {
     instance.run('ALTER TABLE match_events ADD COLUMN is_halftime INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!evCols.has('is_postmatch')) {
+    instance.run('ALTER TABLE match_events ADD COLUMN is_postmatch INTEGER NOT NULL DEFAULT 0');
   }
 
   // 迁移 users 表的角色 CHECK 约束以支持新增的「赛事管理」(match_admin) 角色

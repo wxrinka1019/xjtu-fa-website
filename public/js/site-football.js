@@ -375,16 +375,18 @@
     const groups = [];
     const byKey = new Map();
     for (const ev of events || []) {
-      const isHt = Boolean(ev.is_halftime);
-      const period = isHt ? 2 : Number(ev.period || 1);
-      const key = isHt ? 'HT' : `${period}:${Number(ev.minute || 0)}:${Number(ev.extra_minute || 0)}`;
+      const isPost = Boolean(ev.is_postmatch);
+      const isHt = !isPost && Boolean(ev.is_halftime);
+      const period = isPost ? 4 : isHt ? 2 : Number(ev.period || 1);
+      const key = isPost ? 'POST' : isHt ? 'HT' : `${period}:${Number(ev.minute || 0)}:${Number(ev.extra_minute || 0)}`;
       let grp = byKey.get(key);
       if (!grp) {
         grp = {
           key,
           period,
           is_halftime: isHt,
-          minute_label: ev.minute_label || (isHt ? '半场' : `${Number(ev.minute || 0)}'`),
+          is_postmatch: isPost,
+          minute_label: ev.minute_label || (isPost ? '赛后' : isHt ? '半场' : `${Number(ev.minute || 0)}'`),
           home: [],
           away: [],
         };
@@ -503,27 +505,38 @@
           (grp) => `
             <div class="timeline-row">
               <div class="timeline-side timeline-side-home">${renderSideStack(grp.home)}</div>
-              <div class="timeline-axis"><span class="timeline-min-pill${grp.is_halftime ? ' is-halftime' : ''}">${escapeHtml(grp.minute_label)}</span></div>
+              <div class="timeline-axis">${
+                grp.is_postmatch
+                  ? ''
+                  : `<span class="timeline-min-pill${grp.is_halftime ? ' is-halftime' : ''}">${escapeHtml(grp.minute_label)}</span>`
+              }</div>
               <div class="timeline-side timeline-side-away">${renderSideStack(grp.away)}</div>
             </div>
           `
         )
         .join('');
 
-    const upperGroups = groups.filter((g) => g.is_halftime || Number(g.period || 1) <= 2);
-    const secondHalfGroups = groups.filter((g) => !g.is_halftime && Number(g.period || 1) >= 3);
-    const segmentsHtml = [
-      '<div class="timeline-period-divider">上半场</div>',
-      upperGroups.length
-        ? `<div class="timeline-segment">${renderRows(upperGroups)}</div>`
-        : '<div class="timeline-segment is-empty" aria-hidden="true"></div>',
-      ...(secondHalfGroups.length
-        ? [
-            '<div class="timeline-period-divider">下半场</div>',
-            `<div class="timeline-segment">${renderRows(secondHalfGroups)}</div>`,
-          ]
-        : []),
-    ].join('');
+    const upperGroups = groups.filter((g) => !g.is_postmatch && (g.is_halftime || Number(g.period || 1) <= 2));
+    const secondHalfGroups = groups.filter((g) => !g.is_postmatch && !g.is_halftime && Number(g.period || 1) === 3);
+    const postMatchGroups = groups.filter((g) => g.is_postmatch || Number(g.period || 1) >= 4);
+    const segments = [];
+    if (upperGroups.length || secondHalfGroups.length) {
+      segments.push('<div class="timeline-period-divider">上半场</div>');
+      segments.push(
+        upperGroups.length
+          ? `<div class="timeline-segment">${renderRows(upperGroups)}</div>`
+          : '<div class="timeline-segment is-empty" aria-hidden="true"></div>'
+      );
+      if (secondHalfGroups.length) {
+        segments.push('<div class="timeline-period-divider">下半场</div>');
+        segments.push(`<div class="timeline-segment">${renderRows(secondHalfGroups)}</div>`);
+      }
+    }
+    if (postMatchGroups.length) {
+      segments.push('<div class="timeline-period-divider">赛后</div>');
+      segments.push(`<div class="timeline-segment">${renderRows(postMatchGroups)}</div>`);
+    }
+    const segmentsHtml = segments.join('');
 
     return `
       <div class="timeline-team-legend">
