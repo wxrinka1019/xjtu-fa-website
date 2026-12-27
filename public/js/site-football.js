@@ -2436,17 +2436,15 @@
                 </summary>
                 <div class="xcr-board-expand">
                   <div class="xcr-expand-section">
-                    <div class="xcr-expand-sec-bar">
-                      <div class="xcr-expand-sec-title">最近赛果</div>
-                      ${
-                        recentCards.length > 1
-                          ? `<div class="xcr-strip-nav hidden" data-xcr-strip-nav="${t.id}">
-                              <button type="button" class="xcr-strip-nav-btn" data-xcr-strip-dir="-1" data-xcr-strip-target="${t.id}" aria-label="${isEn ? 'Previous match' : '向左切换赛果'}" title="${isEn ? 'Scroll Left' : '向左切换'}">‹</button>
-                              <button type="button" class="xcr-strip-nav-btn" data-xcr-strip-dir="1" data-xcr-strip-target="${t.id}" aria-label="${isEn ? 'Next match' : '向右切换赛果'}" title="${isEn ? 'Scroll Right' : '向右切换'}">›</button>
-                            </div>`
-                          : ''
-                      }
-                    </div>
+                    <div class="xcr-expand-sec-title">最近赛果</div>
+                    ${
+                      recentCards.length > 1
+                        ? `<div class="xcr-strip-nav hidden" data-xcr-strip-nav="${t.id}">
+                            <button type="button" class="xcr-strip-nav-btn" data-xcr-strip-dir="-1" data-xcr-strip-target="${t.id}" aria-label="${isEn ? 'Previous match' : '向左切换赛果'}" title="${isEn ? 'Scroll Left' : '向左切换'}">‹</button>
+                            <button type="button" class="xcr-strip-nav-btn" data-xcr-strip-dir="1" data-xcr-strip-target="${t.id}" aria-label="${isEn ? 'Next match' : '向右切换赛果'}" title="${isEn ? 'Scroll Right' : '向右切换'}">›</button>
+                          </div>`
+                        : ''
+                    }
                     ${
                       recentCards.length
                         ? `<div class="xcr-recent-cards-strip" data-xcr-cards-strip="${t.id}">${recentCards.map(renderRecentMatchCard).join('')}</div>`
@@ -3593,8 +3591,8 @@
 
         <div class="football-stat-grid">
           <div class="football-stat-box">
-            <div class="football-stat-val">${st.goals || 0}</div>
-            <div class="football-stat-label">总进球${st.penalty_goals > 0 ? `（含 ${st.penalty_goals} 点球）` : ''}</div>
+            <div class="football-stat-val">${st.goals || 0}/${st.penalty_goals || 0}</div>
+            <div class="football-stat-label">总进球/点球</div>
           </div>
           <div class="football-stat-box" style="border-top-color:#15803d;">
             <div class="football-stat-val" style="color:#15803d;">${st.assists || 0}</div>

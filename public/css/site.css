@@ -5158,16 +5158,18 @@ a.honor-pill-other:hover {
 }
 
 .xcr-strip-nav {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
+  justify-content: flex-start;
+  gap: 10px;
+  margin: 0 0 12px;
 }
 
 .xcr-strip-nav-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+  min-width: 58px;
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 10px;
   border: 1.5px solid #cbd5e1;
   background: #ffffff;
   color: var(--xjtu-blue-dark);
@@ -5178,7 +5180,6 @@ a.honor-pill-other:hover {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  padding: 0;
   transition: border-color var(--transition), background var(--transition), color var(--transition), opacity var(--transition);
 }
 

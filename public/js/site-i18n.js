@@ -291,6 +291,7 @@
     '两队暂无历史已完赛交锋记录': 'No completed head-to-head matches yet',
     '出场 / 首发': 'Apps / Starts',
     '总进球': 'Goals',
+    '总进球/点球': 'Goals/Pens',
     '总助攻': 'Assists',
     '黄牌 / 红牌': 'Yellow / Red',
     '赛程日历 →': 'Match Calendar →',

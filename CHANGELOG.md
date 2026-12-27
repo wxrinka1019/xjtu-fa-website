@@ -9,6 +9,16 @@
 
 ---
 
+## [v2.4.1] - 2026-12-27 · 修改与优化
+
+### 球员详情页总进球/点球合一展示，书院排名最近赛果切换按钮移至标题下方圆角矩形框样式
+- **球员详情页统计卡片优化（[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)、[site-i18n.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-i18n.js)）**：
+  - 删除球员详情页「总进球」标签后方的 `（含 X 点球）` 统计说明，将点球数上移至数值栏以 **`总进球/点球`**（如 `8/1`）格式展示，下方标注文字统一改为 **`总进球/点球`**（英文版同步显示 `Goals/Pens`）。
+- **书院排名展开区「最近赛果」切换按钮排版统一（[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)、[site.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/site.css)）**：
+  - 将「最近赛果」右侧的左右切换按钮移至「最近赛果」标题正下方并左对齐，改为圆角矩形按钮样式，与下方「历史排名」的年份快捷切换按钮视觉保持一致。
+
+---
+
 ## [v2.4.0] - 2026-12-27 · 新增功能
 
 ### 全新上线后台「分级防误删确认机制」与「回收站」找回子系统（支持全站 13 类实体深层关联快照、30 天无损恢复与媒体文件自动保护）
