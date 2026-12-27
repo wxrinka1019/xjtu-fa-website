@@ -156,8 +156,9 @@
     }
   }
 
-  /* ==================== 顶层防误删二次确认弹窗（支持高危关键词解锁，不覆盖当前业务弹窗） ==================== */
+  /* ==================== 顶层防误删二次确认弹窗与查重比对弹窗（独立顶层，不覆盖当前业务弹窗） ==================== */
   const confirmBackdrop = document.getElementById('confirmBackdrop');
+  const confirmDialog = document.getElementById('confirmDialog');
   const confirmIcon = document.getElementById('confirmIcon');
   const confirmTitle = document.getElementById('confirmTitle');
   const confirmBody = document.getElementById('confirmBody');
@@ -171,14 +172,18 @@
     message = '',
     impact = '',
     recoverable = true,
+    requireCheck = false,
     requirePhrase = '',
+    checkLabel = '',
     confirmText = '',
     tone = 'danger',
   } = {}) {
     return new Promise((resolve) => {
-      const phrase = String(requirePhrase || '').trim();
+      const needCheck = Boolean(requireCheck || String(requirePhrase || '').trim());
+      if (confirmDialog) confirmDialog.classList.remove('is-wide');
       confirmIcon.className = `confirm-icon ${tone === 'warn' ? 'is-warn' : 'is-danger'}`;
       confirmTitle.textContent = title;
+      confirmCancelBtn.textContent = '取消';
       confirmOkBtn.textContent = confirmText || (recoverable ? '移入回收站' : '永久删除');
       confirmOkBtn.className = tone === 'warn' ? 'btn btn-primary' : 'btn btn-danger';
 
@@ -191,18 +196,26 @@
       } else {
         parts.push('<div class="confirm-danger-tip">警告：此操作不可撤销，数据与关联文件将被永久删除。</div>');
       }
-      if (phrase) {
+      if (needCheck) {
+        const chkText =
+          checkLabel ||
+          (recoverable
+            ? '我已核对目标信息，确认将其移入回收站'
+            : '我已核对目标信息，知晓此操作不可恢复并确认继续');
         parts.push(`
-          <div class="confirm-phrase-wrap">
-            <label class="confirm-phrase-label" for="confirmPhraseInput">为防止误删，请输入<span class="confirm-phrase-code">${escapeHtml(phrase)}</span>以启用确认按钮：</label>
-            <input type="text" class="form-input" id="confirmPhraseInput" autocomplete="off" placeholder="请输入「${escapeHtml(phrase)}」">
+          <div class="confirm-check-wrap">
+            <label class="confirm-check-label" id="confirmCheckLabel" for="confirmCheckInput">
+              <input type="checkbox" class="confirm-check-input" id="confirmCheckInput">
+              <span>${escapeHtml(chkText)}</span>
+            </label>
           </div>
         `);
       }
       confirmBody.innerHTML = parts.join('');
 
-      const phraseInput = phrase ? document.getElementById('confirmPhraseInput') : null;
-      confirmOkBtn.disabled = Boolean(phrase);
+      const checkInput = needCheck ? document.getElementById('confirmCheckInput') : null;
+      const checkLabelEl = needCheck ? document.getElementById('confirmCheckLabel') : null;
+      confirmOkBtn.disabled = needCheck;
       confirmBackdrop.classList.remove('hidden');
 
       let settled = false;
@@ -210,19 +223,21 @@
         if (settled) return;
         settled = true;
         confirmBackdrop.classList.add('hidden');
+        if (confirmDialog) confirmDialog.classList.remove('is-wide');
         confirmBody.innerHTML = '';
+        confirmCancelBtn.textContent = '取消';
         confirmOkBtn.disabled = false;
         confirmCancelBtn.removeEventListener('click', onCancel);
         confirmCloseBtn.removeEventListener('click', onCancel);
         confirmOkBtn.removeEventListener('click', onConfirm);
         document.removeEventListener('keydown', onKeyDown);
-        if (phraseInput) phraseInput.removeEventListener('input', onPhraseInput);
+        if (checkInput) checkInput.removeEventListener('change', onCheckChange);
         resolve(result);
       };
 
       const onCancel = () => cleanup(false);
       const onConfirm = () => {
-        if (phrase && (!phraseInput || phraseInput.value.trim() !== phrase)) return;
+        if (needCheck && (!checkInput || !checkInput.checked)) return;
         cleanup(true);
       };
       const onKeyDown = (e) => {
@@ -231,21 +246,213 @@
           cleanup(false);
         }
       };
-      const onPhraseInput = () => {
-        confirmOkBtn.disabled = !phraseInput || phraseInput.value.trim() !== phrase;
+      const onCheckChange = () => {
+        const checked = Boolean(checkInput && checkInput.checked);
+        confirmOkBtn.disabled = !checked;
+        if (checkLabelEl) checkLabelEl.classList.toggle('is-checked', checked);
       };
 
       confirmCancelBtn.addEventListener('click', onCancel);
       confirmCloseBtn.addEventListener('click', onCancel);
       confirmOkBtn.addEventListener('click', onConfirm);
       document.addEventListener('keydown', onKeyDown);
-      if (phraseInput) {
-        phraseInput.addEventListener('input', onPhraseInput);
-        setTimeout(() => phraseInput.focus(), 20);
-      } else {
-        // 默认聚焦取消按钮，防止手误敲回车触发删除
-        setTimeout(() => confirmCancelBtn.focus(), 20);
+      if (checkInput) {
+        checkInput.addEventListener('change', onCheckChange);
       }
+      // 默认聚焦取消按钮，防止手误敲回车触发删除
+      setTimeout(() => confirmCancelBtn.focus(), 20);
+    });
+  }
+
+  function renderDuplicateEntityCard(entityType, item, { isExisting = false } = {}) {
+    const d = item || {};
+    const matched = new Set(Array.isArray(d.matched_fields) ? d.matched_fields : []);
+    const reasonsHtml =
+      isExisting && Array.isArray(d.reasons) && d.reasons.length
+        ? `<div class="dup-reasons">${d.reasons
+            .map((r) => `<span class="dup-reason-tag">${escapeHtml(r)}</span>`)
+            .join('')}</div>`
+        : '';
+
+    const kvRow = (label, value, highlight = false) => `
+      <div class="dup-kv-row">
+        <span class="dup-kv-key">${escapeHtml(label)}</span>
+        <span class="dup-kv-val${highlight ? ' is-match' : ''}">${escapeHtml(value || '未填')}</span>
+      </div>`;
+
+    if (entityType === 'player') {
+      const avatarHtml = d.photo_url
+        ? `<img class="dup-avatar" src="${escapeHtml(d.photo_url)}" alt="">`
+        : `<span class="dup-avatar-fallback">${escapeHtml((d.name || '球').slice(0, 1))}</span>`;
+      const jerseyTag = d.jersey_number
+        ? `<span class="dup-jersey-pill">${escapeHtml(d.jersey_number)}</span>`
+        : '';
+      const specialTag = d.is_special_athlete
+        ? '<span class="badge badge-amber" style="font-size:11px;padding:1px 6px;">T</span>'
+        : '';
+      const statusTag = `<span class="badge ${d.career_status === '退役' ? 'badge-gray' : 'badge-green'}" style="font-size:11px;padding:1px 7px;">${escapeHtml(d.career_status || '现役')}</span>`;
+      const teamsList = [];
+      if (d.college_team_name) teamsList.push(d.college_team_name);
+      if (Array.isArray(d.hometown_team_names) && d.hometown_team_names.length) {
+        teamsList.push(...d.hometown_team_names);
+      }
+      return `
+        <div class="dup-card${isExisting ? ' is-existing' : ''}">
+          ${reasonsHtml}
+          <div class="dup-card-head">
+            ${avatarHtml}
+            <div class="dup-head-main">
+              <div class="dup-name-row">
+                ${jerseyTag}
+                <span>${escapeHtml(d.name || '未填')}</span>
+                ${specialTag}
+                ${statusTag}
+              </div>
+              <div class="dup-sub-meta">${isExisting ? `数据库编号 #${escapeHtml(d.id)}` : '当前填写待添加球员'}</div>
+            </div>
+          </div>
+          <div class="dup-kv-list">
+            ${kvRow('姓名', d.name || '未填', isExisting && matched.has('name'))}
+            ${kvRow('球衣号码', d.jersey_number ? `${d.jersey_number}号` : '未填', isExisting && matched.has('jersey'))}
+            ${kvRow('所属球队', teamsList.length ? teamsList.join(' / ') : '未分配', isExisting && matched.has('team'))}
+            ${kvRow('学号', d.student_id || '未填')}
+            ${kvRow('班级', d.class_name || '未填')}
+            ${kvRow('足球特长生', d.is_special_athlete ? '是（T）' : '否')}
+          </div>
+        </div>
+      `;
+    }
+
+    if (entityType === 'team') {
+      const logoHtml = d.logo_url
+        ? `<img class="dup-avatar is-logo" src="${escapeHtml(d.logo_url)}" alt="">`
+        : `<span class="dup-avatar-fallback is-logo">${escapeHtml((d.name || '队').slice(0, 1))}</span>`;
+      return `
+        <div class="dup-card${isExisting ? ' is-existing' : ''}">
+          ${reasonsHtml}
+          <div class="dup-card-head">
+            ${logoHtml}
+            <div class="dup-head-main">
+              <div class="dup-name-row">
+                <span>${escapeHtml(d.name || '未填')}</span>
+              </div>
+              <div class="dup-sub-meta">${isExisting ? `数据库编号 #${escapeHtml(d.id)}` : '当前填写待添加球队'}</div>
+            </div>
+          </div>
+          <div class="dup-kv-list">
+            ${kvRow('球队名称', d.name || '未填', isExisting && matched.has('name'))}
+            ${d.name_en ? kvRow('英文名称', d.name_en) : ''}
+            ${kvRow('球队类别', d.category || '书院足球队')}
+            ${kvRow('成立年份', d.founded_year || '未填')}
+            ${kvRow('现任队长', d.captain_name || '未填')}
+            ${isExisting ? kvRow('库中关联球员', `${Number(d.players_count || 0)} 人`) : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // referee
+    const refPhotoHtml = d.photo_url
+      ? `<img class="dup-avatar" src="${escapeHtml(d.photo_url)}" alt="">`
+      : `<span class="dup-avatar-fallback">${escapeHtml((d.name || '裁').slice(0, 1))}</span>`;
+    const refStatusTag = `<span class="badge ${d.status === '离任' ? 'badge-gray' : 'badge-green'}" style="font-size:11px;padding:1px 7px;">${escapeHtml(d.status || '在任')}</span>`;
+    return `
+      <div class="dup-card${isExisting ? ' is-existing' : ''}">
+        ${reasonsHtml}
+        <div class="dup-card-head">
+          ${refPhotoHtml}
+          <div class="dup-head-main">
+            <div class="dup-name-row">
+              <span>${escapeHtml(d.name || '未填')}</span>
+              ${refStatusTag}
+            </div>
+            <div class="dup-sub-meta">${isExisting ? `数据库编号 #${escapeHtml(d.id)}` : '当前填写待添加裁判员'}</div>
+          </div>
+        </div>
+        <div class="dup-kv-list">
+          ${kvRow('裁判员姓名', d.name || '未填', isExisting && matched.has('name'))}
+          ${kvRow('裁判级别', d.level || '校级裁判')}
+          ${kvRow('在任状态', d.status || '在任')}
+          ${kvRow('学号', d.student_id || '未填')}
+          ${kvRow('联系方式', d.contact || '未填')}
+        </div>
+      </div>
+    `;
+  }
+
+  function confirmDuplicate({ entity_type = 'player', candidate = {}, duplicates = [] } = {}) {
+    return new Promise((resolve) => {
+      const entityLabelMap = {
+        player: '现役球员',
+        team: '球队',
+        referee: '裁判员',
+      };
+      const label = entityLabelMap[entity_type] || '记录';
+      const list = Array.isArray(duplicates) ? duplicates : [];
+
+      if (confirmDialog) confirmDialog.classList.add('is-wide');
+      confirmIcon.className = 'confirm-icon is-warn';
+      confirmTitle.textContent = `查重提示 · 检测到重复${label}`;
+      confirmCancelBtn.textContent = '返回修改';
+      confirmOkBtn.textContent = '确认仍要添加';
+      confirmOkBtn.className = 'btn btn-primary';
+      confirmOkBtn.disabled = false;
+
+      confirmBody.innerHTML = `
+        <div class="dup-alert-tip">
+          检测到数据库内存在 ${list.length} 条可能重复的${escapeHtml(label)}记录。请对照下方基础信息核实，确认并非重复录入后可点击「确认仍要添加」。
+        </div>
+        <div class="dup-compare-grid">
+          <div class="dup-col">
+            <div class="dup-col-head">
+              <span class="dup-col-pill is-new">待添加信息</span>
+            </div>
+            ${renderDuplicateEntityCard(entity_type, candidate, { isExisting: false })}
+          </div>
+          <div class="dup-col">
+            <div class="dup-col-head">
+              <span class="dup-col-pill is-existing">数据库已有记录（${list.length}）</span>
+            </div>
+            <div class="dup-existing-list">
+              ${list.map((item) => renderDuplicateEntityCard(entity_type, item, { isExisting: true })).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      confirmBackdrop.classList.remove('hidden');
+
+      let settled = false;
+      const cleanup = (result) => {
+        if (settled) return;
+        settled = true;
+        confirmBackdrop.classList.add('hidden');
+        if (confirmDialog) confirmDialog.classList.remove('is-wide');
+        confirmBody.innerHTML = '';
+        confirmCancelBtn.textContent = '取消';
+        confirmOkBtn.className = 'btn btn-danger';
+        confirmOkBtn.disabled = false;
+        confirmCancelBtn.removeEventListener('click', onCancel);
+        confirmCloseBtn.removeEventListener('click', onCancel);
+        confirmOkBtn.removeEventListener('click', onConfirm);
+        document.removeEventListener('keydown', onKeyDown);
+        resolve(result);
+      };
+
+      const onCancel = () => cleanup(false);
+      const onConfirm = () => cleanup(true);
+      const onKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          cleanup(false);
+        }
+      };
+
+      confirmCancelBtn.addEventListener('click', onCancel);
+      confirmCloseBtn.addEventListener('click', onCancel);
+      confirmOkBtn.addEventListener('click', onConfirm);
+      document.addEventListener('keydown', onKeyDown);
+      setTimeout(() => confirmCancelBtn.focus(), 20);
     });
   }
 
@@ -601,7 +808,7 @@
       else if (tab === 'archives') await renderArchivesPanel('', '全部', '全部');
       else if (tab === 'teams') await window.AdminFootball.renderTeamsPanel('书院足球队', '');
       else if (tab === 'players') await window.AdminFootball.renderPlayersPanel(0, '');
-      else if (tab === 'referees') await window.AdminFootball.renderRefereesPanel('', '全部');
+      else if (tab === 'referees') await window.AdminFootball.renderRefereesPanel('', false);
       else if (tab === 'trash') await renderTrashPanel('全部', '');
       else if (tab === 'settings') await renderSettingsPanel();
       else if (tab === 'leadership') await renderLeadershipPanel();
@@ -2002,7 +2209,7 @@
           message: '即将删除整届赛事及其全部关联数据：',
           impact: '包含本届全部参赛球队、官员与球员名单、赛程赛果、首发阵容与赛况记录，系统将整包存入回收站以便完整恢复。',
           recoverable: true,
-          requirePhrase: '确认删除',
+          requireCheck: true,
           confirmText: '移入回收站',
         });
         if (!ok) return;
@@ -4079,7 +4286,7 @@
           targetName: item ? `${item.username}${item.owner_name ? `（${item.owner_name}）` : ''}` : `账号 #${id}`,
           message: '离任成员建议选择「停用」而非删除，删除账号后不会进入回收站。',
           recoverable: false,
-          requirePhrase: '确认删除',
+          requireCheck: true,
           confirmText: '永久删除账号',
         });
         if (!ok) return;
@@ -4438,7 +4645,7 @@
         targetName: `全部 ${mediaReport.orphanCount} 个未引用文件（预计释放 ${formatBytes(mediaReport.orphanBytes)}）`,
         message: '回收站内待恢复内容引用的文件已被自动保护，仅清理真正无引用的孤立文件。',
         recoverable: false,
-        requirePhrase: '确认删除',
+        requireCheck: true,
         confirmText: '永久清理全部',
       });
       if (!ok) return;
@@ -4843,7 +5050,7 @@
             targetName: scopeDesc,
             message: '清空操作留痕日志后将无法恢复。',
             recoverable: false,
-            requirePhrase: '确认删除',
+            requireCheck: true,
             confirmText: '永久清空',
           });
           if (!ok) return;
@@ -5077,7 +5284,7 @@
           targetName: item ? `[${item.entity_label}] ${item.title}` : `记录 #${id}`,
           message: '彻底删除后该条记录及其快照将从回收站永久清除，无法再次找回。',
           recoverable: false,
-          requirePhrase: '确认删除',
+          requireCheck: true,
           confirmText: '彻底删除',
         });
         if (!ok) return;
@@ -5100,7 +5307,7 @@
           targetName: `已选中的 ${ids.length} 条回收站记录`,
           message: '这些记录及其关联快照将被永久清除，无法再次找回。',
           recoverable: false,
-          requirePhrase: '确认删除',
+          requireCheck: true,
           confirmText: '彻底删除选中',
         });
         if (!ok) return;
@@ -5127,7 +5334,7 @@
           targetName: scopeLabel,
           message: '清空后所有记录与未引用资料附件将被永久清除，无法找回。',
           recoverable: false,
-          requirePhrase: '确认删除',
+          requireCheck: true,
           confirmText: '彻底清空',
         });
         if (!ok) return;
@@ -5151,6 +5358,7 @@
       openModal,
       closeModal,
       confirmDanger,
+      confirmDuplicate,
       refreshTrashBadge,
       reorderArray,
       showToast,

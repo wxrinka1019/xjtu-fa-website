@@ -56,6 +56,7 @@
     '全部球队': 'All Teams',
     '所属球队：': 'Team:',
     '显示退役球员': 'Show Retired',
+    '显示离任裁判员': 'Show Inactive Referees',
     '⚽ 生涯进球榜': '⚽ Career Top Scorers',
     '生涯进球榜': 'Career Top Scorers',
     '全站球员历史总进球排行': 'All-Time Goal Scorers',

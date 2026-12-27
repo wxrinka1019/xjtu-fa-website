@@ -73,6 +73,167 @@ function parsePositiveId(val) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+function normDupKey(val) {
+  return String(val || '').trim().toLowerCase();
+}
+
+function findDuplicateTeams(name) {
+  const target = normDupKey(name);
+  if (!target) return [];
+  const rows = db.all(
+    'SELECT id, name, name_en, category, logo_url, founded_year, captain_name FROM teams ORDER BY id ASC'
+  );
+  const matched = rows.filter((t) => normDupKey(t.name) === target);
+  if (!matched.length) return [];
+  const allPlayers = db.all('SELECT college_team_id, hometown_team_id, hometown_team_ids_json FROM players');
+  return matched.map((t) => {
+    const tid = Number(t.id);
+    let playersCount = 0;
+    for (const p of allPlayers) {
+      if (Number(p.college_team_id) === tid || parseHometownTeamIds(p).includes(tid)) {
+        playersCount += 1;
+      }
+    }
+    return {
+      id: tid,
+      name: t.name || '',
+      name_en: t.name_en || '',
+      category: t.category || '书院足球队',
+      logo_url: t.logo_url || '',
+      founded_year: t.founded_year || '',
+      captain_name: t.captain_name || '',
+      players_count: playersCount,
+      matched_fields: ['name'],
+      reasons: ['球队名称相同'],
+    };
+  });
+}
+
+function findDuplicateActivePlayers({
+  name,
+  jerseyNumber,
+  careerStatus,
+  isSpecialAthlete,
+  studentId,
+  className,
+  photoUrl,
+  collegeTeamId,
+  hometownTeamIds,
+}) {
+  const targetName = normDupKey(name);
+  const targetJersey = normDupKey(jerseyNumber);
+  const candidateTeamIds = new Set();
+  if (collegeTeamId) candidateTeamIds.add(Number(collegeTeamId));
+  for (const hid of hometownTeamIds || []) {
+    if (hid) candidateTeamIds.add(Number(hid));
+  }
+
+  const teamRows = db.all('SELECT id, name, category FROM teams');
+  const teamMap = new Map(teamRows.map((t) => [Number(t.id), t]));
+  const activeRows = db.all(
+    `SELECT id, name, student_id, class_name, photo_url, jersey_number, career_status, is_special_athlete,
+            college_team_id, hometown_team_id, hometown_team_ids_json
+     FROM players
+     WHERE COALESCE(career_status, '现役') != '退役'
+     ORDER BY id ASC`
+  );
+
+  const duplicates = [];
+  for (const ep of activeRows) {
+    const epCollegeId = parsePositiveId(ep.college_team_id);
+    const epHometownIds = parseHometownTeamIds(ep);
+    const epTeamIds = new Set();
+    if (epCollegeId) epTeamIds.add(epCollegeId);
+    for (const hid of epHometownIds) epTeamIds.add(hid);
+
+    const reasons = [];
+    const matchedFields = [];
+    if (targetName && normDupKey(ep.name) === targetName) {
+      reasons.push('现役球员重名');
+      matchedFields.push('name');
+    }
+    const sharedTeamNames = [];
+    if (targetJersey && normDupKey(ep.jersey_number) === targetJersey && candidateTeamIds.size > 0) {
+      for (const tid of candidateTeamIds) {
+        if (epTeamIds.has(tid)) {
+          const tInfo = teamMap.get(tid);
+          sharedTeamNames.push(tInfo ? tInfo.name : `球队#${tid}`);
+        }
+      }
+      if (sharedTeamNames.length > 0) {
+        reasons.push(`同球队号码相同（${sharedTeamNames.join('、')} · ${jerseyNumber}号）`);
+        matchedFields.push('jersey', 'team');
+      }
+    }
+    if (!reasons.length) continue;
+
+    const epCollegeTeam = epCollegeId ? teamMap.get(epCollegeId) : null;
+    const epHometownNames = epHometownIds
+      .map((tid) => (teamMap.get(tid) ? teamMap.get(tid).name : ''))
+      .filter(Boolean);
+
+    duplicates.push({
+      id: Number(ep.id),
+      name: ep.name || '',
+      jersey_number: ep.jersey_number || '',
+      career_status: ep.career_status || '现役',
+      is_special_athlete: Boolean(Number(ep.is_special_athlete || 0)),
+      student_id: ep.student_id || '',
+      class_name: ep.class_name || '',
+      photo_url: ep.photo_url || '',
+      college_team_id: epCollegeId,
+      college_team_name: epCollegeTeam ? epCollegeTeam.name : '',
+      hometown_team_ids: epHometownIds,
+      hometown_team_names: epHometownNames,
+      matched_fields: matchedFields,
+      reasons,
+    });
+  }
+
+  const candCollegeTeam = collegeTeamId ? teamMap.get(Number(collegeTeamId)) : null;
+  const candHometownNames = (hometownTeamIds || [])
+    .map((tid) => (teamMap.get(Number(tid)) ? teamMap.get(Number(tid)).name : ''))
+    .filter(Boolean);
+
+  return {
+    candidate: {
+      name,
+      jersey_number: jerseyNumber,
+      career_status: careerStatus || '现役',
+      is_special_athlete: Boolean(isSpecialAthlete),
+      student_id: studentId || '',
+      class_name: className || '',
+      photo_url: photoUrl || '',
+      college_team_id: collegeTeamId || null,
+      college_team_name: candCollegeTeam ? candCollegeTeam.name : '',
+      hometown_team_ids: hometownTeamIds || [],
+      hometown_team_names: candHometownNames,
+    },
+    duplicates,
+  };
+}
+
+function findDuplicateReferees(name) {
+  const target = normDupKey(name);
+  if (!target) return [];
+  const rows = db.all(
+    'SELECT id, name, level, status, student_id, contact, photo_url, notes FROM referees ORDER BY id ASC'
+  );
+  return rows
+    .filter((r) => normDupKey(r.name) === target)
+    .map((r) => ({
+      id: Number(r.id),
+      name: r.name || '',
+      level: r.level || '校级裁判',
+      status: r.status || '在任',
+      student_id: r.student_id || '',
+      contact: r.contact || '',
+      photo_url: r.photo_url || '',
+      matched_fields: ['name'],
+      reasons: ['裁判员姓名相同'],
+    }));
+}
+
 /* ==================== 1. 新闻与公告独立发布人管理 ==================== */
 router.use('/publishers', requireGeneralContent);
 router.get('/publishers', (_req, res) => {
@@ -245,6 +406,27 @@ router.post('/teams', (req, res) => {
 
   if (!name) return res.status(400).json({ error: '球队名称不能为空' });
 
+  const force = Boolean(body.force);
+  if (!force) {
+    const duplicates = findDuplicateTeams(name);
+    if (duplicates.length > 0) {
+      return res.status(409).json({
+        error: '检测到同名球队，请核对信息后确认是否继续添加',
+        code: 'DUPLICATE_DETECTED',
+        entity_type: 'team',
+        candidate: {
+          name,
+          name_en: nameEn,
+          category,
+          logo_url: logoUrl,
+          founded_year: foundedYear,
+          captain_name: captainName,
+        },
+        duplicates,
+      });
+    }
+  }
+
   const result = db.run(
     `INSERT INTO teams (name, name_en, category, logo_url, founded_year, captain_name, intro, base_honors, honors_json, sort_order, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -264,7 +446,7 @@ router.post('/teams', (req, res) => {
     ]
   );
 
-  db.recordAudit(req.user, 'CREATE_TEAM', `注册球队「${name}」（${category}）`);
+  db.recordAudit(req.user, 'CREATE_TEAM', `注册球队「${name}」（${category}）${force ? '（人工确认重复添加）' : ''}`);
   return res.status(201).json({ id: result.lastInsertRowid, message: '球队注册成功' });
 });
 
@@ -735,6 +917,30 @@ router.post('/players', (req, res) => {
 
   if (!name) return res.status(400).json({ error: '球员姓名不能为空' });
 
+  const force = Boolean(body.force);
+  if (!force && careerStatus !== '退役') {
+    const check = findDuplicateActivePlayers({
+      name,
+      jerseyNumber,
+      careerStatus,
+      isSpecialAthlete,
+      studentId,
+      className,
+      photoUrl,
+      collegeTeamId,
+      hometownTeamIds,
+    });
+    if (check.duplicates.length > 0) {
+      return res.status(409).json({
+        error: '检测到重复的现役球员，请核对信息后确认是否继续添加',
+        code: 'DUPLICATE_DETECTED',
+        entity_type: 'player',
+        candidate: check.candidate,
+        duplicates: check.duplicates,
+      });
+    }
+  }
+
   const result = db.run(
     `INSERT INTO players (
       name, student_id, class_name, photo_url, position, jersey_number, career_status, is_special_athlete,
@@ -759,7 +965,11 @@ router.post('/players', (req, res) => {
     ]
   );
 
-  db.recordAudit(req.user, 'CREATE_PLAYER', `新增球员「${name}」${studentId ? `（${studentId}）` : ''}`);
+  db.recordAudit(
+    req.user,
+    'CREATE_PLAYER',
+    `新增球员「${name}」${studentId ? `（${studentId}）` : ''}${force ? '（人工确认重复添加）' : ''}`
+  );
   return res.status(201).json({ id: result.lastInsertRowid, message: '球员添加成功' });
 });
 
@@ -876,15 +1086,36 @@ router.delete('/players/:id', (req, res) => {
 
 /* ==================== 3.5 裁判员管理与执裁统计 ==================== */
 const VALID_REFEREE_LEVELS = new Set(['国家级裁判', '国家一级裁判', '国家二级裁判', '国家三级裁判', '校级裁判', '实习裁判']);
+const REFEREE_LEVEL_RANK = {
+  国家级裁判: 1,
+  国家一级裁判: 2,
+  国家二级裁判: 3,
+  国家三级裁判: 4,
+  校级裁判: 5,
+  实习裁判: 6,
+};
+const refereePinyinCollator = new Intl.Collator('zh-Hans-CN-u-co-pinyin', { sensitivity: 'base' });
+
+function compareRefereesByLevelAndPinyin(a, b) {
+  const ra = REFEREE_LEVEL_RANK[String((a && a.level) || '').trim()] || 9;
+  const rb = REFEREE_LEVEL_RANK[String((b && b.level) || '').trim()] || 9;
+  if (ra !== rb) return ra - rb;
+  const cmp = refereePinyinCollator.compare(String((a && a.name) || ''), String((b && b.name) || ''));
+  if (cmp !== 0) return cmp;
+  return Number((a && a.id) || 0) - Number((b && b.id) || 0);
+}
 
 router.get('/referees', (req, res) => {
   const q = String(req.query.q || '').trim();
   const status = String(req.query.status || '').trim();
+  const includeInactiveParam = req.query.include_inactive;
   const where = [];
   const params = [];
   if (status && status !== '全部') {
     where.push('status = ?');
     params.push(status);
+  } else if (includeInactiveParam === '0' || includeInactiveParam === 'false') {
+    where.push("(status IS NULL OR status != '离任')");
   }
   if (q) {
     where.push('(name LIKE ? OR student_id LIKE ? OR level LIKE ?)');
@@ -892,10 +1123,8 @@ router.get('/referees', (req, res) => {
     params.push(like, like, like);
   }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const rows = db.all(
-    `SELECT * FROM referees ${whereSql} ORDER BY CASE status WHEN '在任' THEN 0 ELSE 1 END, id ASC`,
-    params
-  );
+  const rows = db.all(`SELECT * FROM referees ${whereSql}`, params);
+  rows.sort(compareRefereesByLevelAndPinyin);
 
   // 自动统计每位裁判的主裁、边裁与第四官员执裁场次
   const allMatches = db.all(
@@ -947,13 +1176,34 @@ router.post('/referees', (req, res) => {
   const notes = String(body.notes || '').trim().slice(0, 300);
   const now = db.nowIso();
 
+  const force = Boolean(body.force);
+  if (!force) {
+    const duplicates = findDuplicateReferees(name);
+    if (duplicates.length > 0) {
+      return res.status(409).json({
+        error: '检测到同名裁判员，请核对信息后确认是否继续添加',
+        code: 'DUPLICATE_DETECTED',
+        entity_type: 'referee',
+        candidate: {
+          name,
+          level,
+          status,
+          student_id: studentId,
+          contact,
+          photo_url: photoUrl,
+        },
+        duplicates,
+      });
+    }
+  }
+
   const ins = db.run(
     `INSERT INTO referees (name, level, student_id, contact, photo_url, status, notes, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [name, level, studentId, contact, photoUrl, status, notes, now, now]
   );
 
-  db.recordAudit(req.user, 'CREATE_REFEREE', `新增裁判员「${name}」（${level}）`);
+  db.recordAudit(req.user, 'CREATE_REFEREE', `新增裁判员「${name}」（${level}）${force ? '（人工确认重复添加）' : ''}`);
   return res.status(201).json({ id: ins.lastInsertRowid, message: '裁判员添加成功' });
 });
 
@@ -1036,9 +1286,8 @@ router.get('/archives/:id/competition', (req, res) => {
   if (!archive) return res.status(404).json({ error: '赛事不存在' });
 
   const comp = getArchiveCompetitionData(archiveId, { includePrivateContact: true });
-  const referees = db.all(
-    "SELECT id, name, level, status FROM referees ORDER BY CASE status WHEN '在任' THEN 0 ELSE 1 END, name ASC"
-  );
+  const referees = db.all('SELECT id, name, level, status FROM referees');
+  referees.sort(compareRefereesByLevelAndPinyin);
   return res.json({
     archive: {
       ...archive,

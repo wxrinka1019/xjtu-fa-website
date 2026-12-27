@@ -4035,15 +4035,37 @@
     `;
   }
 
+  const REFEREE_LEVEL_RANK = {
+    国家级裁判: 1,
+    国家一级裁判: 2,
+    国家二级裁判: 3,
+    国家三级裁判: 4,
+    校级裁判: 5,
+    实习裁判: 6,
+  };
+  const refereePinyinCompare =
+    typeof Intl !== 'undefined' && Intl.Collator
+      ? new Intl.Collator('zh-Hans-CN-u-co-pinyin', { sensitivity: 'base' }).compare
+      : (a, b) => String(a).localeCompare(String(b), 'zh-CN');
+
+  function compareRefereesByLevelAndPinyin(a, b) {
+    const ra = REFEREE_LEVEL_RANK[String((a && a.level) || '').trim()] || 9;
+    const rb = REFEREE_LEVEL_RANK[String((b && b.level) || '').trim()] || 9;
+    if (ra !== rb) return ra - rb;
+    const cmp = refereePinyinCompare(String((a && a.name) || ''), String((b && b.name) || ''));
+    if (cmp !== 0) return cmp;
+    return Number((a && a.id) || 0) - Number((b && b.id) || 0);
+  }
+
   async function renderRefereesPage(mainEl, filterState, onReload) {
-    const activeStatus = filterState.status || '全部';
     const activeLevel = filterState.level || '全部';
     const q = filterState.q || '';
+    const showInactive = Boolean(filterState.showInactive);
 
     const params = new URLSearchParams();
-    if (activeStatus && activeStatus !== '全部') params.set('status', activeStatus);
     if (activeLevel && activeLevel !== '全部') params.set('level', activeLevel);
     if (q) params.set('q', q);
+    if (showInactive) params.set('include_inactive', '1');
 
     const existingMount = document.getElementById('refereesGridMount');
     if (existingMount) {
@@ -4053,7 +4075,7 @@
     }
 
     const data = await apiFetch(`/api/public/referees${params.toString() ? `?${params.toString()}` : ''}`);
-    const items = Array.isArray(data.items) ? data.items : [];
+    const items = [...(Array.isArray(data.items) ? data.items : [])].sort(compareRefereesByLevelAndPinyin);
     const levels = Array.isArray(data.levels) ? data.levels : [];
 
     const gridHtml = items.length
@@ -4063,6 +4085,8 @@
     if (existingMount) {
       existingMount.classList.remove('soft-loading');
       existingMount.innerHTML = gridHtml;
+      const chk = document.getElementById('refereeShowInactiveChk');
+      if (chk) chk.checked = showInactive;
       return;
     }
 
@@ -4075,11 +4099,6 @@
 
       <div class="container">
         <form class="filter-toolbar" id="refereeFilterForm">
-          <select class="form-select" id="refereeStatusFilter" style="width:130px;">
-            <option value="全部" ${activeStatus === '全部' ? 'selected' : ''}>全部状态</option>
-            <option value="在任" ${activeStatus === '在任' ? 'selected' : ''}>在任</option>
-            <option value="离任" ${activeStatus === '离任' ? 'selected' : ''}>离任</option>
-          </select>
           <select class="form-select" id="refereeLevelFilter" style="width:160px;">
             <option value="全部" ${activeLevel === '全部' ? 'selected' : ''}>全部级别</option>
             ${levels
@@ -4089,6 +4108,10 @@
               )
               .join('')}
           </select>
+          <label class="checkbox-inline player-retired-toggle">
+            <input type="checkbox" id="refereeShowInactiveChk" ${showInactive ? 'checked' : ''}>
+            <span>显示离任裁判员</span>
+          </label>
           <input type="search" class="form-input" id="refereeSearchInput" value="${escapeHtml(q)}" placeholder="搜索裁判员姓名或级别..." style="flex:1;min-width:180px;">
           <button type="submit" class="btn btn-primary btn-sm">筛选</button>
         </form>
@@ -4098,13 +4121,13 @@
     `;
 
     const applyFilter = () => {
-      filterState.status = document.getElementById('refereeStatusFilter').value;
       filterState.level = document.getElementById('refereeLevelFilter').value;
+      filterState.showInactive = document.getElementById('refereeShowInactiveChk').checked;
       filterState.q = document.getElementById('refereeSearchInput').value.trim();
       onReload();
     };
-    document.getElementById('refereeStatusFilter').addEventListener('change', applyFilter);
     document.getElementById('refereeLevelFilter').addEventListener('change', applyFilter);
+    document.getElementById('refereeShowInactiveChk').addEventListener('change', applyFilter);
     document.getElementById('refereeFilterForm').addEventListener('submit', (e) => {
       e.preventDefault();
       applyFilter();

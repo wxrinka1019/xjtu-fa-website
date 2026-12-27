@@ -880,11 +880,30 @@ router.get('/players/:id', (req, res) => {
   return res.json({ item: detail });
 });
 
-// 裁判员公开列表（一级页面仅展示姓名、级别和状态，不暴露隐私字段）
+// 裁判员公开列表（按级别从高到低、同级别按姓名汉语拼音首字母排列；默认隐藏离任裁判员，include_inactive=1 时展示）
+const REFEREE_LEVEL_RANK = {
+  国家级裁判: 1,
+  国家一级裁判: 2,
+  国家二级裁判: 3,
+  国家三级裁判: 4,
+  校级裁判: 5,
+  实习裁判: 6,
+};
+
+function comparePublicReferees(a, b) {
+  const ra = REFEREE_LEVEL_RANK[String((a && a.level) || '').trim()] || 9;
+  const rb = REFEREE_LEVEL_RANK[String((b && b.level) || '').trim()] || 9;
+  if (ra !== rb) return ra - rb;
+  const cmp = pinyinCollator.compare(String((a && a.name) || ''), String((b && b.name) || ''));
+  if (cmp !== 0) return cmp;
+  return Number((a && a.id) || 0) - Number((b && b.id) || 0);
+}
+
 router.get('/referees', (req, res) => {
   const status = String(req.query.status || '').trim();
   const level = String(req.query.level || '').trim();
   const q = String(req.query.q || '').trim();
+  const includeInactive = req.query.include_inactive === '1' || req.query.include_inactive === 'true';
 
   const buildResult = () => {
     const where = [];
@@ -892,6 +911,8 @@ router.get('/referees', (req, res) => {
     if (status && status !== '全部') {
       where.push('status = ?');
       params.push(status);
+    } else if (!includeInactive) {
+      where.push("(status IS NULL OR status != '离任')");
     }
     if (level && level !== '全部') {
       where.push('level = ?');
@@ -906,21 +927,10 @@ router.get('/referees', (req, res) => {
     const rows = db.all(
       `SELECT id, name, level, status, photo_url
        FROM referees
-       ${whereSql}
-       ORDER BY
-         CASE status WHEN '在任' THEN 0 ELSE 1 END,
-         CASE level
-           WHEN '国家级裁判' THEN 1
-           WHEN '国家一级裁判' THEN 2
-           WHEN '国家二级裁判' THEN 3
-           WHEN '国家三级裁判' THEN 4
-           WHEN '校级裁判' THEN 5
-           WHEN '实习裁判' THEN 6
-           ELSE 9
-         END,
-         id ASC`,
+       ${whereSql}`,
       params
     );
+    rows.sort(comparePublicReferees);
     const levelRows = db.all(
       `SELECT DISTINCT level FROM referees WHERE level != ''
        ORDER BY
@@ -946,7 +956,8 @@ router.get('/referees', (req, res) => {
     };
   };
 
-  return res.json(q ? buildResult() : getCached(`referees:${status || 'all'}:${level || 'all'}`, buildResult));
+  const statusKey = status && status !== '全部' ? status : includeInactive ? 'all' : 'active';
+  return res.json(q ? buildResult() : getCached(`referees:${statusKey}:${level || 'all'}`, buildResult));
 });
 
 // 单个裁判员公开详情（含照片、级别、状态与历史执裁场次）

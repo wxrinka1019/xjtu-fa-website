@@ -13,7 +13,7 @@
     archiveFilter: { year: '全部', eventType: '全部', q: '', page: 1 },
     teamFilter: { category: '书院足球队', q: '' },
     playerFilter: { category: '全部', teamId: 0, q: '', showRetired: false },
-    refereeFilter: { status: '全部', level: '全部', q: '' },
+    refereeFilter: { level: '全部', q: '', showInactive: false },
     calendarFilter: { month: new Date().toISOString().slice(0, 7), venue: '全部', status: 'all', day: '' },
     lastRouteSection: '',
     navStack: [],

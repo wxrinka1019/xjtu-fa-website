@@ -9,6 +9,19 @@
 
 ---
 
+## [v2.4.2] - 2026-12-27 · 修改与优化
+
+### 后台新增球员/球队/裁判员查重比对机制，防误删二次确认由打字改为勾选框确认
+- **后台新增球员 / 球队 / 裁判员实时查重与二级比对确认弹窗（[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/admin-football.js)、[admin.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)、[admin.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/admin.css)）**：
+  - **现役球员查重**：新增现役球员时，若与库中现有**现役球员**重名，或在**同一支球队**（书院足球队或任一老乡杯足球队）内球衣号码相同，系统立即拦截并弹出二级比对窗口（**严格不与退役球员查重**，新增退役球员亦不触发现役查重）；
+  - **球队名称查重**：新增球队时，若与数据库内已有球队名称相同，系统拦截并弹出二级比对窗口；
+  - **裁判员姓名查重**：新增裁判员时，若与数据库内已有裁判员姓名相同（含在任与离任档案），系统拦截并弹出二级比对窗口；
+  - **基础信息对照与一键确认**：二级比对窗口浮于表单之上（保留所有已填写内容不丢失），左右分栏清晰对照 **「待添加信息」** 与 **「数据库已有记录」** 的基础资料（照片/队徽、号码、姓名/队名、所属球队、学号、班级、生涯状态/足球特长生、裁判级别/在任状态/联系方式及冲突原因高亮），操作者核实后直接点击 **「确认仍要添加」** 即可放行（无需打字），点「返回修改」则回到原表单继续编辑。
+- **高危防误删确认机制改为勾选框解锁（[admin.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)、[admin.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/admin.css)）**：
+  - 将删除整届赛事、注册球队、管理员账号、批量清理未引用媒体、清空操作日志与彻底清空/删除回收站等高危防误删二次确认，由手动输入 `确认删除` 统一改造为 **「勾选确认框解锁」**，默认未勾选禁点确认按钮，勾选核对项后即可一键执行，兼顾防误删安全性与操作效率。
+
+---
+
 ## [v2.4.1] - 2026-12-27 · 修改与优化
 
 ### 球员详情页总进球/点球合一展示，书院排名最近赛果切换按钮移至标题下方圆角矩形框样式
@@ -16,6 +29,9 @@
   - 删除球员详情页「总进球」标签后方的 `（含 X 点球）` 统计说明，将点球数上移至数值栏以 **`总进球/点球`**（如 `8/1`）格式展示，下方标注文字统一改为 **`总进球/点球`**（英文版同步显示 `Goals/Pens`）。
 - **书院排名展开区「最近赛果」切换按钮排版统一（[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)、[site.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/site.css)）**：
   - 将「最近赛果」右侧的左右切换按钮移至「最近赛果」标题正下方并左对齐，改为圆角矩形按钮样式，与下方「历史排名」的年份快捷切换按钮视觉保持一致。
+- **前后台裁判员排序与离任默认隐藏优化（[public.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/public.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/admin-football.js)、[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)）**：
+  - 前台裁判员列表、后台裁判员名录及比赛弹窗「裁判组指派」下拉选项全部统一按 **裁判等级从高到低** 排列，同级别内部按 **姓名汉语拼音首字母** 升序排列；
+  - 前台裁判员页面、后台裁判员名录及后台裁判组指派下拉均 **默认隐藏离任裁判员**，并同步新增 **「显示离任裁判员」** 勾选框按需显示（编辑历史比赛时若已指派离任裁判则自动保留回显）。
 
 ---
 

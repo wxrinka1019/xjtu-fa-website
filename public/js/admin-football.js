@@ -474,7 +474,7 @@
           message: '即将删除该球队及与之关联的全部比赛记录与参赛名单：',
           impact: '包含该队参与的所有比赛、赛况、首发、历届参赛名单与球员归属绑定，系统将整包存入回收站以便完整恢复。',
           recoverable: true,
-          requirePhrase: '确认删除',
+          requireCheck: true,
           confirmText: '移入回收站',
         });
         if (!ok) return;
@@ -626,6 +626,7 @@
 
     document.getElementById('tmCancelBtn').addEventListener('click', ctx.closeModal);
     document.getElementById('tmSaveBtn').addEventListener('click', async () => {
+      const saveBtn = document.getElementById('tmSaveBtn');
       const payload = {
         name: document.getElementById('tmName').value.trim(),
         name_en: document.getElementById('tmNameEn').value.trim(),
@@ -637,18 +638,32 @@
         intro: document.getElementById('tmIntro').value.trim(),
         honors_list: honors,
       };
+      if (saveBtn) saveBtn.disabled = true;
       try {
         if (isEdit) {
           await apiFetch(`/api/admin/teams/${existing.id}`, { method: 'PUT', body: payload });
           showToast('球队已更新', 'success');
         } else {
-          await apiFetch('/api/admin/teams', { method: 'POST', body: payload });
-          showToast('球队注册成功', 'success');
+          try {
+            await apiFetch('/api/admin/teams', { method: 'POST', body: payload });
+            showToast('球队注册成功', 'success');
+          } catch (dupErr) {
+            if (dupErr && dupErr.status === 409 && dupErr.data && dupErr.data.code === 'DUPLICATE_DETECTED' && typeof ctx.confirmDuplicate === 'function') {
+              const confirmed = await ctx.confirmDuplicate(dupErr.data);
+              if (!confirmed) return;
+              await apiFetch('/api/admin/teams', { method: 'POST', body: { ...payload, force: true } });
+              showToast('球队注册成功', 'success');
+            } else {
+              throw dupErr;
+            }
+          }
         }
         ctx.closeModal();
         if (typeof onSaved === 'function') onSaved();
       } catch (err) {
         showToast(err.message || '保存失败', 'error');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
       }
     });
   }
@@ -970,6 +985,7 @@
 
     document.getElementById('plCancelBtn').addEventListener('click', ctx.closeModal);
     document.getElementById('plSaveBtn').addEventListener('click', async () => {
+      const saveBtn = document.getElementById('plSaveBtn');
       const selectedHometownIds = Array.from(document.querySelectorAll('#plHometownTeamsBox [data-pl-ht-id]:checked'))
         .map((chk) => Number(chk.getAttribute('data-pl-ht-id')))
         .filter((n) => n > 0);
@@ -986,18 +1002,32 @@
         hometown_team_ids: selectedHometownIds,
         bio: document.getElementById('plBio').value.trim(),
       };
+      if (saveBtn) saveBtn.disabled = true;
       try {
         if (isEdit) {
           await apiFetch(`/api/admin/players/${existing.id}`, { method: 'PUT', body: payload });
           showToast('球员资料已更新并同步至参赛名单', 'success');
         } else {
-          await apiFetch('/api/admin/players', { method: 'POST', body: payload });
-          showToast('球员注册成功', 'success');
+          try {
+            await apiFetch('/api/admin/players', { method: 'POST', body: payload });
+            showToast('球员注册成功', 'success');
+          } catch (dupErr) {
+            if (dupErr && dupErr.status === 409 && dupErr.data && dupErr.data.code === 'DUPLICATE_DETECTED' && typeof ctx.confirmDuplicate === 'function') {
+              const confirmed = await ctx.confirmDuplicate(dupErr.data);
+              if (!confirmed) return;
+              await apiFetch('/api/admin/players', { method: 'POST', body: { ...payload, force: true } });
+              showToast('球员注册成功', 'success');
+            } else {
+              throw dupErr;
+            }
+          }
         }
         ctx.closeModal();
         if (typeof onSaved === 'function') onSaved();
       } catch (err) {
         showToast(err.message || '保存失败', 'error');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
       }
     });
   }
@@ -1255,24 +1285,45 @@
   }
 
   /* ==================== 3.5 裁判员管理与执裁统计 ==================== */
-  async function renderRefereesPanel(q = '', status = '全部') {
+  const ADMIN_REFEREE_LEVEL_RANK = {
+    国家级裁判: 1,
+    国家一级裁判: 2,
+    国家二级裁判: 3,
+    国家三级裁判: 4,
+    校级裁判: 5,
+    实习裁判: 6,
+  };
+  const adminRefPinyinCompare =
+    typeof Intl !== 'undefined' && Intl.Collator
+      ? new Intl.Collator('zh-Hans-CN-u-co-pinyin', { sensitivity: 'base' }).compare
+      : (a, b) => String(a).localeCompare(String(b), 'zh-CN');
+
+  function compareAdminReferees(a, b) {
+    const ra = ADMIN_REFEREE_LEVEL_RANK[String((a && a.level) || '').trim()] || 9;
+    const rb = ADMIN_REFEREE_LEVEL_RANK[String((b && b.level) || '').trim()] || 9;
+    if (ra !== rb) return ra - rb;
+    const cmp = adminRefPinyinCompare(String((a && a.name) || ''), String((b && b.name) || ''));
+    if (cmp !== 0) return cmp;
+    return Number((a && a.id) || 0) - Number((b && b.id) || 0);
+  }
+
+  async function renderRefereesPanel(q = '', showInactive = false) {
+    const includeInactive = showInactive === true || showInactive === '1' || showInactive === '全部';
     const params = new URLSearchParams();
     if (q) params.set('q', q);
-    if (status && status !== '全部') params.set('status', status);
+    params.set('include_inactive', includeInactive ? '1' : '0');
     const query = params.toString() ? `?${params.toString()}` : '';
     const data = await apiFetch(`/api/admin/referees${query}`);
-    const items = Array.isArray(data.items) ? data.items : [];
+    const items = [...(Array.isArray(data.items) ? data.items : [])].sort(compareAdminReferees);
 
     ctx.adminContent.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
           <div class="toolbar-inline">
             <h2 class="panel-title">裁判员名录（${items.length}）</h2>
-            <select class="form-select" id="adminRefStatusFilter" style="width:120px;">
-              <option value="全部" ${status === '全部' ? 'selected' : ''}>全部状态</option>
-              <option value="在任" ${status === '在任' ? 'selected' : ''}>在任</option>
-              <option value="离任" ${status === '离任' ? 'selected' : ''}>离任</option>
-            </select>
+            <label class="checkbox-inline" style="font-size:13.5px;white-space:nowrap;margin:0 4px;">
+              <input type="checkbox" id="adminRefShowInactiveChk" ${includeInactive ? 'checked' : ''}> 显示离任裁判员
+            </label>
             <input type="search" class="form-input" id="adminRefSearch" value="${escapeHtml(q)}" placeholder="搜索裁判姓名、等级或学号..." style="width:210px;">
             <button type="button" class="btn btn-outline btn-sm" id="adminRefSearchBtn">筛选</button>
           </div>
@@ -1334,11 +1385,11 @@
     const reload = () =>
       renderRefereesPanel(
         document.getElementById('adminRefSearch').value.trim(),
-        document.getElementById('adminRefStatusFilter').value
+        document.getElementById('adminRefShowInactiveChk').checked
       );
 
     document.getElementById('addRefereeBtn').addEventListener('click', () => openRefereeModal(null, reload));
-    document.getElementById('adminRefStatusFilter').addEventListener('change', reload);
+    document.getElementById('adminRefShowInactiveChk').addEventListener('change', reload);
     document.getElementById('adminRefSearchBtn').addEventListener('click', reload);
     document.getElementById('adminRefSearch').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') reload();
@@ -1455,6 +1506,7 @@
 
     document.getElementById('rfCancelBtn').addEventListener('click', ctx.closeModal);
     document.getElementById('rfSaveBtn').addEventListener('click', async () => {
+      const saveBtn = document.getElementById('rfSaveBtn');
       const payload = {
         name: document.getElementById('rfName').value.trim(),
         level: document.getElementById('rfLevel').value,
@@ -1465,18 +1517,32 @@
         notes: document.getElementById('rfNotes').value.trim(),
       };
       if (!payload.name) return showToast('请填写裁判员姓名', 'warning');
+      if (saveBtn) saveBtn.disabled = true;
       try {
         if (isEdit) {
           await apiFetch(`/api/admin/referees/${existing.id}`, { method: 'PUT', body: payload });
           showToast('裁判员资料已更新', 'success');
         } else {
-          await apiFetch('/api/admin/referees', { method: 'POST', body: payload });
-          showToast('裁判员添加成功', 'success');
+          try {
+            await apiFetch('/api/admin/referees', { method: 'POST', body: payload });
+            showToast('裁判员添加成功', 'success');
+          } catch (dupErr) {
+            if (dupErr && dupErr.status === 409 && dupErr.data && dupErr.data.code === 'DUPLICATE_DETECTED' && typeof ctx.confirmDuplicate === 'function') {
+              const confirmed = await ctx.confirmDuplicate(dupErr.data);
+              if (!confirmed) return;
+              await apiFetch('/api/admin/referees', { method: 'POST', body: { ...payload, force: true } });
+              showToast('裁判员添加成功', 'success');
+            } else {
+              throw dupErr;
+            }
+          }
         }
         ctx.closeModal();
         if (typeof onSaved === 'function') onSaved();
       } catch (err) {
         showToast(err.message || '保存失败', 'error');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
       }
     });
   }
@@ -3214,16 +3280,21 @@
       onSaved = knockoutConfig;
       knockoutConfig = null;
     }
-    const safeRefs = Array.isArray(refereesList) ? refereesList : [];
+    const safeRefs = [...(Array.isArray(refereesList) ? refereesList : [])].sort(compareAdminReferees);
     const safeKo = knockoutConfig && typeof knockoutConfig === 'object' ? knockoutConfig : {};
-    const buildRefOpts = (selectedId) =>
-      '<option value="">暂未指派</option>' +
-      safeRefs
-        .map(
-          (r) =>
-            `<option value="${r.id}" ${Number(selectedId) === Number(r.id) ? 'selected' : ''}>${escapeHtml(r.name)}${r.level ? ` (${escapeHtml(r.level)})` : ''}${r.status === '离任' ? ' [离任]' : ''}</option>`
-        )
-        .join('');
+    const buildRefOpts = (selectedId, includeInactive = false) => {
+      const selNum = Number(selectedId || 0);
+      return (
+        '<option value="">暂未指派</option>' +
+        safeRefs
+          .filter((r) => includeInactive || r.status !== '离任' || (selNum > 0 && Number(r.id) === selNum))
+          .map(
+            (r) =>
+              `<option value="${r.id}" ${selNum === Number(r.id) ? 'selected' : ''}>${escapeHtml(r.name)}${r.level ? ` (${escapeHtml(r.level)})` : ''}${r.status === '离任' ? ' [离任]' : ''}</option>`
+          )
+          .join('')
+      );
+    };
     const isEdit = Boolean(existing);
     const enrolledList = (Array.isArray(enrolledTeams) ? enrolledTeams : []).map((t) => ({
       id: Number(t.team_id),
@@ -3514,25 +3585,30 @@
 
         <div class="form-group">
           <div style="padding:10px 12px;border:1px solid var(--border-color);border-radius:var(--radius-sm);background:#fafcff;">
-            <div style="font-size:13px;font-weight:800;color:var(--xjtu-blue-dark);margin-bottom:8px;">裁判组指派</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <div style="font-size:13px;font-weight:800;color:var(--xjtu-blue-dark);">裁判组指派</div>
+              <label class="checkbox-inline" style="font-size:12.5px;font-weight:500;white-space:nowrap;">
+                <input type="checkbox" id="mtRefShowInactive"> 显示离任裁判员
+              </label>
+            </div>
             <div class="form-row-2" style="margin-bottom:8px;">
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label" for="mtRefMain">主裁判</label>
-                <select class="form-select" id="mtRefMain">${buildRefOpts(existing ? existing.referee_id : 0)}</select>
+                <select class="form-select" id="mtRefMain">${buildRefOpts(existing ? existing.referee_id : 0, false)}</select>
               </div>
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label" for="mtRefAr1">第一助理裁判</label>
-                <select class="form-select" id="mtRefAr1">${buildRefOpts(existing ? existing.assistant_referee_1_id : 0)}</select>
+                <select class="form-select" id="mtRefAr1">${buildRefOpts(existing ? existing.assistant_referee_1_id : 0, false)}</select>
               </div>
             </div>
             <div class="form-row-2">
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label" for="mtRefAr2">第二助理裁判</label>
-                <select class="form-select" id="mtRefAr2">${buildRefOpts(existing ? existing.assistant_referee_2_id : 0)}</select>
+                <select class="form-select" id="mtRefAr2">${buildRefOpts(existing ? existing.assistant_referee_2_id : 0, false)}</select>
               </div>
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label" for="mtRefFourth">第四官员</label>
-                <select class="form-select" id="mtRefFourth">${buildRefOpts(existing ? existing.fourth_official_id : 0)}</select>
+                <select class="form-select" id="mtRefFourth">${buildRefOpts(existing ? existing.fourth_official_id : 0, false)}</select>
               </div>
             </div>
           </div>
@@ -3568,6 +3644,20 @@
     groupSel.addEventListener('change', () => {
       groupManuallyChosen = true;
     });
+
+    const mtRefShowInactiveChk = document.getElementById('mtRefShowInactive');
+    if (mtRefShowInactiveChk) {
+      mtRefShowInactiveChk.addEventListener('change', () => {
+        const inc = mtRefShowInactiveChk.checked;
+        ['mtRefMain', 'mtRefAr1', 'mtRefAr2', 'mtRefFourth'].forEach((sid) => {
+          const sel = document.getElementById(sid);
+          if (!sel) return;
+          const curVal = sel.value;
+          sel.innerHTML = buildRefOpts(curVal, inc);
+          sel.value = curVal;
+        });
+      });
+    }
 
     const homeTeamSel = document.getElementById('mtHomeTeam');
     const awayTeamSel = document.getElementById('mtAwayTeam');
