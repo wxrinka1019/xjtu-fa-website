@@ -1642,6 +1642,40 @@
     return m ? parseInt(m[0], 10) : null;
   }
 
+  function parseAdminGroupOrderKey(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s === '未分组') return { empty: true, kind: 9, num: 0, text: '' };
+    const letterM = s.match(/^(?:第\s*)?([A-Za-z])\s*组?$|^group\s*([A-Za-z])$/i);
+    if (letterM) {
+      const ch = (letterM[1] || letterM[2] || '').toUpperCase();
+      return { empty: false, kind: 0, num: ch.charCodeAt(0), text: s };
+    }
+    const numM = s.match(/^(?:第\s*)?(\d+)\s*组?$|^group\s*(\d+)$/i);
+    if (numM) {
+      return { empty: false, kind: 1, num: parseInt(numM[1] || numM[2], 10), text: s };
+    }
+    return { empty: false, kind: 2, num: 0, text: s };
+  }
+
+  function compareAdminGroupNames(a, b) {
+    const ka = parseAdminGroupOrderKey(a);
+    const kb = parseAdminGroupOrderKey(b);
+    if (ka.empty && kb.empty) return 0;
+    if (ka.empty) return 1;
+    if (kb.empty) return -1;
+    if (ka.kind !== kb.kind) return ka.kind - kb.kind;
+    if (ka.num !== kb.num) return ka.num - kb.num;
+    return ka.text.localeCompare(kb.text, 'zh-CN', { numeric: true });
+  }
+
+  function extractAdminMatchGroupName(m) {
+    if (!m) return '';
+    if (m.group_name) return String(m.group_name).trim();
+    const rn = String(m.round_name || '').trim();
+    const gm = rn.match(/(?:^|\s|·)([A-Za-z0-9\u4e00-\u9fa5]{1,4}组)/);
+    return gm ? gm[1] : '';
+  }
+
   function sortAdminMatchesByNoDesc(list) {
     return [...(Array.isArray(list) ? list : [])].sort((a, b) => {
       const na = parseAdminMatchNoNumeric(a && a.match_no);
@@ -1654,6 +1688,8 @@
       if (ka && kb && ka !== kb) return kb.localeCompare(ka);
       if (ka && !kb) return -1;
       if (!ka && kb) return 1;
+      const gCmp = compareAdminGroupNames(extractAdminMatchGroupName(a), extractAdminMatchGroupName(b));
+      if (gCmp !== 0) return gCmp;
       return Number((b && b.id) || 0) - Number((a && a.id) || 0);
     });
   }
@@ -1699,11 +1735,7 @@
     });
 
     const groupSections = Array.from(groupMap.keys())
-      .sort((a, b) => {
-        if (a === '未分组') return 1;
-        if (b === '未分组') return -1;
-        return a.localeCompare(b, 'zh-CN');
-      })
+      .sort(compareAdminGroupNames)
       .map((gName) => ({ groupName: gName, matches: sortAdminMatchesByNoDesc(groupMap.get(gName)) }));
 
     return {
@@ -1937,38 +1969,16 @@
         </div>
       `;
     } else {
-      subBodyHtml = `
-        <div class="panel-card">
-          <div class="panel-header">
-            <div class="toolbar-inline">
-              <h2 class="panel-title">参赛球队与名单（${enrolledTeams.length} 队）</h2>
-              ${
-                enrolledTeams.length
-                  ? `<button type="button" class="btn btn-outline btn-sm" id="expAllRostersBtn">全部展开</button>
-                     <button type="button" class="btn btn-outline btn-sm" id="colAllRostersBtn">全部收起</button>`
-                  : ''
-              }
-            </div>
-            <div class="toolbar-inline">
-              <button type="button" class="btn btn-primary btn-sm" id="batchAddTeamsBtn">+ 批量添加参赛球队</button>
-              <button type="button" class="btn btn-outline btn-sm" id="batchEditTeamGroupsBtn" ${enrolledTeams.length ? '' : 'disabled'}>批量更改参赛球队分组</button>
-              <button type="button" class="btn btn-green btn-sm" id="exportOrderBookBtn" ${enrolledTeams.length ? '' : 'disabled'}>📄 一键导出秩序册</button>
-            </div>
-          </div>
-          <div class="panel-body">
-            ${
-              enrolledTeams.length
-                ? enrolledTeams
-                    .map((t) => {
-                      const isOpen = expandedTeamIds.has(t.team_id);
-                      const officials = Array.isArray(t.officials) ? t.officials : [];
-                      const inRosterIds = new Set(t.players.map((p) => p.player_id));
-                      const teamOwn = allPlayers.filter(
-                        (p) => !inRosterIds.has(p.id) && playerBelongsToTeam(p, t.team_id)
-                      );
-                      const activeOwn = teamOwn.filter((p) => p.career_status !== '退役');
-                      const retiredOwn = teamOwn.filter((p) => p.career_status === '退役');
-                      return `
+      const renderEnrolledTeamAccordion = (t) => {
+        const isOpen = expandedTeamIds.has(t.team_id);
+        const officials = Array.isArray(t.officials) ? t.officials : [];
+        const inRosterIds = new Set(t.players.map((p) => p.player_id));
+        const teamOwn = allPlayers.filter(
+          (p) => !inRosterIds.has(p.id) && playerBelongsToTeam(p, t.team_id)
+        );
+        const activeOwn = teamOwn.filter((p) => p.career_status !== '退役');
+        const retiredOwn = teamOwn.filter((p) => p.career_status === '退役');
+        return `
                     <div class="admin-accordion ${isOpen ? 'is-open' : ''}" data-roster-acc="${t.team_id}">
                       <div class="admin-accordion-head" data-roster-toggle="${t.team_id}">
                         <div class="admin-accordion-title-area">
@@ -2075,10 +2085,54 @@
                       </div>
                     </div>
                   `;
-                    })
-                    .join('')
-                : '<div class="empty-state"><div class="empty-state-title">暂未添加参赛球队</div></div>'
-            }
+      };
+
+      const hasTeamGroups = enrolledTeams.some((t) => String(t.group_name || '').trim() !== '');
+      let enrolledTeamsListHtml = '';
+      if (!enrolledTeams.length) {
+        enrolledTeamsListHtml = '<div class="empty-state"><div class="empty-state-title">暂未添加参赛球队</div></div>';
+      } else if (hasTeamGroups) {
+        const gTeamsMap = new Map();
+        enrolledTeams.forEach((t) => {
+          const gKey = String(t.group_name || '').trim() || '未分组';
+          if (!gTeamsMap.has(gKey)) gTeamsMap.set(gKey, []);
+          gTeamsMap.get(gKey).push(t);
+        });
+        const sortedGroupKeys = Array.from(gTeamsMap.keys()).sort(compareAdminGroupNames);
+        enrolledTeamsListHtml = sortedGroupKeys
+          .map(
+            (gKey) => `
+              <div style="margin-bottom:16px;">
+                <div style="padding:7px 12px;margin-bottom:10px;background:#f2f7fc;border-left:3.5px solid var(--xjtu-blue);border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:13.5px;font-weight:800;color:var(--xjtu-blue-dark);">${escapeHtml(gKey)}（${gTeamsMap.get(gKey).length} 队）</div>
+                ${gTeamsMap.get(gKey).map(renderEnrolledTeamAccordion).join('')}
+              </div>
+            `
+          )
+          .join('');
+      } else {
+        enrolledTeamsListHtml = enrolledTeams.map(renderEnrolledTeamAccordion).join('');
+      }
+
+      subBodyHtml = `
+        <div class="panel-card">
+          <div class="panel-header">
+            <div class="toolbar-inline">
+              <h2 class="panel-title">参赛球队与名单（${enrolledTeams.length} 队）</h2>
+              ${
+                enrolledTeams.length
+                  ? `<button type="button" class="btn btn-outline btn-sm" id="expAllRostersBtn">全部展开</button>
+                     <button type="button" class="btn btn-outline btn-sm" id="colAllRostersBtn">全部收起</button>`
+                  : ''
+              }
+            </div>
+            <div class="toolbar-inline">
+              <button type="button" class="btn btn-primary btn-sm" id="batchAddTeamsBtn">+ 批量添加参赛球队</button>
+              <button type="button" class="btn btn-outline btn-sm" id="batchEditTeamGroupsBtn" ${enrolledTeams.length ? '' : 'disabled'}>批量更改参赛球队分组</button>
+              <button type="button" class="btn btn-green btn-sm" id="exportOrderBookBtn" ${enrolledTeams.length ? '' : 'disabled'}>📄 一键导出秩序册</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            ${enrolledTeamsListHtml}
           </div>
         </div>
       `;
@@ -2890,7 +2944,7 @@
           </div>
         </div>
 
-        <div id="bgTeamsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;max-height:340px;overflow-y:auto;"></div>
+        <div id="bgTeamsList" style="display:flex;flex-direction:column;gap:12px;max-height:360px;overflow-y:auto;"></div>
       `,
       footerHtml: `
         <button type="button" class="btn btn-outline" id="bgCancelBtn">取消</button>
@@ -2923,28 +2977,55 @@
       const box = document.getElementById('bgTeamsList');
       const filtered = getFiltered();
       if (!filtered.length) {
-        box.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:24px;font-size:13.5px;">暂无符合条件的参赛球队</div>';
+        box.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:24px;font-size:13.5px;">暂无符合条件的参赛球队</div>';
         selectAllChk.checked = false;
         return;
       }
-      box.innerHTML = filtered
-        .map((t) => {
-          const tid = Number(t.team_id);
-          const checked = selectedIds.has(tid);
-          return `
-            <label style="display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid ${checked ? 'var(--xjtu-blue)' : 'var(--border-color)'};border-radius:var(--radius-sm);background:${checked ? '#eef5fc' : '#fafcff'};cursor:pointer;">
-              <input type="checkbox" data-bg-chk="${tid}" ${checked ? 'checked' : ''}>
-              <img src="${escapeHtml(t.logo_url || '/assets/logo-default.svg')}" alt="" style="width:26px;height:26px;object-fit:contain;border-radius:4px;background:#fff;border:1px solid var(--border-color);flex-shrink:0;">
-              <div style="min-width:0;flex:1;">
-                <div style="font-weight:700;font-size:13.5px;color:var(--xjtu-blue-dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.name)}</div>
-                <div style="margin-top:2px;">
-                  ${t.group_name ? `<span class="badge badge-blue" style="padding:1px 6px;font-size:11px;">当前：${escapeHtml(t.group_name)}</span>` : '<span class="badge badge-gray" style="padding:1px 6px;font-size:11px;">当前：未分组</span>'}
+      const renderBgTeamCard = (t) => {
+        const tid = Number(t.team_id);
+        const checked = selectedIds.has(tid);
+        return `
+          <label style="display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid ${checked ? 'var(--xjtu-blue)' : 'var(--border-color)'};border-radius:var(--radius-sm);background:${checked ? '#eef5fc' : '#fafcff'};cursor:pointer;">
+            <input type="checkbox" data-bg-chk="${tid}" ${checked ? 'checked' : ''}>
+            <img src="${escapeHtml(t.logo_url || '/assets/logo-default.svg')}" alt="" style="width:26px;height:26px;object-fit:contain;border-radius:4px;background:#fff;border:1px solid var(--border-color);flex-shrink:0;">
+            <div style="min-width:0;flex:1;">
+              <div class="team-name-text" style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.name)}</div>
+              <div style="margin-top:2px;">
+                ${t.group_name ? `<span class="badge badge-blue" style="padding:1px 6px;font-size:11px;">当前：${escapeHtml(t.group_name)}</span>` : '<span class="badge badge-gray" style="padding:1px 6px;font-size:11px;">当前：未分组</span>'}
+              </div>
+            </div>
+          </label>
+        `;
+      };
+
+      const hasGrouped = filtered.some((t) => String(t.group_name || '').trim() !== '');
+      if (hasGrouped) {
+        const bgGroupMap = new Map();
+        filtered.forEach((t) => {
+          const gKey = String(t.group_name || '').trim() || '未分组';
+          if (!bgGroupMap.has(gKey)) bgGroupMap.set(gKey, []);
+          bgGroupMap.get(gKey).push(t);
+        });
+        const sortedBgKeys = Array.from(bgGroupMap.keys()).sort(compareAdminGroupNames);
+        box.innerHTML = sortedBgKeys
+          .map(
+            (gKey) => `
+              <div>
+                <div style="font-size:12.5px;font-weight:800;color:var(--xjtu-blue-dark);padding:4px 9px;margin-bottom:6px;background:#f2f7fc;border-left:3px solid var(--xjtu-blue);border-radius:0 4px 4px 0;">${escapeHtml(gKey)}（${bgGroupMap.get(gKey).length} 队）</div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;">
+                  ${bgGroupMap.get(gKey).map(renderBgTeamCard).join('')}
                 </div>
               </div>
-            </label>
-          `;
-        })
-        .join('');
+            `
+          )
+          .join('');
+      } else {
+        box.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;">
+            ${filtered.map(renderBgTeamCard).join('')}
+          </div>
+        `;
+      }
 
       selectAllChk.checked = filtered.every((t) => selectedIds.has(Number(t.team_id)));
 
@@ -3360,7 +3441,7 @@
       if (gn) enrolledGroupSet.add(gn);
     });
     const defaultGroups = ['A组', 'B组', 'C组', 'D组', 'E组', 'F组', 'G组', 'H组'];
-    const groupOptions = Array.from(new Set([...Array.from(enrolledGroupSet).sort((a, b) => a.localeCompare(b, 'zh-CN')), ...defaultGroups]));
+    const groupOptions = Array.from(new Set([...Array.from(enrolledGroupSet).sort(compareAdminGroupNames), ...defaultGroups]));
     const baseGroupRounds = Array.from({ length: 14 }, (_, i) => `第${i + 1}轮`).concat(['补赛']);
     const groupRoundOptions = [...baseGroupRounds];
 
@@ -3387,11 +3468,11 @@
           initGroupRoundVal = existingRoundRaw;
         }
       } else if (!isEdit) {
-        initGroupVal = enrolledGroupSet.size > 0 ? Array.from(enrolledGroupSet).sort((a, b) => a.localeCompare(b, 'zh-CN'))[0] : 'A组';
+        initGroupVal = enrolledGroupSet.size > 0 ? Array.from(enrolledGroupSet).sort(compareAdminGroupNames)[0] : 'A组';
         initGroupRoundVal = '第1轮';
       }
     } else {
-      initGroupVal = enrolledGroupSet.size > 0 ? Array.from(enrolledGroupSet).sort((a, b) => a.localeCompare(b, 'zh-CN'))[0] : 'A组';
+      initGroupVal = enrolledGroupSet.size > 0 ? Array.from(enrolledGroupSet).sort(compareAdminGroupNames)[0] : 'A组';
       initGroupRoundVal = '第1轮';
     }
     if (initGroupVal && !groupOptions.includes(initGroupVal)) groupOptions.unshift(initGroupVal);

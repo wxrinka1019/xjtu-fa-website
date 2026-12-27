@@ -53,6 +53,40 @@
     return m ? parseInt(m[0], 10) : null;
   }
 
+  function parseGroupOrderKey(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s === '未分组') return { empty: true, kind: 9, num: 0, text: '' };
+    const letterM = s.match(/^(?:第\s*)?([A-Za-z])\s*组?$|^group\s*([A-Za-z])$/i);
+    if (letterM) {
+      const ch = (letterM[1] || letterM[2] || '').toUpperCase();
+      return { empty: false, kind: 0, num: ch.charCodeAt(0), text: s };
+    }
+    const numM = s.match(/^(?:第\s*)?(\d+)\s*组?$|^group\s*(\d+)$/i);
+    if (numM) {
+      return { empty: false, kind: 1, num: parseInt(numM[1] || numM[2], 10), text: s };
+    }
+    return { empty: false, kind: 2, num: 0, text: s };
+  }
+
+  function compareGroupNames(a, b) {
+    const ka = parseGroupOrderKey(a);
+    const kb = parseGroupOrderKey(b);
+    if (ka.empty && kb.empty) return 0;
+    if (ka.empty) return 1;
+    if (kb.empty) return -1;
+    if (ka.kind !== kb.kind) return ka.kind - kb.kind;
+    if (ka.num !== kb.num) return ka.num - kb.num;
+    return ka.text.localeCompare(kb.text, 'zh-CN', { numeric: true });
+  }
+
+  function extractMatchGroupName(m) {
+    if (!m) return '';
+    if (m.group_name) return String(m.group_name).trim();
+    const rn = String(m.round_name || '').trim();
+    const gm = rn.match(/(?:^|\s|·)([A-Za-z0-9\u4e00-\u9fa5]{1,4}组)/);
+    return gm ? gm[1] : '';
+  }
+
   function sortMatchesDesc(list) {
     return [...(Array.isArray(list) ? list : [])].sort((a, b) => {
       const ka = normalizeMatchTimeKey(a && a.match_time);
@@ -63,6 +97,8 @@
       const na = parseMatchNoNumeric(a && a.match_no);
       const nb = parseMatchNoNumeric(b && b.match_no);
       if (na !== null && nb !== null && na !== nb) return nb - na;
+      const gCmp = compareGroupNames(extractMatchGroupName(a), extractMatchGroupName(b));
+      if (gCmp !== 0) return gCmp;
       return Number((b && b.id) || 0) - Number((a && a.id) || 0);
     });
   }
@@ -79,6 +115,8 @@
       if (ka && kb && ka !== kb) return kb.localeCompare(ka);
       if (ka && !kb) return -1;
       if (!ka && kb) return 1;
+      const gCmp = compareGroupNames(extractMatchGroupName(a), extractMatchGroupName(b));
+      if (gCmp !== 0) return gCmp;
       return Number((b && b.id) || 0) - Number((a && a.id) || 0);
     });
   }
@@ -124,11 +162,7 @@
     });
 
     const groupSections = Array.from(groupMap.keys())
-      .sort((a, b) => {
-        if (a === '未分组') return 1;
-        if (b === '未分组') return -1;
-        return a.localeCompare(b, 'zh-CN');
-      })
+      .sort(compareGroupNames)
       .map((gName) => ({ groupName: gName, matches: sortMatchesByNoDesc(groupMap.get(gName)) }));
 
     return {

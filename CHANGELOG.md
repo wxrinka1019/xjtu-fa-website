@@ -9,6 +9,16 @@
 
 ---
 
+## [v2.4.3] - 2026-12-27 · 修改与优化
+
+### 后台小组分层与全站赛程/日历/秩序册分组排序统一（A组始终排在B组上方/前面）
+- **后台参赛球队与名单 & 批量更改分组弹窗按小组纵向分区（[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)）**：
+  - 后台「参赛球队与名单」与「批量更改参赛球队分组」弹窗在存在小组分组时按 **A组 → B组 → … → 未分组** 纵向分块展示（A组区在上、B组区在下），消除批量弹窗内 A组与B组球队卡片同行左右并列的情况。
+- **全站小组自然排序统一（[football-stats.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/football-stats.js)、[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)）**：
+  - 引入统一分组自然排序器 `compareGroupNames`，全站小组赛积分榜数据顺序、全部赛程分组、后台分组赛程、同日同开球时间日历比赛、录入比赛下拉菜单以及一键导出 Word 秩序册均严格保证 **A组排在B组上方/前面**。
+
+---
+
 ## [v2.4.2] - 2026-12-27 · 修改与优化
 
 ### 后台新增球员/球队/裁判员查重比对机制，防误删二次确认由打字改为勾选框确认

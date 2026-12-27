@@ -2544,6 +2544,47 @@ function getPlayerDetail(playerId, options = {}) {
   return detailObj;
 }
 
+function parseGroupOrderKey(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s === '未分组') return { empty: true, kind: 9, num: 0, text: '' };
+  const letterM = s.match(/^(?:第\s*)?([A-Za-z])\s*组?$|^group\s*([A-Za-z])$/i);
+  if (letterM) {
+    const ch = (letterM[1] || letterM[2] || '').toUpperCase();
+    return { empty: false, kind: 0, num: ch.charCodeAt(0), text: s };
+  }
+  const numM = s.match(/^(?:第\s*)?(\d+)\s*组?$|^group\s*(\d+)$/i);
+  if (numM) {
+    return { empty: false, kind: 1, num: parseInt(numM[1] || numM[2], 10), text: s };
+  }
+  return { empty: false, kind: 2, num: 0, text: s };
+}
+
+function compareGroupNames(a, b) {
+  const ka = parseGroupOrderKey(a);
+  const kb = parseGroupOrderKey(b);
+  if (ka.empty && kb.empty) return 0;
+  if (ka.empty) return 1;
+  if (kb.empty) return -1;
+  if (ka.kind !== kb.kind) return ka.kind - kb.kind;
+  if (ka.num !== kb.num) return ka.num - kb.num;
+  return ka.text.localeCompare(kb.text, 'zh-CN', { numeric: true });
+}
+
+function extractGroupFromMatchRow(m, archiveTeamGroupMap = null) {
+  if (!m) return '';
+  if (m.group_name) return String(m.group_name).trim();
+  const rn = String(m.round_name || '').trim();
+  const gm = rn.match(/(?:^|\s|·)([A-Za-z0-9\u4e00-\u9fa5]{1,4}组)/);
+  if (gm) return gm[1];
+  if (archiveTeamGroupMap && m.archive_id) {
+    const hg = archiveTeamGroupMap.get(`${m.archive_id}:${m.home_team_id}`) || '';
+    const ag = archiveTeamGroupMap.get(`${m.archive_id}:${m.away_team_id}`) || '';
+    if (hg && ag && hg === ag) return hg;
+    return hg || ag || '';
+  }
+  return '';
+}
+
 function getArchiveCompetitionData(archiveId, options = {}) {
   const includePrivateContact = Boolean(options && options.includePrivateContact);
   const enrolledRows = db.all(
@@ -2652,7 +2693,7 @@ function getArchiveCompetitionData(archiveId, options = {}) {
     }
   }
 
-  const teamsList = Array.from(enrolledMap.values());
+  const teamsList = Array.from(enrolledMap.values()).sort((a, b) => compareGroupNames(a.group_name, b.group_name));
   const teamInfoMap = new Map(teamsList.map((t) => [t.team_id, t]));
 
   const matchRows = db.all(
@@ -3045,7 +3086,7 @@ function getArchiveCompetitionData(archiveId, options = {}) {
         }
       }
     }
-    const sortedGroupNames = Array.from(groupMap.keys()).sort((x, y) => x.localeCompare(y, 'zh-CN'));
+    const sortedGroupNames = Array.from(groupMap.keys()).sort(compareGroupNames);
     for (const gName of sortedGroupNames) {
       const gTeamSet = new Set(groupMap.get(gName).keys());
       const gEvByTeam = groupCardEventsMap.get(gName) || new Map();
@@ -3414,6 +3455,12 @@ function getPublicCalendarData(filters = {}) {
     '创新港校区-1号巨构东侧足球场',
   ]);
 
+  const archiveTeamRows = db.all('SELECT archive_id, team_id, group_name FROM archive_teams WHERE group_name != \'\'');
+  const archiveTeamGroupMap = new Map();
+  for (const at of archiveTeamRows) {
+    archiveTeamGroupMap.set(`${Number(at.archive_id)}:${Number(at.team_id)}`, String(at.group_name || '').trim());
+  }
+
   const parsed = rows.map((r) => {
     const sortKey = normalizeMatchTimeSortKey(r.match_time);
     const dateStr = sortKey ? sortKey.slice(0, 10) : '';
@@ -3448,6 +3495,7 @@ function getPublicCalendarData(filters = {}) {
         r.away_penalty_score !== null && r.away_penalty_score !== undefined ? Number(r.away_penalty_score) : null,
       status: r.status,
       notes: r.notes || '',
+      _groupName: extractGroupFromMatchRow(r, archiveTeamGroupMap),
       _sortKey: sortKey,
     };
   });
@@ -3476,9 +3524,11 @@ function getPublicCalendarData(filters = {}) {
       if (a._sortKey && b._sortKey && a._sortKey !== b._sortKey) return a._sortKey.localeCompare(b._sortKey);
       if (a._sortKey && !b._sortKey) return -1;
       if (!a._sortKey && b._sortKey) return 1;
+      const gCmp = compareGroupNames(a._groupName, b._groupName);
+      if (gCmp !== 0) return gCmp;
       return a.id - b.id;
     })
-    .map(({ _sortKey, ...rest }) => rest);
+    .map(({ _sortKey, _groupName, ...rest }) => rest);
 
   const months = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
   const venues = Array.from(venueSet);
