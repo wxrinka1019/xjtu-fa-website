@@ -9,6 +9,18 @@
 
 ---
 
+## [v2.4.5] - 2026-12-28 · 修改与优化
+
+### 文案统一为「进球/点球」、射手榜居中对齐及红黄牌榜去图标分列展示
+- **全站文案统一（[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)、[share.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/share.js)、[site-i18n.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-i18n.js)）**：
+  - 将前后台、分享卡片及双语字典中的「总进球/点球」全部统一改为 **「进球/点球」**。
+- **射手榜与生涯进球榜「进球/点球」表头与数据居中对齐（[site.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/site.css)、[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)）**：
+  - 赛事射手榜预览卡片（`.lb-stat-col-goal`）、完整射手榜表格以及球员页生涯进球榜侧边栏（`.sidebar-career-scorers`）统一固定列宽并使表头与下方 `X/Y` 数据严格居中对齐。
+- **红黄牌榜去图标并拆分为「黄牌 / 红牌」独立居中数值列（[site.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/site.css)、[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)、[site-i18n.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-i18n.js)）**：
+  - 移除红黄牌榜预览卡片、完整球员/球队红黄牌榜表格与展开场次汇总中的红/黄牌图标，按 **「黄牌」在前、「红牌」在后** 分别标注表头并展示居中纯数字（含深色模式配色适配，`player_cards` 展开行动态适配 `colspan="6"`）。
+
+---
+
 ## [v2.4.4] - 2026-12-28 · 修改与优化
 
 ### 手机端排版修复、书院排名置顶、全站进球格式统一、球队 logo+队名展示与触控拖拽优化

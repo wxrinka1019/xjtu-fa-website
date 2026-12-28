@@ -721,7 +721,7 @@
                 <th>学号 / 班级</th>
                 <th style="text-align:center;">所属球队</th>
                 <th style="text-align:center;">出场 / 首发</th>
-                <th style="text-align:center;">总进球/点球 · 助攻</th>
+                <th style="text-align:center;">进球/点球 · 助攻</th>
                 <th style="text-align:center;">荣誉数</th>
                 <th style="text-align:center;">操作</th>
               </tr>

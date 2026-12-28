@@ -3953,6 +3953,7 @@ a.honor-pill-other:hover {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 0 4px;
   margin-bottom: 10px;
   text-decoration: none;
   color: var(--xjtu-blue-dark);
@@ -4040,6 +4041,65 @@ a.honor-pill-other:hover {
 .lb-row-stat {
   flex-shrink: 0;
   white-space: nowrap;
+}
+
+.lb-stat-col-goal {
+  width: 66px;
+  text-align: center;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-card-cols {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.lb-card-col-lbl,
+.lb-card-col-val {
+  width: 36px;
+  text-align: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-card-col-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.lb-card-col-val,
+.lb-card-num {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-card-col-val {
+  font-size: 13.5px;
+}
+
+.lb-card-col-val.is-yellow,
+.lb-card-num.is-yellow {
+  color: #b45309;
+}
+
+.lb-card-col-val.is-red,
+.lb-card-num.is-red {
+  color: #b91c1c;
+}
+
+[data-theme="dark"] .lb-card-col-val.is-yellow,
+[data-theme="dark"] .lb-card-num.is-yellow {
+  color: #fbbf24;
+}
+
+[data-theme="dark"] .lb-card-col-val.is-red,
+[data-theme="dark"] .lb-card-num.is-red {
+  color: #f87171;
 }
 
 .lb-row-right {
@@ -4452,6 +4512,19 @@ a.player-team-chip.is-link:hover {
 @media (max-width: 640px) {
   .lb-card {
     padding: 12px 11px;
+  }
+  .lb-card-head {
+    padding: 0 2px;
+  }
+  .lb-stat-col-goal {
+    width: 58px;
+  }
+  .lb-card-col-lbl,
+  .lb-card-col-val {
+    width: 32px;
+  }
+  .lb-card-col-val {
+    font-size: 13px;
   }
   .lb-row {
     padding: 7px 2px;
@@ -4943,6 +5016,18 @@ a.player-team-chip.is-link:hover {
   font-weight: 700;
   margin-left: 2px;
   color: var(--text-muted);
+}
+
+.sidebar-career-scorers .sidebar-ranking-head {
+  padding: 15px 14px 12px 18px;
+  flex-wrap: nowrap;
+}
+
+.sidebar-career-scorers .sidebar-ranking-unit,
+.sidebar-career-scorers .sidebar-rank-val {
+  width: 66px;
+  text-align: center;
+  flex-shrink: 0;
 }
 
 .sidebar-rank-delta {

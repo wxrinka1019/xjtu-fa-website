@@ -1302,7 +1302,7 @@
                 `<span class="lb-card-ev-chip">${renderEventSvgIcon(d.event_type, 13)}${d.minute_label ? `<span>${escapeHtml(d.minute_label)}</span>` : ''}</span>`
             )
             .join('');
-          const fallback = `${m.red_cards > 0 ? `<span class="lb-card-count is-red">🟥 ${m.red_cards}</span>` : ''}${m.yellow_cards > 0 ? `<span class="lb-card-count is-yellow">🟨 ${m.yellow_cards}</span>` : ''}`;
+          const fallback = `${m.yellow_cards > 0 ? `<span class="lb-card-count is-yellow">黄牌 ${m.yellow_cards}</span>` : ''}${m.red_cards > 0 ? `<span class="lb-card-count is-red">红牌 ${m.red_cards}</span>` : ''}`;
           return `
             <a href="#/matches/${m.match_id}" class="lb-rank-match-row">
               <div class="lb-rank-match-left">
@@ -1339,8 +1339,8 @@
                   <span class="lb-rank-match-score"><span class="team-name-text">${escapeHtml(m.home_team_name)}</span> <strong>${m.home_score}:${m.away_score}</strong> <span class="team-name-text">${escapeHtml(m.away_team_name)}</span></span>
                 </div>
                 <div class="lb-rank-match-right">
-                  ${m.red_cards > 0 ? `<span class="lb-card-count is-red">🟥 ${m.red_cards}</span>` : ''}
-                  ${m.yellow_cards > 0 ? `<span class="lb-card-count is-yellow">🟨 ${m.yellow_cards}</span>` : ''}
+                  ${m.yellow_cards > 0 ? `<span class="lb-card-count is-yellow">黄牌 ${m.yellow_cards}</span>` : ''}
+                  ${m.red_cards > 0 ? `<span class="lb-card-count is-red">红牌 ${m.red_cards}</span>` : ''}
                 </div>
               </div>
               ${playersHtml ? `<div class="lb-rank-match-players">${playersHtml}</div>` : ''}
@@ -1550,7 +1550,7 @@
         <a href="${href}" class="lb-card lb-card-link">
           <div class="lb-card-head">
             <span class="lb-card-title">射手榜</span>
-            <span class="lb-card-unit">总进球/点球</span>
+            <span class="lb-card-unit lb-stat-col-goal">进球/点球</span>
           </div>
           ${preview
             .map(
@@ -1563,7 +1563,7 @@
                 <span class="player-name-text lb-row-player-name">${escapeHtml(s.player_name)}</span>${renderPlayerRoleBadges({ isSpecial: s.is_special_athlete })}
                 <span class="team-name-text lb-row-team-name">${escapeHtml(s.team_name || '')}</span>
               </div>
-              <strong class="lb-row-stat" style="color:var(--xjtu-blue);">${s.goals || 0}/${s.penalties || 0}</strong>
+              <strong class="lb-row-stat lb-stat-col-goal" style="color:var(--xjtu-blue);">${s.goals || 0}/${s.penalties || 0}</strong>
             </div>
           `
             )
@@ -1610,6 +1610,10 @@
         <a href="${href}" class="lb-card lb-card-link">
           <div class="lb-card-head">
             <span class="lb-card-title">球员红黄牌榜</span>
+            <div class="lb-card-cols">
+              <span class="lb-card-col-lbl">黄牌</span>
+              <span class="lb-card-col-lbl">红牌</span>
+            </div>
           </div>
           ${preview
             .map(
@@ -1622,7 +1626,10 @@
                 <span class="player-name-text lb-row-player-name">${escapeHtml(c.player_name)}</span>${renderPlayerRoleBadges({ isSpecial: c.is_special_athlete })}
                 <span class="team-name-text lb-row-team-name">${escapeHtml(c.team_name || '')}</span>
               </div>
-              <span class="lb-row-stat" style="font-weight:700;">🟥 ${c.red_cards} · 🟨 ${c.yellow_cards}</span>
+              <div class="lb-card-cols">
+                <span class="lb-card-col-val is-yellow">${c.yellow_cards || 0}</span>
+                <span class="lb-card-col-val is-red">${c.red_cards || 0}</span>
+              </div>
             </div>
           `
             )
@@ -1639,6 +1646,10 @@
         <a href="${href}" class="lb-card lb-card-link">
           <div class="lb-card-head">
             <span class="lb-card-title">球队红黄牌榜</span>
+            <div class="lb-card-cols">
+              <span class="lb-card-col-lbl">黄牌</span>
+              <span class="lb-card-col-lbl">红牌</span>
+            </div>
           </div>
           ${preview
             .map(
@@ -1649,7 +1660,10 @@
                 <img src="${escapeHtml(c.team_logo || '/assets/logo-default.svg')}" alt="" style="width:24px;height:24px;object-fit:contain;border-radius:4px;flex-shrink:0;">
                 <span class="team-name-text lb-row-player-name">${escapeHtml(c.team_name)}</span>
               </div>
-              <span class="lb-row-stat" style="font-weight:700;">🟥 ${c.red_cards} · 🟨 ${c.yellow_cards}</span>
+              <div class="lb-card-cols">
+                <span class="lb-card-col-val is-yellow">${c.yellow_cards || 0}</span>
+                <span class="lb-card-col-val is-red">${c.red_cards || 0}</span>
+              </div>
             </div>
           `
             )
@@ -1855,8 +1869,8 @@
               <tr>
                 <th style="width:50px;">排名</th>
                 <th>球队</th>
-                <th style="text-align:center;">红牌</th>
                 <th style="text-align:center;">黄牌</th>
+                <th style="text-align:center;">红牌</th>
                 <th style="width:40px;"></th>
               </tr>
             </thead>
@@ -1873,8 +1887,8 @@
                       <span>${escapeHtml(c.team_name)}</span>
                     </a>
                   </td>
-                  <td style="text-align:center;font-weight:800;color:#b91c1c;">🟥 ${c.red_cards}</td>
-                  <td style="text-align:center;font-weight:800;color:#b45309;">🟨 ${c.yellow_cards}</td>
+                  <td class="lb-card-num is-yellow" style="text-align:center;white-space:nowrap;">${c.yellow_cards || 0}</td>
+                  <td class="lb-card-num is-red" style="text-align:center;white-space:nowrap;">${c.red_cards || 0}</td>
                   <td style="text-align:center;">
                     <button type="button" class="lb-tri-btn" data-lb-toggle="${detailId}" aria-expanded="false" aria-label="展开或收起"><span class="lb-tri" aria-hidden="true">▼</span></button>
                   </td>
@@ -1892,12 +1906,9 @@
         </div>
       `;
     } else {
-      const statColTitle =
-        activeBoard.key === 'scorers'
-          ? '总进球/点球'
-          : activeBoard.key === 'assists'
-          ? '助攻'
-          : '红牌 / 黄牌';
+      const isPlayerCardsBoard = activeBoard.key === 'player_cards';
+      const detailColspan = isPlayerCardsBoard ? 6 : 5;
+      const statColTitle = activeBoard.key === 'scorers' ? '进球/点球' : '助攻';
 
       tableHtml = `
         <div class="lb-table-scroll">
@@ -1907,20 +1918,24 @@
                 <th style="width:50px;">排名</th>
                 <th>球员</th>
                 <th>所属球队</th>
-                <th style="text-align:right;">${statColTitle}</th>
+                ${
+                  isPlayerCardsBoard
+                    ? '<th style="text-align:center;">黄牌</th><th style="text-align:center;">红牌</th>'
+                    : `<th style="text-align:${activeBoard.key === 'scorers' ? 'center' : 'right'};">${statColTitle}</th>`
+                }
                 ${isExpandableBoard ? '<th style="width:40px;"></th>' : ''}
               </tr>
             </thead>
             <tbody>
               ${items
                 .map((row, idx) => {
-                  let statCell = '';
-                  if (activeBoard.key === 'scorers') {
-                    statCell = `<strong style="color:var(--xjtu-blue);font-size:15px;">${row.goals || 0}/${row.penalties || 0}</strong>`;
-                  } else if (activeBoard.key === 'assists') {
-                    statCell = `<strong style="color:var(--pitch-green);font-size:15px;">${row.assists} 次</strong>`;
+                  let statCells = '';
+                  if (isPlayerCardsBoard) {
+                    statCells = `<td class="lb-card-num is-yellow" style="text-align:center;white-space:nowrap;">${row.yellow_cards || 0}</td><td class="lb-card-num is-red" style="text-align:center;white-space:nowrap;">${row.red_cards || 0}</td>`;
+                  } else if (activeBoard.key === 'scorers') {
+                    statCells = `<td style="text-align:center;white-space:nowrap;"><strong style="color:var(--xjtu-blue);font-size:15px;">${row.goals || 0}/${row.penalties || 0}</strong></td>`;
                   } else {
-                    statCell = `<span style="font-weight:800;">🟥 ${row.red_cards} · 🟨 ${row.yellow_cards}</span>`;
+                    statCells = `<td style="text-align:right;white-space:nowrap;"><strong style="color:var(--pitch-green);font-size:15px;">${row.assists} 次</strong></td>`;
                   }
                   const rankCls =
                     activeBoard.key === 'scorers'
@@ -1944,7 +1959,7 @@
                       <td>
                         ${row.team_id ? `<a href="#/teams/${row.team_id}" class="team-name-text" style="font-weight:600;">${escapeHtml(row.team_name || '')}</a>` : `<span class="team-name-text">${escapeHtml(row.team_name || '—')}</span>`}
                       </td>
-                      <td style="text-align:right;white-space:nowrap;">${statCell}</td>
+                      ${statCells}
                       ${
                         isExpandableBoard
                           ? `<td style="text-align:center;">
@@ -1956,7 +1971,7 @@
                     ${
                       isExpandableBoard
                         ? `<tr class="lb-detail-tr hidden" id="${detailId}">
-                            <td colspan="5">
+                            <td colspan="${detailColspan}">
                               <div class="lb-rank-matches is-full">${renderLeaderboardMatchRowsHtml(activeBoard.key, row.matches)}</div>
                             </td>
                           </tr>`
@@ -3382,10 +3397,10 @@
   function renderCareerScorersSidebarHtml(scorers) {
     const list = Array.isArray(scorers) ? scorers : [];
     return `
-      <div class="sidebar-ranking-card">
+      <div class="sidebar-ranking-card sidebar-career-scorers">
         <div class="sidebar-ranking-head">
           <h2 class="sidebar-ranking-title">生涯进球榜</h2>
-          <span class="sidebar-ranking-unit">总进球/点球</span>
+          <span class="sidebar-ranking-unit">进球/点球</span>
         </div>
         ${
           list.length
@@ -3635,7 +3650,7 @@
         <div class="football-stat-grid">
           <div class="football-stat-box">
             <div class="football-stat-val">${st.goals || 0}/${st.penalty_goals || 0}</div>
-            <div class="football-stat-label">总进球/点球</div>
+            <div class="football-stat-label">进球/点球</div>
           </div>
           <div class="football-stat-box" style="border-top-color:#15803d;">
             <div class="football-stat-val" style="color:#15803d;">${st.assists || 0}</div>
