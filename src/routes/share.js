@@ -269,7 +269,7 @@ router.get('/players/:id', (req, res) => {
     teamLabel,
     p.career_status || '现役',
     `出场 ${st.appearances || 0} / 首发 ${st.starts || 0}`,
-    `生涯 ${st.goals || 0} 球 ${st.assists || 0} 助`,
+    `生涯总进球/点球 ${st.goals || 0}/${st.penalty_goals || 0} · ${st.assists || 0} 助`,
     st.honors_count ? `${st.honors_count} 项荣誉` : '',
   ]
     .filter(Boolean)

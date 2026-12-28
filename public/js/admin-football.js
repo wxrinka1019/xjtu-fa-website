@@ -721,7 +721,7 @@
                 <th>学号 / 班级</th>
                 <th style="text-align:center;">所属球队</th>
                 <th style="text-align:center;">出场 / 首发</th>
-                <th style="text-align:center;">进球 / 助攻</th>
+                <th style="text-align:center;">总进球/点球 · 助攻</th>
                 <th style="text-align:center;">荣誉数</th>
                 <th style="text-align:center;">操作</th>
               </tr>
@@ -774,7 +774,7 @@
                           </div>
                         </td>
                         <td style="white-space:nowrap;text-align:center;"><strong>${st.appearances || 0}</strong> / <strong>${st.starts || 0}</strong></td>
-                        <td style="white-space:nowrap;text-align:center;"><strong>${st.goals || 0}</strong> 球 / <strong>${st.assists || 0}</strong> 助</td>
+                        <td style="white-space:nowrap;text-align:center;"><strong>${st.goals || 0}/${st.penalty_goals || 0}</strong> · <strong>${st.assists || 0}</strong> 助</td>
                         <td style="text-align:center;"><span class="badge badge-gold">🏆 ${st.honors_count || 0}</span></td>
                         <td style="text-align:center;">
                           <div class="table-actions">

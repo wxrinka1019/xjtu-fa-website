@@ -1136,7 +1136,7 @@
               <div class="carousel-sort-cover">
                 <img src="${escapeHtml(item.cover_image || '/assets/hero-default.svg')}" alt="${escapeHtml(item.title)}">
                 <span class="carousel-sort-order-badge">第 ${idx + 1} 张</span>
-                <span class="carousel-sort-grip" title="按住拖动排序">⋮⋮ 拖动</span>
+                <span class="carousel-sort-grip" title="按住拖动排序">⋮⋮ 按住拖动</span>
               </div>
               <div class="carousel-sort-body">
                 <div><span class="badge ${getNewsBadgeClass(item.category)}">${escapeHtml(item.category)}</span></div>
@@ -1189,6 +1189,123 @@
           dragFromIdx = null;
           renderCarouselSortCards();
           await persistCarouselOrder();
+        });
+
+        // 移动端触控拖拽排序（拖动手柄即时触发，卡片正文长按触发，避免干扰正常上下滚动）
+        card.addEventListener('touchstart', (e) => {
+          if (!e.touches || e.touches.length !== 1) return;
+          if (e.target.closest('button, a')) return;
+
+          const isGrip = Boolean(e.target.closest('.carousel-sort-grip'));
+          const firstTouch = e.touches[0];
+          const fromIdx = Number(card.getAttribute('data-sort-idx'));
+          const rect = card.getBoundingClientRect();
+          const offsetX = firstTouch.clientX - rect.left;
+          const offsetY = firstTouch.clientY - rect.top;
+          const startX = firstTouch.clientX;
+          const startY = firstTouch.clientY;
+          let lastTouch = firstTouch;
+          let touchDragging = false;
+          let touchToIdx = fromIdx;
+          let ghost = null;
+          let holdTimer = null;
+
+          const clearDragOver = () => {
+            cards.forEach((c) => c.classList.remove('drag-over'));
+          };
+
+          const beginTouchDrag = (touch) => {
+            if (touchDragging) return;
+            touchDragging = true;
+            touchToIdx = fromIdx;
+            ghost = card.cloneNode(true);
+            ghost.removeAttribute('draggable');
+            ghost.classList.add('touch-dragging-ghost');
+            ghost.style.width = `${rect.width}px`;
+            ghost.style.height = `${rect.height}px`;
+            ghost.style.left = `${touch.clientX - offsetX}px`;
+            ghost.style.top = `${touch.clientY - offsetY}px`;
+            document.body.appendChild(ghost);
+            card.classList.add('dragging');
+          };
+
+          const cleanupTouch = () => {
+            if (holdTimer) {
+              clearTimeout(holdTimer);
+              holdTimer = null;
+            }
+            if (ghost && ghost.parentNode) {
+              ghost.parentNode.removeChild(ghost);
+            }
+            ghost = null;
+            card.classList.remove('dragging');
+            clearDragOver();
+            window.removeEventListener('touchmove', onTouchMove);
+            window.removeEventListener('touchend', onTouchEnd);
+            window.removeEventListener('touchcancel', onTouchEnd);
+          };
+
+          const onTouchMove = (ev) => {
+            if (!ev.touches || !ev.touches.length) return;
+            const t = ev.touches[0];
+            lastTouch = t;
+            if (!touchDragging) {
+              if (Math.hypot(t.clientX - startX, t.clientY - startY) > 8) {
+                cleanupTouch();
+              }
+              return;
+            }
+            ev.preventDefault();
+            if (ghost) {
+              ghost.style.left = `${t.clientX - offsetX}px`;
+              ghost.style.top = `${t.clientY - offsetY}px`;
+            }
+            const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+            if (t.clientY < 64) {
+              window.scrollBy(0, -10);
+            } else if (vh > 0 && t.clientY > vh - 64) {
+              window.scrollBy(0, 10);
+            }
+            const hit = document.elementFromPoint(t.clientX, t.clientY);
+            const grid = document.getElementById('carouselSortGrid');
+            const rawTarget = hit ? hit.closest('.carousel-sort-card') : null;
+            const target = rawTarget && grid && grid.contains(rawTarget) ? rawTarget : null;
+            clearDragOver();
+            if (target && target !== card) {
+              target.classList.add('drag-over');
+              touchToIdx = Number(target.getAttribute('data-sort-idx'));
+            } else {
+              touchToIdx = fromIdx;
+            }
+          };
+
+          const onTouchEnd = async (ev) => {
+            const wasDragging = touchDragging;
+            const from = fromIdx;
+            const to = touchToIdx;
+            const isCommit = ev.type === 'touchend';
+            cleanupTouch();
+            if (isCommit && wasDragging && from !== null && to !== null && !Number.isNaN(from) && !Number.isNaN(to) && from !== to) {
+              const [moved] = carouselItems.splice(from, 1);
+              carouselItems.splice(to, 0, moved);
+              renderCarouselSortCards();
+              await persistCarouselOrder();
+            }
+          };
+
+          window.addEventListener('touchmove', onTouchMove, { passive: false });
+          window.addEventListener('touchend', onTouchEnd);
+          window.addEventListener('touchcancel', onTouchEnd);
+
+          if (isGrip) {
+            e.preventDefault();
+            beginTouchDrag(firstTouch);
+          } else {
+            holdTimer = setTimeout(() => {
+              holdTimer = null;
+              beginTouchDrag(lastTouch);
+            }, 160);
+          }
         });
       });
 

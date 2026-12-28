@@ -3055,7 +3055,8 @@ a.match-card-link:hover .match-card-foot {
 
 @media (max-width: 720px) {
   .leaderboard-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
   .match-card-head {
     padding: 7px 10px;
@@ -3616,9 +3617,14 @@ a.match-card-link:hover .match-card-foot {
   align-items: center;
   gap: 5px;
   padding: 6px 13px;
-  border-radius: 999px;
+  border-radius: 12px;
   font-size: 13.5px;
   font-weight: 700;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  line-height: 1.4;
   transition: transform var(--transition), box-shadow var(--transition);
 }
 
@@ -3924,6 +3930,9 @@ a.honor-pill-other:hover {
   background: #fafcff;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .lb-card-link {
@@ -3959,6 +3968,14 @@ a.honor-pill-other:hover {
   color: var(--xjtu-blue-dark);
 }
 
+.lb-card-unit,
+.sidebar-ranking-unit {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 .lb-card-more {
   font-size: 12.5px;
   font-weight: 700;
@@ -3974,6 +3991,8 @@ a.honor-pill-other:hover {
   border-bottom: 1px dashed var(--border-color);
   font-size: 13.5px;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .lb-row:last-of-type {
@@ -3986,6 +4005,41 @@ a.honor-pill-other:hover {
   gap: 7px;
   min-width: 0;
   flex: 1;
+  overflow: hidden;
+}
+
+.lb-row-left > .badge {
+  flex-shrink: 0;
+}
+
+.lb-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lb-row-player-name {
+  font-weight: 700;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-row-team-name {
+  font-size: 12px;
+  opacity: 0.78;
+  min-width: 0;
+  flex: 0 10 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-row-stat {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .lb-row-right {
@@ -4218,6 +4272,7 @@ a.honor-pill-other:hover {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
 }
 
 .player-honor-group {
@@ -4225,6 +4280,9 @@ a.honor-pill-other:hover {
   border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
   background: #fafcff;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .player-honor-group-title {
@@ -4238,16 +4296,106 @@ a.honor-pill-other:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 9px;
+  min-width: 0;
 }
 
 .player-honor-pill {
   padding: 7px 13px;
   font-size: 13.5px;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  line-height: 1.45;
+  border-radius: 10px;
+  text-align: left;
 }
 
 .player-honor-empty {
   font-size: 13px;
   color: var(--text-muted);
+}
+
+/* 球员界面球队标识芯片（同时显示队徽与队名） */
+.player-team-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 5px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  max-width: 100%;
+  border: 1px solid transparent;
+  text-decoration: none;
+  transition: background var(--transition), border-color var(--transition), transform var(--transition);
+}
+
+.player-team-chip.is-college {
+  background: #eef5fc;
+  border-color: #c8def5;
+}
+
+.player-team-chip.is-hometown {
+  background: #ecfdf5;
+  border-color: #bbf7d0;
+}
+
+a.player-team-chip.is-link:hover {
+  transform: translateY(-1px);
+  border-color: var(--xjtu-blue);
+}
+
+.player-team-chip-logo {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 4px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  padding: 1px;
+  flex-shrink: 0;
+}
+
+.player-inline-team-logo {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  border-radius: 3px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  padding: 1px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.sidebar-rank-meta-team {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.sidebar-rank-meta-team span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-theme="dark"] .player-team-chip.is-college {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: #2f4b78;
+}
+
+[data-theme="dark"] .player-team-chip.is-hometown {
+  background: rgba(22, 163, 74, 0.16);
+  border-color: #1f5c39;
+}
+
+[data-theme="dark"] .player-team-chip-logo,
+[data-theme="dark"] .player-inline-team-logo {
+  background: #f1f5f9;
 }
 
 .lb-avatar {
@@ -4299,6 +4447,53 @@ a.honor-pill-other:hover {
 
 .lb-full-table tr:last-child td {
   border-bottom: none;
+}
+
+@media (max-width: 640px) {
+  .lb-card {
+    padding: 12px 11px;
+  }
+  .lb-row {
+    padding: 7px 2px;
+    font-size: 12.5px;
+    gap: 6px;
+  }
+  .lb-row-left {
+    gap: 5px;
+  }
+  .lb-avatar {
+    width: 24px;
+    height: 24px;
+  }
+  .lb-row-team-name {
+    font-size: 11px;
+    max-width: 72px;
+  }
+  .lb-full-table {
+    font-size: 12.5px;
+  }
+  .lb-full-table th,
+  .lb-full-table td {
+    padding: 8px 6px;
+  }
+  .lb-full-table .lb-avatar {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  .player-honor-group {
+    padding: 11px 12px;
+  }
+  .player-honor-pill {
+    padding: 6px 10px;
+    font-size: 12.5px;
+  }
+  .honor-pill-gold,
+  .honor-pill-silver,
+  .honor-pill-bronze,
+  .honor-pill-other {
+    padding: 5px 10px;
+    font-size: 12.5px;
+  }
 }
 
 @media (max-width: 640px) {
@@ -5051,6 +5246,13 @@ a.honor-pill-other:hover {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.xcr-team-chart-mount {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .xcr-board-acc {
@@ -5819,41 +6021,86 @@ a.honor-pill-other:hover {
   flex-shrink: 0;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 780px) {
+  .xcr-page-title {
+    font-size: 20px;
+  }
   .xcr-board-table-head {
     display: none;
   }
+  .xcr-board-acc {
+    min-width: 0;
+    max-width: 100%;
+  }
   .xcr-board-acc > summary.xcr-board-row {
-    grid-template-columns: 38px minmax(0, 1fr) auto;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    column-gap: 8px;
     row-gap: 8px;
-    padding: 12px 12px;
+    padding: 12px 11px;
+  }
+  .xcr-board-col-rank {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .xcr-board-col-team {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 8px;
+    min-width: 0;
+  }
+  .xcr-board-logo {
+    width: 32px;
+    height: 32px;
+    padding: 2px;
+  }
+  .xcr-board-col-pts {
+    grid-column: 3;
+    grid-row: 1;
+    justify-content: flex-end;
+    gap: 6px;
   }
   .xcr-board-col-form {
-    grid-column: 2 / 4;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+    padding-left: 42px;
+  }
+  .xcr-form-dots {
+    gap: 5px;
     justify-content: flex-start;
   }
   .xcr-form-dots .xcr-outcome-pill {
-    min-width: 30px;
-    height: 26px;
+    min-width: 28px;
+    height: 25px;
     padding: 0 7px;
-    font-size: 13px;
+    font-size: 12.5px;
   }
   .xcr-board-name {
-    font-size: 15px;
+    font-size: 14.5px;
   }
   .xcr-board-pts {
-    font-size: 17px;
+    font-size: 16px;
   }
   .xcr-board-expand {
-    padding: 14px 14px 16px;
+    padding: 13px 11px 15px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .xcr-expand-section {
+    min-width: 0;
+    max-width: 100%;
   }
   .xcr-recent-card {
-    flex: 0 0 228px;
+    flex: 0 0 226px;
+  }
+  .xcr-range-tabs {
+    gap: 7px;
   }
   .xcr-range-btn {
-    min-width: 74px;
-    padding: 8px 14px;
-    font-size: 13.5px;
+    min-width: 0;
+    flex: 1 1 auto;
+    padding: 8px 10px;
+    font-size: 13px;
   }
 }
 
@@ -5913,8 +6160,11 @@ a.honor-pill-other:hover {
 @media (max-width: 1024px) {
   .teams-page-layout,
   .players-page-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
+  }
+  .teams-page-layout .sidebar-ranking-col {
+    order: -1;
   }
   .sidebar-ranking-col {
     position: static;

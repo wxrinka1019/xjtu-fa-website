@@ -1117,9 +1117,9 @@ textarea {
   gap: 16px;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .standings-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1128,6 +1128,14 @@ textarea {
   border-radius: var(--radius-md);
   background: #ffffff;
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.standings-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .standings-card-title {
@@ -1164,6 +1172,34 @@ textarea {
 .standings-table th.st-team-col {
   text-align: left;
   padding-left: 12px;
+  padding-right: 12px;
+}
+
+.st-team-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-decoration: none;
+}
+
+.st-team-logo {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.st-team-name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .standings-table tr:last-child td {
@@ -1613,11 +1649,20 @@ a.player-name-text:hover {
   }
   .standings-table th,
   .standings-table td {
-    padding: 6px 5px;
+    padding: 6px 6px;
   }
   .standings-table td.st-team-col,
   .standings-table th.st-team-col {
     padding-left: 8px;
+    padding-right: 10px;
+    max-width: 132px;
+  }
+  .st-team-logo {
+    width: 18px;
+    height: 18px;
+  }
+  .st-team-link {
+    gap: 5px;
   }
 }
 

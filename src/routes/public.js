@@ -826,6 +826,7 @@ router.get('/players', (req, res) => {
         hometown_team: hometownTeams[0] || null,
         hometown_teams: hometownTeams,
         goals: st.goals,
+        penalty_goals: st.penalty_goals || 0,
         assists: st.assists,
         appearances: st.appearances || 0,
         starts: st.starts || 0,
@@ -851,10 +852,15 @@ router.get('/players', (req, res) => {
         career_status: p.career_status || '现役',
         is_special_athlete: Boolean(p.is_special_athlete),
         goals: p.goals,
+        penalty_goals: p.penalty_goals || 0,
         assists: p.assists,
         team_name:
           (p.college_team && p.college_team.name) ||
           (p.hometown_teams && p.hometown_teams.length ? p.hometown_teams.map((t) => t.name).join(' / ') : ''),
+        team_logo:
+          (p.college_team && p.college_team.logo_url) ||
+          (p.hometown_teams && p.hometown_teams[0] && p.hometown_teams[0].logo_url) ||
+          '',
       }));
 
     return {

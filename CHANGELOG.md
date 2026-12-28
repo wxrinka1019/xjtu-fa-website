@@ -9,6 +9,27 @@
 
 ---
 
+## [v2.4.4] - 2026-12-28 · 修改与优化
+
+### 手机端排版修复、书院排名置顶、全站进球格式统一、球队 logo+队名展示与触控拖拽优化
+- **手机端 4 处排版问题修复（[common.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/common.css)、[site.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/site.css)、[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)）**：
+  - 修复赛事数据榜卡片与完整榜单表在手机端出格的问题（`minmax(0, 1fr)`、弹性省略号截断、`.lb-table-scroll` 横向滚动）；
+  - 修复书院排名（XCR）榜单页手机端行内网格错位（显式固定排名/球队/积分/最近赛果所在行列，断点提前至 `780px`）；
+  - 修复球员详情页荣誉记录徽章因继承 `white-space: nowrap` 导致在手机端超屏出格的问题，支持自动换行；
+  - 修复小组赛积分榜部分长队名与「轮次」列冲突重叠的问题（`max-width: 132px` 截断省略 + `padding-right` 间距 + `.standings-table-scroll`）。
+- **手机端球队页面书院排名置顶（[site.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/site.css)）**：
+  - 在 `<= 1024px` 屏幕宽度下将 `.teams-page-layout .sidebar-ranking-col` 设为 `order: -1`，使书院排名置于球队列表最上方，桌面端双栏布局保持不变。
+- **全站进球显示统一为「总进球/点球」（[public.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/public.js)、[football-stats.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/football-stats.js)、[share.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/share.js)、[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)、[site-i18n.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-i18n.js)）**：
+  - 统一赛事详情射手榜预览、完整射手榜及其展开场次明细、球员页生涯进球榜、球员详情页总进球卡片/进球记录标题/赛事及单场徽章、分享卡片摘要与后台球员表格为 `总进球/点球`（如 `8/2`）格式。
+- **球员界面显示书院/老乡杯队时同时展示队徽 logo 与队名（[public.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/public.js)、[football-stats.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/football-stats.js)、[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)、[site.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/site.css)）**：
+  - 球员列表卡片、生涯进球榜侧边栏、球员详情顶部所属球队标签、进球记录所属球队标签以及参赛记录全部同步显示球队 logo 与队名。
+- **手机端后台新闻轮播触控拖拽排序（[admin.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin.js)、[admin.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/admin.css)）**：
+  - 新增原生触控拖拽排序（`touchstart` / `touchmove` / `touchend` / `touchcancel`、手柄即时拖动、卡片长按拖动防误触、浮动跟随卡片、边缘自动滚动与实时保存顺序）。
+- **页脚文案更新（[index.html](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/index.html)、[site-i18n.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-i18n.js)）**：
+  - 将页脚入口文案由「社团管理员入口」改为「管理员入口」。
+
+---
+
 ## [v2.4.3] - 2026-12-27 · 修改与优化
 
 ### 后台小组分层与全站赛程/日历/秩序册分组排序统一（A组始终排在B组上方/前面）

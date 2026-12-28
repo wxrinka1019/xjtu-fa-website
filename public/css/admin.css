@@ -615,13 +615,43 @@
   position: absolute;
   top: 8px;
   right: 8px;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.94);
   color: var(--xjtu-blue-dark);
   font-size: 12px;
   font-weight: 800;
-  padding: 2px 7px;
+  padding: 4px 9px;
   border-radius: 6px;
   letter-spacing: 1px;
+  touch-action: none;
+  cursor: grab;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+}
+
+.carousel-sort-card.touch-dragging-ghost {
+  position: fixed;
+  z-index: 1500;
+  pointer-events: none;
+  margin: 0;
+  opacity: 0.94;
+  border-color: var(--xjtu-blue);
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.28);
+  transform: scale(1.03);
+  transition: none !important;
+}
+
+@media (max-width: 640px) {
+  .carousel-sort-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .carousel-sort-grip {
+    padding: 6px 11px;
+    font-size: 13px;
+  }
+  .carousel-sort-actions .btn {
+    min-width: 34px;
+    min-height: 32px;
+  }
 }
 
 .carousel-sort-body {

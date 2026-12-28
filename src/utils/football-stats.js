@@ -2327,7 +2327,7 @@ function getPlayerDetail(playerId, options = {}) {
             m.home_score, m.away_score, m.status,
             a.title AS archive_title, a.academic_year,
             ht.name AS home_team_name, at.name AS away_team_name,
-            t.name AS team_name,
+            t.name AS team_name, t.logo_url AS team_logo,
             p.name AS player_name, rp.name AS related_player_name
      FROM match_events e
      INNER JOIN matches m ON m.id = e.match_id
@@ -2382,7 +2382,7 @@ function getPlayerDetail(playerId, options = {}) {
             m.home_score, m.away_score,
             a.title AS archive_title, a.academic_year, a.event_date,
             ht.name AS home_team_name, at.name AS away_team_name,
-            t.name AS team_name
+            t.name AS team_name, t.logo_url AS team_logo
      FROM match_events e
      INNER JOIN matches m ON m.id = e.match_id
      LEFT JOIN archives a ON a.id = m.archive_id
@@ -2403,6 +2403,7 @@ function getPlayerDetail(playerId, options = {}) {
         academic_year: g.academic_year || '',
         event_date: g.event_date || '',
         team_name: g.team_name || '',
+        team_logo: g.team_logo || '',
         total_goals: 0,
         penalty_goals: 0,
         _matchMap: new Map(),
