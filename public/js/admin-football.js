@@ -1307,27 +1307,39 @@
     return Number((a && a.id) || 0) - Number((b && b.id) || 0);
   }
 
-  async function renderRefereesPanel(q = '', showInactive = false) {
+  async function renderRefereesPanel(q = '', showInactive = false, academicYear = '全部') {
     const includeInactive = showInactive === true || showInactive === '1' || showInactive === '全部';
+    const yearParam = academicYear && academicYear !== '全部' ? academicYear : '全部';
     const params = new URLSearchParams();
     if (q) params.set('q', q);
     params.set('include_inactive', includeInactive ? '1' : '0');
+    if (yearParam !== '全部') params.set('academic_year', yearParam);
     const query = params.toString() ? `?${params.toString()}` : '';
     const data = await apiFetch(`/api/admin/referees${query}`);
     const items = [...(Array.isArray(data.items) ? data.items : [])].sort(compareAdminReferees);
+    const academicYears = Array.isArray(data.academic_years) ? data.academic_years : [];
 
     ctx.adminContent.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
           <div class="toolbar-inline">
             <h2 class="panel-title">裁判员名录（${items.length}）</h2>
+            <select class="form-select" id="adminRefYearFilter" style="width:142px;">
+              <option value="全部" ${yearParam === '全部' ? 'selected' : ''}>全部学年</option>
+              ${academicYears
+                .map((y) => `<option value="${escapeHtml(y)}" ${yearParam === y ? 'selected' : ''}>${escapeHtml(y)}</option>`)
+                .join('')}
+            </select>
             <label class="checkbox-inline" style="font-size:13.5px;white-space:nowrap;margin:0 4px;">
               <input type="checkbox" id="adminRefShowInactiveChk" ${includeInactive ? 'checked' : ''}> 显示离任裁判员
             </label>
-            <input type="search" class="form-input" id="adminRefSearch" value="${escapeHtml(q)}" placeholder="搜索裁判姓名、等级或学号..." style="width:210px;">
+            <input type="search" class="form-input" id="adminRefSearch" value="${escapeHtml(q)}" placeholder="搜索裁判姓名、等级或学号..." style="width:200px;">
             <button type="button" class="btn btn-outline btn-sm" id="adminRefSearchBtn">筛选</button>
           </div>
-          <button type="button" class="btn btn-primary" id="addRefereeBtn">+ 新增裁判员</button>
+          <div class="toolbar-inline">
+            <button type="button" class="btn btn-green btn-sm" id="exportRefereesXlsxBtn">导出执裁统计 (.xlsx)</button>
+            <button type="button" class="btn btn-primary" id="addRefereeBtn">+ 新增裁判员</button>
+          </div>
         </div>
 
         <div class="table-responsive">
@@ -1385,12 +1397,21 @@
     const reload = () =>
       renderRefereesPanel(
         document.getElementById('adminRefSearch').value.trim(),
-        document.getElementById('adminRefShowInactiveChk').checked
+        document.getElementById('adminRefShowInactiveChk').checked,
+        document.getElementById('adminRefYearFilter').value
       );
 
     document.getElementById('addRefereeBtn').addEventListener('click', () => openRefereeModal(null, reload));
+    document.getElementById('adminRefYearFilter').addEventListener('change', reload);
     document.getElementById('adminRefShowInactiveChk').addEventListener('change', reload);
     document.getElementById('adminRefSearchBtn').addEventListener('click', reload);
+    document.getElementById('exportRefereesXlsxBtn').addEventListener('click', () => {
+      const y = document.getElementById('adminRefYearFilter').value || '全部';
+      const inc = document.getElementById('adminRefShowInactiveChk').checked ? '1' : '0';
+      const dlUrl = `/api/admin/referees/export-xlsx?academic_year=${encodeURIComponent(y)}&include_inactive=${inc}`;
+      global.location.href = dlUrl;
+      showToast('正在生成裁判员执裁统计 Excel...', 'info', 2200);
+    });
     document.getElementById('adminRefSearch').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') reload();
     });
@@ -1923,6 +1944,7 @@
           <div class="panel-header">
             <h2 class="panel-title">赛程（${matches.length} 场）</h2>
             <div class="toolbar-inline">
+              <button type="button" class="btn btn-outline btn-sm" id="autoScheduleMatchesBtn">自动编排小组赛程</button>
               <button type="button" class="btn btn-green btn-sm" id="batchImportMatchesBtn">⚡ 批量快捷导入</button>
               <button type="button" class="btn btn-primary btn-sm" id="addMatchBtn">+ 新增比赛</button>
             </div>
@@ -2149,6 +2171,7 @@
           <button type="button" class="btn ${activeSub === 'matches' ? 'btn-primary' : 'btn-outline'} btn-sm" id="compTabMatchesBtn">赛程（${matches.length}）</button>
           <button type="button" class="btn ${activeSub === 'rosters' ? 'btn-primary' : 'btn-outline'} btn-sm" id="compTabRostersBtn">参赛球队与名单（${enrolledTeams.length}）</button>
           <button type="button" class="btn ${activeSub === 'bracket' ? 'btn-primary' : 'btn-outline'} btn-sm" id="compTabBracketBtn">淘汰赛对阵图${knockout.enabled ? ' ✓' : ''}</button>
+          <button type="button" class="btn btn-green btn-sm" id="exportArchiveXlsxBtn">导出数据报表 (.xlsx)</button>
         </div>
       </div>
 
@@ -2159,8 +2182,16 @@
     document.getElementById('compTabMatchesBtn').addEventListener('click', () => reload('matches'));
     document.getElementById('compTabRostersBtn').addEventListener('click', () => reload('rosters'));
     document.getElementById('compTabBracketBtn').addEventListener('click', () => reload('bracket'));
+    document.getElementById('exportArchiveXlsxBtn').addEventListener('click', () => {
+      global.location.href = `/api/admin/archives/${archiveId}/export-xlsx`;
+      showToast('正在生成赛事数据汇总报表 Excel...', 'info', 2200);
+    });
 
     if (activeSub === 'matches') {
+      document.getElementById('autoScheduleMatchesBtn').addEventListener('click', () =>
+        openAutoScheduleMatchesModal(archiveId, archive, enrolledTeams, matches, () => reload('matches'))
+      );
+
       document.getElementById('batchImportMatchesBtn').addEventListener('click', () =>
         openBatchImportMatchesModal(archiveId, archive, () => reload('matches'))
       );
@@ -3896,6 +3927,30 @@
         payload.away_lineup_ids = Array.from(awayLineupSet);
       }
       try {
+        // 保存前执行跨赛事场地 / 裁判 / 球队同日排班冲突检测
+        if (payload.match_time) {
+          const cfRes = await apiFetch('/api/admin/matches/check-conflicts', {
+            method: 'POST',
+            body: { ...payload, exclude_match_id: isEdit ? existing.id : 0 },
+          }).catch(() => ({ conflicts: [] }));
+          const conflicts = Array.isArray(cfRes && cfRes.conflicts) ? cfRes.conflicts : [];
+          if (conflicts.length > 0) {
+            const summaryText = conflicts
+              .slice(0, 6)
+              .map((c) => `• [${c.label}] ${c.detail}${c.archive_title ? `（${c.archive_title}）` : ''}`)
+              .join('\n');
+            const proceed = await ctx.confirmDanger({
+              title: `检测到 ${conflicts.length} 处排班冲突`,
+              targetName: `${payload.match_time}${payload.venue ? ` · ${payload.venue}` : ''}`,
+              message: summaryText,
+              impact: conflicts.length > 6 ? `另有 ${conflicts.length - 6} 处冲突未展开显示，确认仍要继续保存吗？` : '确认忽略上述冲突并继续保存该场比赛吗？',
+              recoverable: true,
+              tone: 'warn',
+              confirmText: '忽略冲突仍保存',
+            });
+            if (!proceed) return;
+          }
+        }
         if (isEdit) {
           await apiFetch(`/api/admin/matches/${existing.id}`, { method: 'PUT', body: payload });
           showToast('比赛已更新', 'success');
@@ -3907,6 +3962,352 @@
         if (typeof onSaved === 'function') onSaved();
       } catch (err) {
         showToast(err.message || '保存失败', 'error');
+      }
+    });
+  }
+
+  /* ---------- 小组赛自动编排弹窗（贝格尔算法 + 多场地均衡分配 + 起止日期与星期筛选） ---------- */
+  function openAutoScheduleMatchesModal(archiveId, archive, enrolledTeams, existingMatches, onSaved) {
+    const groupMap = new Map();
+    (enrolledTeams || []).forEach((t) => {
+      const g = String(t.group_name || '').trim();
+      if (!g) return;
+      if (!groupMap.has(g)) groupMap.set(g, []);
+      groupMap.get(g).push(t);
+    });
+    const groupNames = Array.from(groupMap.keys()).sort(compareAdminGroupNames);
+
+    const maxMatchNo = (existingMatches || []).reduce((mx, m) => {
+      const n = parseInt(String(m.match_no || '').trim(), 10);
+      return Number.isFinite(n) && n > mx ? n : mx;
+    }, 0);
+
+    let selectedVenues = ['兴庆校区-东南足球场', '兴庆校区-西南足球场'];
+    let lastPreviewMatches = [];
+    const weekdayDefs = [
+      { v: 1, lbl: '周一' },
+      { v: 2, lbl: '周二' },
+      { v: 3, lbl: '周三' },
+      { v: 4, lbl: '周四' },
+      { v: 5, lbl: '周五' },
+      { v: 6, lbl: '周六' },
+      { v: 0, lbl: '周日' },
+    ];
+    const presetVenues = [
+      '兴庆校区-东南足球场',
+      '兴庆校区-西南足球场',
+      '创新港校区-1号巨构东侧足球场',
+    ];
+
+    ctx.openModal({
+      title: '自动编排小组赛程',
+      bodyHtml: `
+        <div class="form-group">
+          <label class="form-label">参与编排小组</label>
+          ${
+            groupNames.length
+              ? `<div class="as-weekday-bar">
+                  ${groupNames
+                    .map((g) => {
+                      const cnt = (groupMap.get(g) || []).length;
+                      return `<label class="as-weekday-pill"><input type="checkbox" data-as-group="${escapeHtml(g)}" ${cnt >= 2 ? 'checked' : 'disabled'}><span>${escapeHtml(g)}（${cnt} 队）</span></label>`;
+                    })
+                    .join('')}
+                </div>`
+              : '<div style="padding:10px 12px;border-radius:var(--radius-sm);background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:13px;">当前赛事尚未给球队分组，请先前往「参赛球队与名单」完成分组后再编排。</div>'
+          }
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label class="form-label" for="asFormat">赛制</label>
+            <select class="form-select" id="asFormat">
+              <option value="single">单循环</option>
+              <option value="double">双循环（主客对调）</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="asStartNo">起始场序号</label>
+            <input type="number" min="1" class="form-input" id="asStartNo" value="${maxMatchNo + 1}">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="asDefaultClock">默认开球时间</label>
+            <input type="time" class="form-input" id="asDefaultClock" value="12:30">
+          </div>
+        </div>
+
+        <div class="form-group" style="display:flex;gap:18px;flex-wrap:wrap;padding:9px 12px;background:#f8fbff;border:1px solid #d4e3f8;border-radius:var(--radius-sm);">
+          <label class="checkbox-inline"><input type="checkbox" id="asSkipExisting" checked> 跳过已有对阵</label>
+          <label class="checkbox-inline"><input type="checkbox" id="asShuffle"> 随机抽签位序</label>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">比赛场地（每天每块场地 1 场，每支队伍尽量平分各场地）</label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            ${presetVenues
+              .map((pv) => `<button type="button" class="btn btn-outline btn-sm" data-as-preset-venue="${escapeHtml(pv)}">+ ${escapeHtml(pv)}</button>`)
+              .join('')}
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+            <input type="text" class="form-input" id="asCustomVenueInput" placeholder="输入自定义场地名称..." style="flex:1;min-width:180px;">
+            <button type="button" class="btn btn-outline btn-sm" id="asAddVenueBtn">+ 添加场地</button>
+          </div>
+          <div class="as-venue-chips" id="asVenueChips"></div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="asStartDate">可比赛开始日期</label>
+            <input type="date" class="form-input" id="asStartDate" value="${escapeHtml(archive && archive.event_date ? String(archive.event_date).slice(0, 10) : '')}">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="asEndDate">可比赛结束日期</label>
+            <input type="date" class="form-input" id="asEndDate" value="${escapeHtml(archive && archive.end_date ? String(archive.end_date).slice(0, 10) : '')}">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <label class="form-label" style="margin:0;">可比赛星期筛选</label>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-ghost btn-sm" id="asWdAllBtn">全选</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="asWdWorkBtn">工作日</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="asWdEndBtn">周末</button>
+            </div>
+          </div>
+          <div class="as-weekday-bar">
+            ${weekdayDefs
+              .map((w) => `<label class="as-weekday-pill"><input type="checkbox" data-as-weekday="${w.v}" checked><span>${w.lbl}</span></label>`)
+              .join('')}
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
+          <button type="button" class="btn btn-primary btn-sm" id="asPreviewBtn">生成编排预览</button>
+        </div>
+
+        <div id="asPreviewMount"></div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-outline" id="asCancelBtn">取消</button>
+        <button type="button" class="btn btn-green" id="asCommitBtn" disabled>确认写入赛程</button>
+      `,
+    });
+
+    function renderVenueChips() {
+      const box = document.getElementById('asVenueChips');
+      if (!box) return;
+      if (!selectedVenues.length) {
+        box.innerHTML = '<span style="font-size:12.5px;color:var(--text-muted);">未添加场地（每日最多排 1 场且场地留空）</span>';
+        return;
+      }
+      box.innerHTML = selectedVenues
+        .map(
+          (v, idx) =>
+            `<span class="as-venue-chip">${escapeHtml(v)}<button type="button" data-as-rm-venue="${idx}" aria-label="移除">&times;</button></span>`
+        )
+        .join('');
+      box.querySelectorAll('[data-as-rm-venue]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedVenues.splice(Number(btn.getAttribute('data-as-rm-venue')), 1);
+          renderVenueChips();
+        });
+      });
+    }
+    renderVenueChips();
+
+    const addVenue = (name) => {
+      const clean = String(name || '').trim();
+      if (!clean) return;
+      if (selectedVenues.includes(clean)) {
+        showToast('该场地已在列表中', 'info', 1800);
+        return;
+      }
+      selectedVenues.push(clean);
+      renderVenueChips();
+    };
+
+    ctx.modalBody.querySelectorAll('[data-as-preset-venue]').forEach((btn) => {
+      btn.addEventListener('click', () => addVenue(btn.getAttribute('data-as-preset-venue')));
+    });
+    document.getElementById('asAddVenueBtn').addEventListener('click', () => {
+      const inp = document.getElementById('asCustomVenueInput');
+      addVenue(inp.value);
+      inp.value = '';
+    });
+    document.getElementById('asCustomVenueInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addVenue(e.target.value);
+        e.target.value = '';
+      }
+    });
+
+    const setWeekdays = (setArr) => {
+      const allow = new Set(setArr);
+      ctx.modalBody.querySelectorAll('[data-as-weekday]').forEach((chk) => {
+        chk.checked = allow.has(Number(chk.getAttribute('data-as-weekday')));
+      });
+    };
+    document.getElementById('asWdAllBtn').addEventListener('click', () => setWeekdays([0, 1, 2, 3, 4, 5, 6]));
+    document.getElementById('asWdWorkBtn').addEventListener('click', () => setWeekdays([1, 2, 3, 4, 5]));
+    document.getElementById('asWdEndBtn').addEventListener('click', () => setWeekdays([0, 6]));
+
+    document.getElementById('asCancelBtn').addEventListener('click', ctx.closeModal);
+
+    document.getElementById('asPreviewBtn').addEventListener('click', async () => {
+      const groups = Array.from(ctx.modalBody.querySelectorAll('[data-as-group]:checked')).map((el) =>
+        el.getAttribute('data-as-group')
+      );
+      const allowedWeekdays = Array.from(ctx.modalBody.querySelectorAll('[data-as-weekday]:checked')).map((el) =>
+        Number(el.getAttribute('data-as-weekday'))
+      );
+      if (!groups.length) {
+        showToast('请至少选择一个参与编排的小组', 'warning');
+        return;
+      }
+      const btn = document.getElementById('asPreviewBtn');
+      const commitBtn = document.getElementById('asCommitBtn');
+      const mount = document.getElementById('asPreviewMount');
+      btn.disabled = true;
+      btn.textContent = '正在编排...';
+      commitBtn.disabled = true;
+      lastPreviewMatches = [];
+
+      try {
+        const res = await apiFetch(`/api/admin/archives/${archiveId}/matches/auto-schedule`, {
+          method: 'POST',
+          body: {
+            dry_run: true,
+            groups,
+            format: document.getElementById('asFormat').value,
+            start_match_no: Number(document.getElementById('asStartNo').value || 1),
+            default_clock: document.getElementById('asDefaultClock').value || '12:30',
+            skip_existing: document.getElementById('asSkipExisting').checked,
+            shuffle: document.getElementById('asShuffle').checked,
+            venues: selectedVenues,
+            start_date: document.getElementById('asStartDate').value.trim(),
+            end_date: document.getElementById('asEndDate').value.trim(),
+            allowed_weekdays: allowedWeekdays,
+          },
+        });
+
+        const previewList = Array.isArray(res.matches) ? res.matches : [];
+        const balanceList = Array.isArray(res.venue_balance) ? res.venue_balance : [];
+        const usedVenues = Array.isArray(res.venues) ? res.venues : [];
+        const warnings = Array.isArray(res.warnings) ? res.warnings : [];
+        const conflicts = Array.isArray(res.conflicts) ? res.conflicts : [];
+        const st = res.stats || {};
+        lastPreviewMatches = previewList;
+
+        const alertsHtml = [
+          ...warnings.map((w) => `<div style="padding:8px 10px;border-radius:6px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:12.5px;margin-bottom:6px;">${escapeHtml(w)}</div>`),
+          conflicts.length
+            ? `<div style="padding:8px 10px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:12.5px;margin-bottom:6px;">跨赛事检测到 ${conflicts.length} 处潜在排班冲突（${escapeHtml(conflicts.slice(0, 3).map((c) => `[场${c.planned_match_no}] ${c.label}`).join('；'))}${conflicts.length > 3 ? '…' : ''}）</div>`
+            : '',
+        ].join('');
+
+        const balanceHtml =
+          usedVenues.length > 0 && balanceList.length > 0
+            ? `<div class="table-responsive" style="margin:10px 0 12px;">
+                <table class="admin-table as-balance-table">
+                  <thead>
+                    <tr>
+                      <th>球队</th>
+                      <th>小组</th>
+                      <th>总场次</th>
+                      ${usedVenues.map((v) => `<th>${escapeHtml(v)}</th>`).join('')}
+                      <th>差值</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${balanceList
+                      .map(
+                        (b) => `<tr>
+                          <td><strong>${escapeHtml(b.team_name)}</strong></td>
+                          <td>${escapeHtml(b.group_name)}</td>
+                          <td>${b.total}</td>
+                          ${usedVenues.map((v) => `<td>${b.by_venue[v] || 0}</td>`).join('')}
+                          <td><span class="badge ${b.spread <= 1 ? 'badge-green' : 'badge-gold'}">${b.spread}</span></td>
+                        </tr>`
+                      )
+                      .join('')}
+                  </tbody>
+                </table>
+              </div>`
+            : '';
+
+        const matchesTableHtml = previewList.length
+          ? `<div class="table-responsive" style="max-height:300px;overflow-y:auto;">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>场序</th>
+                    <th>轮次</th>
+                    <th>日期时间</th>
+                    <th>场地</th>
+                    <th>对阵</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${previewList
+                    .map(
+                      (m) => `<tr>
+                        <td><span class="match-no-pill">${escapeHtml(m.match_no)}</span></td>
+                        <td><span class="badge badge-blue">${escapeHtml(m.round_name)}</span></td>
+                        <td style="white-space:nowrap;">${m.match_time ? `${escapeHtml(m.match_time)}${m.weekday_label ? ` ${escapeHtml(m.weekday_label)}` : ''}` : '<span style="color:var(--text-muted);">待定</span>'}</td>
+                        <td>${escapeHtml(m.venue || '待定')}</td>
+                        <td><strong>${escapeHtml(m.home_team_name)}</strong> vs <strong>${escapeHtml(m.away_team_name)}</strong></td>
+                      </tr>`
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>`
+          : '';
+
+        mount.innerHTML = `
+          <div class="as-preview-box">
+            <div style="font-size:13px;font-weight:800;color:var(--xjtu-blue-dark);margin-bottom:8px;">
+              编排预览：共 ${st.total_generated || 0} 场（已排日期 ${st.dated_count || 0} 场${st.undated_count ? ` / 待定 ${st.undated_count} 场` : ''}${st.skipped_existing ? ` / 跳过已有 ${st.skipped_existing} 场` : ''}）
+            </div>
+            ${alertsHtml}
+            ${balanceHtml}
+            ${matchesTableHtml}
+          </div>
+        `;
+
+        if (previewList.length > 0) {
+          commitBtn.disabled = false;
+          commitBtn.textContent = `确认写入赛程（${previewList.length} 场）`;
+        } else {
+          commitBtn.textContent = '确认写入赛程';
+        }
+      } catch (err) {
+        mount.innerHTML = `<div style="padding:10px 12px;border-radius:var(--radius-sm);background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:13px;">${escapeHtml(err.message || '编排失败')}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '生成编排预览';
+      }
+    });
+
+    document.getElementById('asCommitBtn').addEventListener('click', async () => {
+      if (!lastPreviewMatches.length) return;
+      const btn = document.getElementById('asCommitBtn');
+      btn.disabled = true;
+      btn.textContent = '正在写入...';
+      try {
+        const res = await apiFetch(`/api/admin/archives/${archiveId}/matches/auto-schedule`, {
+          method: 'POST',
+          body: { dry_run: false, matches: lastPreviewMatches },
+        });
+        showToast(res.message || '已写入自动编排赛程', 'success');
+        ctx.closeModal();
+        if (typeof onSaved === 'function') onSaved();
+      } catch (err) {
+        showToast(err.message || '写入赛程失败', 'error');
+        btn.disabled = false;
+        btn.textContent = `确认写入赛程（${lastPreviewMatches.length} 场）`;
       }
     });
   }

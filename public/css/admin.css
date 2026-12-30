@@ -2030,3 +2030,78 @@
     padding: 11px 12px;
   }
 }
+
+/* 自动编排小组赛程弹窗样式 */
+.as-weekday-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.as-weekday-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.as-weekday-pill input {
+  accent-color: var(--xjtu-blue);
+  cursor: pointer;
+}
+
+.as-venue-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-height: 28px;
+  align-items: center;
+}
+
+.as-venue-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eef5fc;
+  border: 1px solid #bfd7f5;
+  color: var(--xjtu-blue-dark);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.as-venue-chip button {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.as-venue-chip button:hover {
+  color: #dc2626;
+}
+
+.as-preview-box {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: #fafcff;
+}
+
+.as-balance-table th,
+.as-balance-table td {
+  padding: 6px 8px;
+  font-size: 12px;
+}

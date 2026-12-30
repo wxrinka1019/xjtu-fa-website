@@ -18,6 +18,11 @@ const {
   runSingleMatchEventsBatchImport,
 } = require('../utils/match-batch-importer');
 const { pushTrashRecord } = require('../utils/trash-bin');
+const { buildAutoGroupSchedule, detectMatchConflicts } = require('../utils/match-scheduler');
+const {
+  buildArchiveReportXlsxBuffer,
+  buildRefereesReportXlsxBuffer,
+} = require('../utils/xlsx-builder');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -1105,16 +1110,13 @@ function compareRefereesByLevelAndPinyin(a, b) {
   return Number((a && a.id) || 0) - Number((b && b.id) || 0);
 }
 
-router.get('/referees', (req, res) => {
-  const q = String(req.query.q || '').trim();
-  const status = String(req.query.status || '').trim();
-  const includeInactiveParam = req.query.include_inactive;
+function computeRefereeAdminReport({ q = '', status = '', includeInactive = false, academicYear = '' } = {}) {
   const where = [];
   const params = [];
   if (status && status !== '全部') {
     where.push('status = ?');
     params.push(status);
-  } else if (includeInactiveParam === '0' || includeInactiveParam === 'false') {
+  } else if (!includeInactive) {
     where.push("(status IS NULL OR status != '离任')");
   }
   if (q) {
@@ -1126,41 +1128,167 @@ router.get('/referees', (req, res) => {
   const rows = db.all(`SELECT * FROM referees ${whereSql}`, params);
   rows.sort(compareRefereesByLevelAndPinyin);
 
-  // 自动统计每位裁判的主裁、边裁与第四官员执裁场次
+  const yearClean = academicYear && academicYear !== '全部' ? academicYear : '';
+  const mWhere = yearClean ? 'WHERE a.academic_year = ?' : '';
+  const mParams = yearClean ? [yearClean] : [];
   const allMatches = db.all(
-    'SELECT referee_id, assistant_referee_1_id, assistant_referee_2_id, fourth_official_id FROM matches'
+    `SELECT m.id, m.match_no, m.stage, m.round_name, m.match_time, m.venue, m.status,
+            m.home_score, m.away_score,
+            m.referee_id, m.assistant_referee_1_id, m.assistant_referee_2_id, m.fourth_official_id,
+            a.title AS archive_title, a.academic_year,
+            ht.name AS home_team_name, at.name AS away_team_name,
+            r0.name AS referee_name, r1.name AS ar1_name, r2.name AS ar2_name, r4.name AS fourth_name
+     FROM matches m
+     LEFT JOIN archives a ON a.id = m.archive_id
+     LEFT JOIN teams ht ON ht.id = m.home_team_id
+     LEFT JOIN teams at ON at.id = m.away_team_id
+     LEFT JOIN referees r0 ON r0.id = m.referee_id
+     LEFT JOIN referees r1 ON r1.id = m.assistant_referee_1_id
+     LEFT JOIN referees r2 ON r2.id = m.assistant_referee_2_id
+     LEFT JOIN referees r4 ON r4.id = m.fourth_official_id
+     ${mWhere}
+     ORDER BY m.match_time DESC, m.id DESC`,
+    mParams
   );
+
+  // 统计每位主裁在对应比赛中的出牌数（按单场单人双黄变一红仅计 1 张红牌归一化）
+  const mainCardsByMatch = new Map();
+  const cardEvRows = db.all(
+    `SELECT match_id, team_id, event_type, player_id, note
+     FROM match_events
+     WHERE event_type IN ('yellow_card', 'second_yellow_red', 'red_card')`
+  );
+  const perMatchActor = new Map();
+  for (const ev of cardEvRows) {
+    const mid = Number(ev.match_id);
+    const actor = ev.player_id
+      ? `p:${ev.player_id}`
+      : `o:${ev.team_id}:${String(ev.note || '').replace(/\s+/g, ' ').trim()}`;
+    const k = `${mid}|${actor}`;
+    if (!perMatchActor.has(k)) perMatchActor.set(k, { mid, yellow: 0, syr: 0, red: 0 });
+    const rec = perMatchActor.get(k);
+    if (ev.event_type === 'yellow_card') rec.yellow += 1;
+    else if (ev.event_type === 'second_yellow_red') rec.syr += 1;
+    else if (ev.event_type === 'red_card') rec.red += 1;
+  }
+  for (const rec of perMatchActor.values()) {
+    if (!mainCardsByMatch.has(rec.mid)) mainCardsByMatch.set(rec.mid, { yellow: 0, syr: 0, red: 0 });
+    const mc = mainCardsByMatch.get(rec.mid);
+    if (rec.syr > 0 || rec.yellow >= 2) {
+      mc.syr += 1;
+    } else if (rec.yellow === 1) {
+      mc.yellow += 1;
+    }
+    mc.red += rec.red;
+  }
+
   const statsMap = new Map();
   const ensureStat = (rid) => {
     const id = Number(rid);
     if (!id) return null;
     if (!statsMap.has(id)) {
-      statsMap.set(id, { main_count: 0, assistant_count: 0, fourth_count: 0, total_count: 0 });
+      statsMap.set(id, {
+        main_count: 0,
+        ar1_count: 0,
+        ar2_count: 0,
+        assistant_count: 0,
+        fourth_count: 0,
+        total_count: 0,
+        yellow_issued: 0,
+        syr_issued: 0,
+        red_issued: 0,
+      });
     }
     return statsMap.get(id);
   };
   for (const m of allMatches) {
     const sMain = ensureStat(m.referee_id);
-    if (sMain) { sMain.main_count += 1; sMain.total_count += 1; }
+    if (sMain) {
+      sMain.main_count += 1;
+      sMain.total_count += 1;
+      const mc = mainCardsByMatch.get(Number(m.id));
+      if (mc) {
+        sMain.yellow_issued += mc.yellow;
+        sMain.syr_issued += mc.syr;
+        sMain.red_issued += mc.red;
+      }
+    }
     const sAr1 = ensureStat(m.assistant_referee_1_id);
-    if (sAr1) { sAr1.assistant_count += 1; sAr1.total_count += 1; }
+    if (sAr1) {
+      sAr1.ar1_count += 1;
+      sAr1.assistant_count += 1;
+      sAr1.total_count += 1;
+    }
     const sAr2 = ensureStat(m.assistant_referee_2_id);
-    if (sAr2) { sAr2.assistant_count += 1; sAr2.total_count += 1; }
+    if (sAr2) {
+      sAr2.ar2_count += 1;
+      sAr2.assistant_count += 1;
+      sAr2.total_count += 1;
+    }
     const sFourth = ensureStat(m.fourth_official_id);
-    if (sFourth) { sFourth.fourth_count += 1; sFourth.total_count += 1; }
+    if (sFourth) {
+      sFourth.fourth_count += 1;
+      sFourth.total_count += 1;
+    }
   }
 
-  return res.json({
-    items: rows.map((r) => {
-      const id = Number(r.id);
-      const st = statsMap.get(id) || { main_count: 0, assistant_count: 0, fourth_count: 0, total_count: 0 };
-      return {
-        ...r,
-        id,
-        ...st,
-      };
-    }),
+  const academicYears = db
+    .all("SELECT DISTINCT academic_year FROM archives WHERE academic_year != '' ORDER BY academic_year DESC")
+    .map((x) => x.academic_year);
+
+  const items = rows.map((r) => {
+    const id = Number(r.id);
+    const st = statsMap.get(id) || {
+      main_count: 0,
+      ar1_count: 0,
+      ar2_count: 0,
+      assistant_count: 0,
+      fourth_count: 0,
+      total_count: 0,
+      yellow_issued: 0,
+      syr_issued: 0,
+      red_issued: 0,
+    };
+    return { ...r, id, ...st };
   });
+
+  const officiatedMatches = allMatches.filter(
+    (m) => m.referee_id || m.assistant_referee_1_id || m.assistant_referee_2_id || m.fourth_official_id
+  );
+  return { items, academic_years: academicYears, matches: officiatedMatches };
+}
+
+router.get('/referees', (req, res) => {
+  const q = String(req.query.q || '').trim();
+  const status = String(req.query.status || '').trim();
+  const academicYear = String(req.query.academic_year || '').trim();
+  const includeInactiveParam = req.query.include_inactive;
+  const includeInactive = includeInactiveParam !== '0' && includeInactiveParam !== 'false';
+  const report = computeRefereeAdminReport({ q, status, includeInactive, academicYear });
+  return res.json({ items: report.items, academic_years: report.academic_years });
+});
+
+router.get('/referees/export-xlsx', (req, res) => {
+  try {
+    const academicYear = String(req.query.academic_year || '全部').trim() || '全部';
+    const includeInactive = req.query.include_inactive === '1' || req.query.include_inactive === 'true';
+    const report = computeRefereeAdminReport({ includeInactive, academicYear });
+    const buffer = buildRefereesReportXlsxBuffer({
+      academicYear,
+      referees: report.items,
+      matches: report.matches,
+    });
+    const safeYear = (academicYear !== '全部' ? academicYear : '全部学年').replace(/[\\/?*:"<>|\s]+/g, '_');
+    const filename = `交大足协裁判员执裁统计_${safeYear}.xlsx`;
+    db.recordAudit(req.user, 'EXPORT_REFEREES_XLSX', `导出裁判员执裁统计 Excel（${academicYear}，共 ${report.items.length} 人）`);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="xjtufa-referees.xlsx"; filename*=UTF-8''${encodeURIComponent(filename)}`);
+    res.setHeader('Content-Length', buffer.length);
+    return res.send(buffer);
+  } catch (err) {
+    console.error('[Export Referees XLSX Error]', err);
+    return res.status(500).json({ error: `导出裁判员统计失败：${err.message}` });
+  }
 });
 
 router.post('/referees', (req, res) => {
@@ -2334,6 +2462,108 @@ router.delete('/match-events/:id', (req, res) => {
   });
   db.recordAudit(req.user, 'DELETE_MATCH_EVENT', `将比赛 #${existing.match_id} 赛况「${evTitle}」移入回收站`);
   return res.json({ ok: true, trash_id: trashId, message: '赛况已移入回收站，统计数据已同步更新' });
+});
+
+/* ==================== 6. 赛事 Excel 数据报表导出 & 排班冲突检测 & 小组赛自动编排 ==================== */
+router.get('/archives/:id/export-xlsx', (req, res) => {
+  const archiveId = parsePositiveId(req.params.id);
+  if (!archiveId) return res.status(400).json({ error: '无效的赛事 ID' });
+  const arch = db.get('SELECT * FROM archives WHERE id = ?', [archiveId]);
+  if (!arch) return res.status(404).json({ error: '赛事不存在' });
+
+  try {
+    const compData = getArchiveCompetitionData(archiveId, { includePrivateContact: false });
+    const buffer = buildArchiveReportXlsxBuffer(arch, compData);
+    const safeTitle = String(arch.title || `archive-${archiveId}`).replace(/[\\/?*:"<>|\s]+/g, '_');
+    const filename = `${safeTitle}_数据汇总报表.xlsx`;
+    db.recordAudit(req.user, 'EXPORT_ARCHIVE_XLSX', `导出赛事《${arch.title}》Excel 数据汇总报表`);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="xjtufa-archive-${archiveId}.xlsx"; filename*=UTF-8''${encodeURIComponent(filename)}`);
+    res.setHeader('Content-Length', buffer.length);
+    return res.send(buffer);
+  } catch (err) {
+    console.error('[Export Archive XLSX Error]', err);
+    return res.status(500).json({ error: `导出赛事报表失败：${err.message}` });
+  }
+});
+
+router.post('/matches/check-conflicts', (req, res) => {
+  const body = req.body || {};
+  const excludeMatchId = parsePositiveId(body.exclude_match_id) || 0;
+  const windowMinutes = Math.min(240, Math.max(30, parseInt(body.window_minutes || '90', 10) || 90));
+  try {
+    const conflicts = detectMatchConflicts(body, { excludeMatchId, windowMinutes });
+    return res.json({ conflicts });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || '冲突检测失败' });
+  }
+});
+
+router.post('/archives/:id/matches/auto-schedule', (req, res) => {
+  const archiveId = parsePositiveId(req.params.id);
+  if (!archiveId) return res.status(400).json({ error: '无效的赛事 ID' });
+  const arch = db.get('SELECT id, title FROM archives WHERE id = ?', [archiveId]);
+  if (!arch) return res.status(404).json({ error: '赛事不存在' });
+
+  const body = req.body || {};
+  const isDryRun = body.dry_run !== false;
+
+  try {
+    if (isDryRun) {
+      const preview = buildAutoGroupSchedule(archiveId, body);
+      return res.json({ ok: true, dry_run: true, ...preview });
+    }
+
+    const toCreate =
+      Array.isArray(body.matches) && body.matches.length > 0
+        ? body.matches
+        : buildAutoGroupSchedule(archiveId, body).matches;
+
+    if (!toCreate.length) {
+      return res.status(400).json({ error: '没有可写入的比赛场次' });
+    }
+
+    const now = db.nowIso();
+    const insertedIds = [];
+    db.transaction(() => {
+      for (const m of toCreate) {
+        const homeId = parsePositiveId(m.home_team_id);
+        const awayId = parsePositiveId(m.away_team_id);
+        if (!homeId || !awayId || homeId === awayId) {
+          throw new Error('预览赛程中存在无效的主客队 ID');
+        }
+        const matchNo = String(m.match_no || '').trim().replace(/[^\d]/g, '').slice(0, 10);
+        const stage = String(m.stage || '小组赛').trim().slice(0, 20) || '小组赛';
+        const roundName = String(m.round_name || '').trim().slice(0, 40);
+        const matchTime = String(m.match_time || '').trim().slice(0, 40);
+        const venue = String(m.venue || '').trim().slice(0, 80);
+
+        const ins = db.run(
+          `INSERT INTO matches (
+            archive_id, match_no, stage, round_name, match_time, venue,
+            home_team_id, away_team_id, status, notes, replay_url, sort_order, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', '', '', 0, ?, ?)`,
+          [archiveId, matchNo, stage, roundName, matchTime, venue, homeId, awayId, now, now],
+          { persist: false }
+        );
+        insertedIds.push(ins.lastInsertRowid);
+      }
+    });
+
+    db.recordAudit(
+      req.user,
+      'AUTO_SCHEDULE_MATCHES',
+      `赛事《${arch.title}》自动编排并创建 ${insertedIds.length} 场小组赛赛程`
+    );
+    return res.status(201).json({
+      ok: true,
+      created: insertedIds.length,
+      ids: insertedIds,
+      message: `已成功编排并创建 ${insertedIds.length} 场小组赛赛程`,
+    });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || '自动编排失败' });
+  }
 });
 
 module.exports = router;

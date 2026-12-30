@@ -9,6 +9,21 @@
 
 ---
 
+## [v2.6.0] - 2026-12-30 · 新增功能
+
+### 小组赛自动编排（多场地均衡 + 日期/星期筛选）、排班冲突检测与原生 Excel 报表导出
+- **小组赛贝格尔自动编排器（[match-scheduler.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/match-scheduler.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/admin-football.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)、[admin.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/admin.css)）**：
+  - 后台「赛程与球队 → 赛程」新增 **「自动编排小组赛程」** 工具：支持多选小组（按 A组 → B组 自然顺序）、单/双循环、起始场序号、随机抽签与跳过已有对阵；
+  - 支持添加多块比赛场地（预设快捷添加 + 自定义添加），严格限制 **每天每块场地最多 1 场比赛、每支球队每天最多 1 场**，并结合精确回溯与 2-opt 局部搜索 **将每支球队的所有比赛尽量平分至每块场地**（预览区同步呈现各队场地分配统计与差值）；
+  - 支持配置可进行比赛的 **起止日期** 及 **按星期几筛选**（含全选/工作日/周末快捷按钮），预览无误后一键按预览结果精确写入赛程。
+- **跨赛事排班冲突检测（[match-scheduler.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/match-scheduler.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/admin-football.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)）**：
+  - 新增 `POST /api/admin/matches/check-conflicts`，在手工新增/编辑比赛保存前自动跨全部赛事检测 **场地冲突**、**裁判冲突** 与 **球队同日冲突**，弹出警告清单并支持返回调整或忽略冲突继续保存。
+- **原生多工作表 Excel（`.xlsx`）报表导出（[xlsx-builder.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/xlsx-builder.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/admin-football.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)）**：
+  - 赛事竞赛中心新增 **「导出数据报表 (.xlsx)」**（含 `赛事概览与名次`、`小组赛积分榜`、`全部赛程赛果`、`射手榜与助攻榜`、`红黄牌统计` 共 5 张工作表）；
+  - 裁判员管理新增 **学年筛选下拉框** 与 **「导出执裁统计 (.xlsx)」**（含 `裁判执裁汇总` 与 `逐场执裁明细` 共 2 张工作表，学号与联系方式强制 Excel 文本格式）。
+
+---
+
 ## [v2.5.1] - 2026-12-30 · 修改与优化
 
 ### 本地/异地定时备份解耦、备份界面精简与比赛详情「观看回放」外链按钮
