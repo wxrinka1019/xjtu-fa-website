@@ -2105,3 +2105,19 @@
   padding: 6px 8px;
   font-size: 12px;
 }
+
+.btn.is-generating,
+.btn.is-generating:hover,
+.btn.is-generating:disabled {
+  background: #9ca3af;
+  border-color: #9ca3af;
+  color: #ffffff;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.as-readonly-input {
+  background: #f1f5f9;
+  color: var(--text-secondary);
+  cursor: default;
+}

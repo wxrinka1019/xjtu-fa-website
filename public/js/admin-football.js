@@ -1307,39 +1307,27 @@
     return Number((a && a.id) || 0) - Number((b && b.id) || 0);
   }
 
-  async function renderRefereesPanel(q = '', showInactive = false, academicYear = '全部') {
+  async function renderRefereesPanel(q = '', showInactive = false) {
     const includeInactive = showInactive === true || showInactive === '1' || showInactive === '全部';
-    const yearParam = academicYear && academicYear !== '全部' ? academicYear : '全部';
     const params = new URLSearchParams();
     if (q) params.set('q', q);
     params.set('include_inactive', includeInactive ? '1' : '0');
-    if (yearParam !== '全部') params.set('academic_year', yearParam);
     const query = params.toString() ? `?${params.toString()}` : '';
     const data = await apiFetch(`/api/admin/referees${query}`);
     const items = [...(Array.isArray(data.items) ? data.items : [])].sort(compareAdminReferees);
-    const academicYears = Array.isArray(data.academic_years) ? data.academic_years : [];
 
     ctx.adminContent.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
           <div class="toolbar-inline">
             <h2 class="panel-title">裁判员名录（${items.length}）</h2>
-            <select class="form-select" id="adminRefYearFilter" style="width:142px;">
-              <option value="全部" ${yearParam === '全部' ? 'selected' : ''}>全部学年</option>
-              ${academicYears
-                .map((y) => `<option value="${escapeHtml(y)}" ${yearParam === y ? 'selected' : ''}>${escapeHtml(y)}</option>`)
-                .join('')}
-            </select>
             <label class="checkbox-inline" style="font-size:13.5px;white-space:nowrap;margin:0 4px;">
               <input type="checkbox" id="adminRefShowInactiveChk" ${includeInactive ? 'checked' : ''}> 显示离任裁判员
             </label>
-            <input type="search" class="form-input" id="adminRefSearch" value="${escapeHtml(q)}" placeholder="搜索裁判姓名、等级或学号..." style="width:200px;">
+            <input type="search" class="form-input" id="adminRefSearch" value="${escapeHtml(q)}" placeholder="搜索裁判姓名、等级或学号..." style="width:210px;">
             <button type="button" class="btn btn-outline btn-sm" id="adminRefSearchBtn">筛选</button>
           </div>
-          <div class="toolbar-inline">
-            <button type="button" class="btn btn-green btn-sm" id="exportRefereesXlsxBtn">导出执裁统计 (.xlsx)</button>
-            <button type="button" class="btn btn-primary" id="addRefereeBtn">+ 新增裁判员</button>
-          </div>
+          <button type="button" class="btn btn-primary" id="addRefereeBtn">+ 新增裁判员</button>
         </div>
 
         <div class="table-responsive">
@@ -1397,21 +1385,12 @@
     const reload = () =>
       renderRefereesPanel(
         document.getElementById('adminRefSearch').value.trim(),
-        document.getElementById('adminRefShowInactiveChk').checked,
-        document.getElementById('adminRefYearFilter').value
+        document.getElementById('adminRefShowInactiveChk').checked
       );
 
     document.getElementById('addRefereeBtn').addEventListener('click', () => openRefereeModal(null, reload));
-    document.getElementById('adminRefYearFilter').addEventListener('change', reload);
     document.getElementById('adminRefShowInactiveChk').addEventListener('change', reload);
     document.getElementById('adminRefSearchBtn').addEventListener('click', reload);
-    document.getElementById('exportRefereesXlsxBtn').addEventListener('click', () => {
-      const y = document.getElementById('adminRefYearFilter').value || '全部';
-      const inc = document.getElementById('adminRefShowInactiveChk').checked ? '1' : '0';
-      const dlUrl = `/api/admin/referees/export-xlsx?academic_year=${encodeURIComponent(y)}&include_inactive=${inc}`;
-      global.location.href = dlUrl;
-      showToast('正在生成裁判员执裁统计 Excel...', 'info', 2200);
-    });
     document.getElementById('adminRefSearch').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') reload();
     });
@@ -2171,7 +2150,6 @@
           <button type="button" class="btn ${activeSub === 'matches' ? 'btn-primary' : 'btn-outline'} btn-sm" id="compTabMatchesBtn">赛程（${matches.length}）</button>
           <button type="button" class="btn ${activeSub === 'rosters' ? 'btn-primary' : 'btn-outline'} btn-sm" id="compTabRostersBtn">参赛球队与名单（${enrolledTeams.length}）</button>
           <button type="button" class="btn ${activeSub === 'bracket' ? 'btn-primary' : 'btn-outline'} btn-sm" id="compTabBracketBtn">淘汰赛对阵图${knockout.enabled ? ' ✓' : ''}</button>
-          <button type="button" class="btn btn-green btn-sm" id="exportArchiveXlsxBtn">导出数据报表 (.xlsx)</button>
         </div>
       </div>
 
@@ -2182,10 +2160,6 @@
     document.getElementById('compTabMatchesBtn').addEventListener('click', () => reload('matches'));
     document.getElementById('compTabRostersBtn').addEventListener('click', () => reload('rosters'));
     document.getElementById('compTabBracketBtn').addEventListener('click', () => reload('bracket'));
-    document.getElementById('exportArchiveXlsxBtn').addEventListener('click', () => {
-      global.location.href = `/api/admin/archives/${archiveId}/export-xlsx`;
-      showToast('正在生成赛事数据汇总报表 Excel...', 'info', 2200);
-    });
 
     if (activeSub === 'matches') {
       document.getElementById('autoScheduleMatchesBtn').addEventListener('click', () =>
@@ -3966,8 +3940,19 @@
     });
   }
 
-  /* ---------- 小组赛自动编排弹窗（贝格尔算法 + 多场地均衡分配 + 起止日期与星期筛选） ---------- */
+  /* ---------- 小组赛自动编排弹窗（贝格尔算法 + 多场地均衡分配 + 起始日期与星期筛选） ---------- */
   function openAutoScheduleMatchesModal(archiveId, archive, enrolledTeams, existingMatches, onSaved) {
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const toIsoDateInput = (raw) => {
+      const m = String(raw || '').trim().match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+      if (m) {
+        return `${m[1]}-${pad2(parseInt(m[2], 10))}-${pad2(parseInt(m[3], 10))}`;
+      }
+      const now = new Date();
+      return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+    };
+    const defaultStartDate = toIsoDateInput(archive && archive.event_date);
+
     const groupMap = new Map();
     (enrolledTeams || []).forEach((t) => {
       const g = String(t.group_name || '').trim();
@@ -4057,12 +4042,12 @@
 
         <div class="form-row-2">
           <div class="form-group">
-            <label class="form-label" for="asStartDate">可比赛开始日期</label>
-            <input type="date" class="form-input" id="asStartDate" value="${escapeHtml(archive && archive.event_date ? String(archive.event_date).slice(0, 10) : '')}">
+            <label class="form-label" for="asStartDate">起始日期</label>
+            <input type="date" class="form-input" id="asStartDate" value="${escapeHtml(defaultStartDate)}">
           </div>
           <div class="form-group">
-            <label class="form-label" for="asEndDate">可比赛结束日期</label>
-            <input type="date" class="form-input" id="asEndDate" value="${escapeHtml(archive && archive.end_date ? String(archive.end_date).slice(0, 10) : '')}">
+            <label class="form-label" for="asEndDateAuto">结束日期（自动生成）</label>
+            <input type="text" class="form-input as-readonly-input" id="asEndDateAuto" readonly value="" placeholder="点击「生成赛程」后自动计算">
           </div>
         </div>
 
@@ -4083,7 +4068,7 @@
         </div>
 
         <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
-          <button type="button" class="btn btn-primary btn-sm" id="asPreviewBtn">生成编排预览</button>
+          <button type="button" class="btn btn-primary btn-sm" id="asPreviewBtn">生成赛程</button>
         </div>
 
         <div id="asPreviewMount"></div>
@@ -4093,6 +4078,18 @@
         <button type="button" class="btn btn-green" id="asCommitBtn" disabled>确认写入赛程</button>
       `,
     });
+
+    function invalidatePreview() {
+      lastPreviewMatches = [];
+      const commitBtn = document.getElementById('asCommitBtn');
+      if (commitBtn) {
+        commitBtn.disabled = true;
+        commitBtn.classList.remove('is-generating');
+        commitBtn.textContent = '确认写入赛程';
+      }
+      const endAuto = document.getElementById('asEndDateAuto');
+      if (endAuto) endAuto.value = '';
+    }
 
     function renderVenueChips() {
       const box = document.getElementById('asVenueChips');
@@ -4111,6 +4108,7 @@
         btn.addEventListener('click', () => {
           selectedVenues.splice(Number(btn.getAttribute('data-as-rm-venue')), 1);
           renderVenueChips();
+          invalidatePreview();
         });
       });
     }
@@ -4125,6 +4123,7 @@
       }
       selectedVenues.push(clean);
       renderVenueChips();
+      invalidatePreview();
     };
 
     ctx.modalBody.querySelectorAll('[data-as-preset-venue]').forEach((btn) => {
@@ -4148,10 +4147,29 @@
       ctx.modalBody.querySelectorAll('[data-as-weekday]').forEach((chk) => {
         chk.checked = allow.has(Number(chk.getAttribute('data-as-weekday')));
       });
+      invalidatePreview();
     };
     document.getElementById('asWdAllBtn').addEventListener('click', () => setWeekdays([0, 1, 2, 3, 4, 5, 6]));
     document.getElementById('asWdWorkBtn').addEventListener('click', () => setWeekdays([1, 2, 3, 4, 5]));
     document.getElementById('asWdEndBtn').addEventListener('click', () => setWeekdays([0, 6]));
+
+    [
+      'asFormat',
+      'asStartNo',
+      'asDefaultClock',
+      'asSkipExisting',
+      'asShuffle',
+      'asStartDate',
+    ].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('change', invalidatePreview);
+        el.addEventListener('input', invalidatePreview);
+      }
+    });
+    ctx.modalBody.querySelectorAll('[data-as-group], [data-as-weekday]').forEach((el) => {
+      el.addEventListener('change', invalidatePreview);
+    });
 
     document.getElementById('asCancelBtn').addEventListener('click', ctx.closeModal);
 
@@ -4166,13 +4184,23 @@
         showToast('请至少选择一个参与编排的小组', 'warning');
         return;
       }
+      const startDate = document.getElementById('asStartDate').value.trim();
+      if (startDate && !allowedWeekdays.length) {
+        showToast('请至少选择一个可比赛的星期', 'warning');
+        return;
+      }
       const btn = document.getElementById('asPreviewBtn');
       const commitBtn = document.getElementById('asCommitBtn');
+      const endAutoInput = document.getElementById('asEndDateAuto');
       const mount = document.getElementById('asPreviewMount');
       btn.disabled = true;
-      btn.textContent = '正在编排...';
+      btn.classList.add('is-generating');
+      btn.textContent = '生成中';
       commitBtn.disabled = true;
       lastPreviewMatches = [];
+      if (endAutoInput) endAutoInput.value = '';
+
+      await new Promise((resolve) => global.requestAnimationFrame(() => setTimeout(resolve, 0)));
 
       try {
         const res = await apiFetch(`/api/admin/archives/${archiveId}/matches/auto-schedule`, {
@@ -4186,8 +4214,7 @@
             skip_existing: document.getElementById('asSkipExisting').checked,
             shuffle: document.getElementById('asShuffle').checked,
             venues: selectedVenues,
-            start_date: document.getElementById('asStartDate').value.trim(),
-            end_date: document.getElementById('asEndDate').value.trim(),
+            start_date: startDate,
             allowed_weekdays: allowedWeekdays,
           },
         });
@@ -4199,6 +4226,9 @@
         const conflicts = Array.isArray(res.conflicts) ? res.conflicts : [];
         const st = res.stats || {};
         lastPreviewMatches = previewList;
+        if (endAutoInput) {
+          endAutoInput.value = res.end_date || (startDate ? '无' : '未设置起始日期');
+        }
 
         const alertsHtml = [
           ...warnings.map((w) => `<div style="padding:8px 10px;border-radius:6px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:12.5px;margin-bottom:6px;">${escapeHtml(w)}</div>`),
@@ -4266,10 +4296,15 @@
             </div>`
           : '';
 
+        const dateRangeMeta =
+          res.start_date && res.end_date
+            ? ` · 日期：${escapeHtml(res.start_date)} ~ ${escapeHtml(res.end_date)}（共 ${st.used_days || 0} 个比赛日）`
+            : '';
+
         mount.innerHTML = `
           <div class="as-preview-box">
             <div style="font-size:13px;font-weight:800;color:var(--xjtu-blue-dark);margin-bottom:8px;">
-              编排预览：共 ${st.total_generated || 0} 场（已排日期 ${st.dated_count || 0} 场${st.undated_count ? ` / 待定 ${st.undated_count} 场` : ''}${st.skipped_existing ? ` / 跳过已有 ${st.skipped_existing} 场` : ''}）
+              编排预览：共 ${st.total_generated || 0} 场（已排日期 ${st.dated_count || 0} 场${st.undated_count ? ` / 待定 ${st.undated_count} 场` : ''}${st.skipped_existing ? ` / 跳过已有 ${st.skipped_existing} 场` : ''}）${dateRangeMeta}
             </div>
             ${alertsHtml}
             ${balanceHtml}
@@ -4286,8 +4321,9 @@
       } catch (err) {
         mount.innerHTML = `<div style="padding:10px 12px;border-radius:var(--radius-sm);background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:13px;">${escapeHtml(err.message || '编排失败')}</div>`;
       } finally {
+        btn.classList.remove('is-generating');
         btn.disabled = false;
-        btn.textContent = '生成编排预览';
+        btn.textContent = '生成赛程';
       }
     });
 
@@ -4295,7 +4331,8 @@
       if (!lastPreviewMatches.length) return;
       const btn = document.getElementById('asCommitBtn');
       btn.disabled = true;
-      btn.textContent = '正在写入...';
+      btn.classList.add('is-generating');
+      btn.textContent = '生成中';
       try {
         const res = await apiFetch(`/api/admin/archives/${archiveId}/matches/auto-schedule`, {
           method: 'POST',
@@ -4306,6 +4343,7 @@
         if (typeof onSaved === 'function') onSaved();
       } catch (err) {
         showToast(err.message || '写入赛程失败', 'error');
+        btn.classList.remove('is-generating');
         btn.disabled = false;
         btn.textContent = `确认写入赛程（${lastPreviewMatches.length} 场）`;
       }

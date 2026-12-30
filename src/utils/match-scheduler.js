@@ -68,6 +68,22 @@ function parseMatchTimeInfo(rawTime) {
   return { dateStr: dp.dateStr, minutesOfDay, epochMs, weekday: dp.weekday };
 }
 
+function normalizeAllowedWeekdays(allowedWeekdays) {
+  if (allowedWeekdays === undefined || allowedWeekdays === null) {
+    return { error: '', set: new Set([0, 1, 2, 3, 4, 5, 6]) };
+  }
+  if (!Array.isArray(allowedWeekdays)) {
+    return { error: '', set: new Set([0, 1, 2, 3, 4, 5, 6]) };
+  }
+  const allowedSet = new Set(
+    allowedWeekdays.map((w) => Number(w)).filter((w) => Number.isInteger(w) && w >= 0 && w <= 6)
+  );
+  if (!allowedSet.size) {
+    return { error: '请至少选择一个可比赛的星期', set: null };
+  }
+  return { error: '', set: allowedSet };
+}
+
 function buildAvailableDates(startDateStr, endDateStr, allowedWeekdays) {
   const s = parseDateOnly(startDateStr);
   const e = parseDateOnly(endDateStr);
@@ -76,17 +92,35 @@ function buildAvailableDates(startDateStr, endDateStr, allowedWeekdays) {
   const spanDays = Math.round((e.utcMs - s.utcMs) / 86400000);
   if (spanDays > 366) return { error: '比赛起止日期跨度不能超过 366 天', dates: [] };
 
-  const allowedSet = new Set(
-    Array.isArray(allowedWeekdays) && allowedWeekdays.length
-      ? allowedWeekdays.map((w) => Number(w)).filter((w) => Number.isInteger(w) && w >= 0 && w <= 6)
-      : [0, 1, 2, 3, 4, 5, 6]
-  );
-  if (!allowedSet.size) return { error: '请至少选择一个可比赛的星期', dates: [] };
+  const wdRes = normalizeAllowedWeekdays(allowedWeekdays);
+  if (wdRes.error) return { error: wdRes.error, dates: [] };
+  const allowedSet = wdRes.set;
 
   const pad = (n) => String(n).padStart(2, '0');
   const dates = [];
   for (let ms = s.utcMs; ms <= e.utcMs; ms += 86400000) {
     const dt = new Date(ms);
+    const wd = dt.getUTCDay();
+    if (!allowedSet.has(wd)) continue;
+    const dateStr = `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
+    dates.push({ dateStr, weekday: wd, weekdayLabel: WEEKDAY_LABELS[wd] });
+  }
+  return { error: '', dates };
+}
+
+function buildAvailableDatesFromStart(startDateStr, allowedWeekdays, targetCount, maxSpanDays = 1095) {
+  const s = parseDateOnly(startDateStr);
+  if (!s) return { error: '请填写有效的起始日期（YYYY-MM-DD）', dates: [] };
+
+  const wdRes = normalizeAllowedWeekdays(allowedWeekdays);
+  if (wdRes.error) return { error: wdRes.error, dates: [] };
+  const allowedSet = wdRes.set;
+
+  const need = Math.max(1, Number(targetCount) || 1);
+  const pad = (n) => String(n).padStart(2, '0');
+  const dates = [];
+  for (let dayOffset = 0; dayOffset <= maxSpanDays && dates.length < need; dayOffset++) {
+    const dt = new Date(s.utcMs + dayOffset * 86400000);
     const wd = dt.getUTCDay();
     if (!allowedSet.has(wd)) continue;
     const dateStr = `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
@@ -289,8 +323,7 @@ function buildAutoGroupSchedule(archiveId, options = {}) {
   const defaultClock = /^\d{2}:\d{2}$/.test(rawClock) ? rawClock : '12:30';
   const venues = normalizeVenuesList(options.venues);
   const startDateRaw = String(options.start_date || '').trim();
-  const endDateRaw = String(options.end_date || '').trim();
-  const allowedWeekdays = Array.isArray(options.allowed_weekdays) ? options.allowed_weekdays : [0, 1, 2, 3, 4, 5, 6];
+  const allowedWeekdays = options.allowed_weekdays;
 
   const enrolledRows = db.all(
     `SELECT at.team_id, at.group_name, t.name AS team_name
@@ -438,6 +471,8 @@ function buildAutoGroupSchedule(archiveId, options = {}) {
   if (!rawPool.length) {
     return {
       matches: [],
+      start_date: startDateRaw,
+      end_date: '',
       venue_balance: [],
       venue_totals: {},
       stats: {
@@ -446,6 +481,9 @@ function buildAutoGroupSchedule(archiveId, options = {}) {
         undated_count: 0,
         skipped_existing: skippedCount,
         available_days: 0,
+        used_days: 0,
+        start_date: startDateRaw,
+        end_date: '',
         venues_count: venues.length,
         conflicts_count: 0,
       },
@@ -454,17 +492,27 @@ function buildAutoGroupSchedule(archiveId, options = {}) {
     };
   }
 
-  // 解析可用日期并按「每天每块场地最多1场、每队每天最多1场」排入日期
+  // 解析可用日期（仅设置起始日期，结束日期根据赛制/场地/星期条件自动生成）
   let availableDates = [];
-  if (startDateRaw && endDateRaw) {
-    const built = buildAvailableDates(startDateRaw, endDateRaw, allowedWeekdays);
+  if (startDateRaw) {
+    const startParsed = parseDateOnly(startDateRaw);
+    if (!startParsed) {
+      throw new Error('请填写有效的起始日期（YYYY-MM-DD）');
+    }
+    const existingFutureDateSet = new Set();
+    for (const em of existingMatches) {
+      const ti = parseMatchTimeInfo(em.match_time);
+      if (ti.dateStr && ti.dateStr >= startParsed.dateStr) {
+        existingFutureDateSet.add(ti.dateStr);
+      }
+    }
+    const targetCount = rawPool.length + existingFutureDateSet.size + Math.max(14, rawPool.length);
+    const built = buildAvailableDatesFromStart(startDateRaw, allowedWeekdays, targetCount);
     if (built.error) throw new Error(built.error);
     availableDates = built.dates;
     if (!availableDates.length) {
-      throw new Error('所选起止日期与星期筛选条件下没有可用的比赛日期');
+      throw new Error('所选起始日期与星期筛选条件下没有可用的比赛日期');
     }
-  } else if (startDateRaw || endDateRaw) {
-    throw new Error('请同时填写开始日期和结束日期，或全部留空仅生成对阵');
   }
 
   const remaining = [...rawPool];
@@ -901,6 +949,7 @@ function buildAutoGroupSchedule(archiveId, options = {}) {
         // D.2) 双场交替互换场地（破除 3 天×2 场地星图/三角图平台：如 T1:[3,0] T2/T3/T4:[1,2]）
         let bestPair = null;
         let bestPairObj = curObj - 1e-6;
+        let bestPairMaxDi = Infinity;
         for (let i = 0; i < datedList.length; i++) {
           const m1 = datedList[i];
           const h1 = ensureTeamVenueArr(m1.home_team_id);
@@ -918,10 +967,13 @@ function buildAutoGroupSchedule(archiveId, options = {}) {
             applySwapVenues(m1, m2);
             const nextObj = computeObjective();
             applySwapVenues(m1, m2);
-            if (nextObj >= bestPairObj) continue;
+            if (nextObj > bestPairObj + 1e-6) continue;
             const slots = findPairSlots(m1, v1Next, m2, v2Next);
-            if (slots) {
+            if (!slots) continue;
+            const pairMaxDi = Math.max(slots[0].di, slots[1].di);
+            if (nextObj < bestPairObj - 1e-6 || (Math.abs(nextObj - bestPairObj) < 1e-6 && pairMaxDi < bestPairMaxDi)) {
               bestPairObj = nextObj;
+              bestPairMaxDi = pairMaxDi;
               bestPair = { m1, m2, slot1: slots[0], slot2: slots[1] };
             }
           }
@@ -1007,17 +1059,27 @@ function buildAutoGroupSchedule(archiveId, options = {}) {
     venueTotals[v] = venueTotalCount[vi] || 0;
   });
 
+  const datedMatches = finalMatches.filter((m) => Boolean(m.date_str));
+  const computedStartDate = datedMatches.length ? datedMatches[0].date_str : startDateRaw;
+  const computedEndDate = datedMatches.length ? datedMatches[datedMatches.length - 1].date_str : '';
+  const usedDays = new Set(datedMatches.map((m) => m.date_str)).size;
+
   return {
     matches: finalMatches,
+    start_date: computedStartDate,
+    end_date: computedEndDate,
     venues,
     venue_balance: venueBalance,
     venue_totals: venueTotals,
     stats: {
       total_generated: finalMatches.length,
-      dated_count: finalMatches.filter((m) => Boolean(m.match_time)).length,
-      undated_count: finalMatches.filter((m) => !m.match_time).length,
+      dated_count: datedMatches.length,
+      undated_count: finalMatches.length - datedMatches.length,
       skipped_existing: skippedCount,
       available_days: availableDates.length,
+      used_days: usedDays,
+      start_date: computedStartDate,
+      end_date: computedEndDate,
       venues_count: venues.length,
       conflicts_count: conflicts.length,
     },
@@ -1030,6 +1092,7 @@ module.exports = {
   compareGroupNames,
   generateBergerRounds,
   buildAvailableDates,
+  buildAvailableDatesFromStart,
   parseMatchTimeInfo,
   detectMatchConflicts,
   buildAutoGroupSchedule,
