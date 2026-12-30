@@ -9,6 +9,18 @@
 
 ---
 
+## [v2.5.1] - 2026-12-30 · 修改与优化
+
+### 本地/异地定时备份解耦、备份界面精简与比赛详情「观看回放」外链按钮
+- **本地与异地定时备份完全独立（[backup.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/backup.js)、[admin-system.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/admin-system.js)）**：
+  - 异地备份新增独立的 `internal_remote_backup_interval_days` 定时周期设置与内存直推函数 `runRemoteBackupOnly()`，本地备份与异地备份可各自独立开启、设定周期并单独触发，互不耦合。
+- **备份与恢复界面精简重组（[admin.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin.js)）**：
+  - 卡片标题统一精简为 **「本地备份」**、**「异地备份」** 与 **「媒体文件统计」**，去掉冗余括号与配置长说明；两栏定时备份的 **「保存配置」** 按钮均移至 **「生成快照」** 左侧。
+- **比赛详情页「观看回放」外链按钮（[schema.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/db/schema.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/admin-football.js)、[football-stats.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/football-stats.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)、[site-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-football.js)、[site.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/site.css)、[site-i18n.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-i18n.js)）**：
+  - `matches` 表无损新增 `replay_url` 字段，后台比赛弹窗支持填写外链回放地址（严格校验仅允许 `http://` / `https://`）；已完赛且配置了回放链接的比赛详情页比分下方居中显示 **「观看回放」** 按钮，点击新窗口直达视频页面。
+
+---
+
 ## [v2.5.0] - 2026-12-30 · 新增功能
 
 ### 第一期运维安全与发布体验升级：GitHub 私有仓库异地备份、会话失效加固、定时发布/草稿预览、动态 SEO 与后台手机端优化

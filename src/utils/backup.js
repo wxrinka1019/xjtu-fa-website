@@ -377,6 +377,7 @@ function upsertSetting(key, value, nowIso = db.nowIso(), persist = true) {
 function getRemoteBackupConfig({ includeSecret = false } = {}) {
   const keys = [
     `${REMOTE_KEY_PREFIX}enabled`,
+    `${REMOTE_KEY_PREFIX}interval_days`,
     `${REMOTE_KEY_PREFIX}repo`,
     `${REMOTE_KEY_PREFIX}token`,
     `${REMOTE_KEY_PREFIX}keep_count`,
@@ -395,6 +396,7 @@ function getRemoteBackupConfig({ includeSecret = false } = {}) {
   const cfg = {
     provider: 'github_private',
     enabled: map[`${REMOTE_KEY_PREFIX}enabled`] === 'true',
+    interval_days: Math.min(90, Math.max(1, parseInt(map[`${REMOTE_KEY_PREFIX}interval_days`] || '7', 10) || 7)),
     repo: String(map[`${REMOTE_KEY_PREFIX}repo`] || '').trim(),
     has_token: Boolean(rawToken),
     token_masked: maskSecret(rawToken),
@@ -409,17 +411,21 @@ function getRemoteBackupConfig({ includeSecret = false } = {}) {
   return cfg;
 }
 
-function saveRemoteBackupConfig({ enabled, repo, token, clear_token, keep_count, tag_prefix } = {}) {
+function saveRemoteBackupConfig({ enabled, interval_days, repo, token, clear_token, keep_count, tag_prefix } = {}) {
   const cleanRepo = String(repo !== undefined ? repo : '').trim();
   if (cleanRepo && !GITHUB_REPO_RE.test(cleanRepo)) {
     throw new Error('仓库格式不正确，请填写 owner/repo（例如：wxrinka1019/xjtu-fa-backups）');
   }
+  const intervalDays = Math.min(90, Math.max(1, parseInt(interval_days || '7', 10) || 7));
   const keepCount = Math.min(30, Math.max(1, parseInt(keep_count || '10', 10) || 10));
   const tagPrefix = sanitizeTagPrefix(tag_prefix || 'backup-');
   const now = db.nowIso();
 
   db.transaction(() => {
     upsertSetting(`${REMOTE_KEY_PREFIX}enabled`, enabled ? 'true' : 'false', now, false);
+    if (interval_days !== undefined) {
+      upsertSetting(`${REMOTE_KEY_PREFIX}interval_days`, String(intervalDays), now, false);
+    }
     if (repo !== undefined) {
       upsertSetting(`${REMOTE_KEY_PREFIX}repo`, cleanRepo, now, false);
     }
@@ -660,6 +666,12 @@ async function pushBackupToGitHub(buffer, filename, manifest = null) {
   }
 }
 
+async function runRemoteBackupOnly(triggeredBy = 'manual-github') {
+  const { buffer, manifest } = createBackupBuffer(triggeredBy);
+  const filename = `xjtufa-remote-${formatStamp()}.zip`;
+  return pushBackupToGitHub(buffer, filename, manifest);
+}
+
 async function runAutoBackupWithRemote(triggeredBy = 'scheduler', { forceRemote = false } = {}) {
   const localInfo = runAutoBackup(triggeredBy);
   const remoteCfg = getRemoteBackupConfig({ includeSecret: true });
@@ -680,29 +692,39 @@ async function runAutoBackupWithRemote(triggeredBy = 'scheduler', { forceRemote 
 }
 
 function checkAndRunScheduledBackup() {
+  // 1. 独立执行本地定时备份
   try {
-    const cfg = getAutoBackupConfig();
-    if (!cfg.enabled) return;
-    const intervalMs = cfg.interval_days * 24 * 60 * 60 * 1000;
-    const lastMs = cfg.last_run ? Date.parse(cfg.last_run) : 0;
-    if (!lastMs || Number.isNaN(lastMs) || Date.now() - lastMs >= intervalMs) {
-      runAutoBackupWithRemote('auto-scheduler')
-        .then(({ local, remote }) => {
-          console.log(`[AutoBackup] 已生成定时备份快照: ${local.filename} (${local.size} bytes)`);
-          if (remote) {
-            if (remote.ok) {
-              console.log(`[RemoteBackup] 已同步推送至 GitHub 私有仓库: ${remote.repo} (${remote.tag_name})`);
-            } else {
-              console.error(`[RemoteBackup] 异地推送失败: ${remote.error}`);
-            }
-          }
-        })
-        .catch((err) => {
-          console.error('[AutoBackup] 定时备份执行失败:', err.message);
-        });
+    const localCfg = getAutoBackupConfig();
+    if (localCfg.enabled) {
+      const intervalMs = localCfg.interval_days * 24 * 60 * 60 * 1000;
+      const lastMs = localCfg.last_run ? Date.parse(localCfg.last_run) : 0;
+      if (!lastMs || Number.isNaN(lastMs) || Date.now() - lastMs >= intervalMs) {
+        const localInfo = runAutoBackup('auto-scheduler');
+        console.log(`[AutoBackup] 已生成本地定时备份快照: ${localInfo.filename} (${localInfo.size} bytes)`);
+      }
     }
   } catch (err) {
-    console.error('[AutoBackup] 定时备份执行失败:', err.message);
+    console.error('[AutoBackup] 本地定时备份执行失败:', err.message);
+  }
+
+  // 2. 独立执行异地定时备份（互不依赖，可单独开启）
+  try {
+    const remoteCfg = getRemoteBackupConfig({ includeSecret: true });
+    if (remoteCfg.enabled && remoteCfg.repo && remoteCfg.token) {
+      const rIntervalMs = remoteCfg.interval_days * 24 * 60 * 60 * 1000;
+      const rLastMs = remoteCfg.last_run ? Date.parse(remoteCfg.last_run) : 0;
+      if (!rLastMs || Number.isNaN(rLastMs) || Date.now() - rLastMs >= rIntervalMs) {
+        runRemoteBackupOnly('auto-github-scheduler')
+          .then((remote) => {
+            console.log(`[RemoteBackup] 已完成异地定时备份推送: ${remote.repo} (${remote.tag_name})`);
+          })
+          .catch((err) => {
+            console.error(`[RemoteBackup] 异地定时备份推送失败: ${err.message}`);
+          });
+      }
+    }
+  } catch (err) {
+    console.error('[RemoteBackup] 异地定时备份调度失败:', err.message);
   }
 }
 
@@ -726,6 +748,7 @@ module.exports = {
   saveAutoBackupConfig,
   listAutoBackups,
   runAutoBackup,
+  runRemoteBackupOnly,
   runAutoBackupWithRemote,
   getAutoBackupFilePath,
   deleteAutoBackup,

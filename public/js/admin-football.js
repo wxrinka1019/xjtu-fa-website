@@ -3695,6 +3695,11 @@
           </div>
         </div>
 
+        <div class="form-group">
+          <label class="form-label" for="mtReplayUrl">比赛回放链接</label>
+          <input type="url" class="form-input" id="mtReplayUrl" value="${escapeHtml(existing && existing.replay_url ? existing.replay_url : '')}" placeholder="https://...（可选，已完赛详情页显示观看回放按钮）">
+        </div>
+
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label" for="mtNotes">备注</label>
           <input type="text" class="form-input" id="mtNotes" value="${escapeHtml(existing ? existing.notes : '')}" placeholder="可选">
@@ -3860,6 +3865,12 @@
         venueCustom.focus();
         return;
       }
+      const replayUrl = document.getElementById('mtReplayUrl').value.trim();
+      if (replayUrl && !/^https?:\/\//i.test(replayUrl)) {
+        showToast('回放链接需以 http:// 或 https:// 开头', 'warning');
+        document.getElementById('mtReplayUrl').focus();
+        return;
+      }
       const payload = {
         match_no: document.getElementById('mtMatchNo').value.trim(),
         stage: stageVal,
@@ -3877,6 +3888,7 @@
         assistant_referee_1_id: document.getElementById('mtRefAr1').value || null,
         assistant_referee_2_id: document.getElementById('mtRefAr2').value || null,
         fourth_official_id: document.getElementById('mtRefFourth').value || null,
+        replay_url: replayUrl,
         notes: document.getElementById('mtNotes').value.trim(),
       };
       if (lineupTouched || homeLineupSet.size > 0 || awayLineupSet.size > 0) {

@@ -798,7 +798,15 @@
               ${
                 isCompleted
                   ? `<div class="match-detail-score">${m.home_score ?? 0} : ${m.away_score ?? 0}</div>
-                     ${hasPen ? `<div class="match-detail-pen">点球大战 ${m.home_penalty_score} : ${m.away_penalty_score}</div>` : ''}`
+                     ${hasPen ? `<div class="match-detail-pen">点球大战 ${m.home_penalty_score} : ${m.away_penalty_score}</div>` : ''}
+                     ${
+                       m.replay_url
+                         ? `<a href="${escapeHtml(m.replay_url)}" target="_blank" rel="noopener noreferrer" class="match-replay-btn">
+                             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"></polygon></svg>
+                             <span>观看回放</span>
+                           </a>`
+                         : ''
+                     }`
                   : `<div class="match-detail-vs">VS</div>`
               }
             </div>

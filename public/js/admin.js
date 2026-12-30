@@ -4627,20 +4627,20 @@
       apiFetch('/api/admin/system/auto-backup').catch(() => ({
         config: { enabled: false, interval_days: 7, keep_count: 5, last_run: '' },
         snapshots: [],
-        remote_config: { enabled: false, repo: '', has_token: false, token_masked: '', keep_count: 10, tag_prefix: 'backup-', last_status: '', last_run: '', last_error: '', last_file: '' },
+        remote_config: { enabled: false, interval_days: 7, repo: '', has_token: false, token_masked: '', keep_count: 10, tag_prefix: 'backup-', last_status: '', last_run: '', last_error: '', last_file: '' },
       })),
       apiFetch('/api/admin/system/media/scan').catch(() => null),
     ]);
     const autoCfg = (autoRes && autoRes.config) || { enabled: false, interval_days: 7, keep_count: 5, last_run: '' };
-    const remoteCfg = (autoRes && autoRes.remote_config) || { enabled: false, repo: '', has_token: false, token_masked: '', keep_count: 10, tag_prefix: 'backup-', last_status: '', last_run: '', last_error: '', last_file: '' };
+    const remoteCfg = (autoRes && autoRes.remote_config) || { enabled: false, interval_days: 7, repo: '', has_token: false, token_masked: '', keep_count: 10, tag_prefix: 'backup-', last_status: '', last_run: '', last_error: '', last_file: '' };
     const snapshots = (autoRes && Array.isArray(autoRes.snapshots)) ? autoRes.snapshots : [];
     const mediaReport = mediaRes || { totalFiles: 0, totalBytes: 0, usedFiles: 0, usedBytes: 0, orphanCount: 0, orphanBytes: 0, orphanFiles: [] };
     const remoteStatusCls = remoteCfg.last_status === 'success' ? 'is-ok' : remoteCfg.last_status === 'error' ? 'is-err' : 'is-idle';
     const remoteStatusText = remoteCfg.last_status === 'success'
-      ? `最近推送成功（${formatDateTime(remoteCfg.last_run)}）· 文件：${remoteCfg.last_file || '—'}`
+      ? `最近推送成功：${formatDateTime(remoteCfg.last_run)} · ${remoteCfg.last_file || '—'}`
       : remoteCfg.last_status === 'error'
-      ? `最近推送失败（${formatDateTime(remoteCfg.last_run)}）：${remoteCfg.last_error || '未知错误'}`
-      : '尚未推送过异地备份快照';
+      ? `最近推送失败：${formatDateTime(remoteCfg.last_run)} · ${remoteCfg.last_error || '未知错误'}`
+      : '尚未推送过异地快照';
 
     adminContent.innerHTML = `
       <div class="backup-grid">
@@ -4667,24 +4667,24 @@
 
       <div class="panel-card" style="margin-top:20px;">
         <div class="panel-header">
-          <h2 class="panel-title">定时自动备份（服务器本地快照）</h2>
+          <h2 class="panel-title">本地备份</h2>
           <div class="toolbar-inline">
-            <button type="button" class="btn btn-green btn-sm" id="runAutoBackupNowBtn">立即生成快照</button>
             <button type="button" class="btn btn-primary btn-sm" id="saveAutoBackupCfgBtn">保存配置</button>
+            <button type="button" class="btn btn-green btn-sm" id="runAutoBackupNowBtn">生成快照</button>
           </div>
         </div>
         <div class="panel-body">
           <div class="form-row-3" style="align-items:end;margin-bottom:14px;">
             <div class="form-group" style="margin-bottom:0;">
               <label class="checkbox-inline" style="font-weight:700;">
-                <input type="checkbox" id="autoBkEnabled" ${autoCfg.enabled ? 'checked' : ''}> 启用定时自动备份
+                <input type="checkbox" id="autoBkEnabled" ${autoCfg.enabled ? 'checked' : ''}> 启用定时备份
               </label>
               <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">
-                上次快照：${autoCfg.last_run ? formatDateTime(autoCfg.last_run) : '尚未执行'}
+                上次备份：${autoCfg.last_run ? formatDateTime(autoCfg.last_run) : '尚未执行'}
               </div>
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="autoBkDays">备份周期（天）</label>
+              <label class="form-label" for="autoBkDays">备份周期 / 天</label>
               <input type="number" min="1" max="90" class="form-input" id="autoBkDays" value="${autoCfg.interval_days || 7}">
             </div>
             <div class="form-group" style="margin-bottom:0;">
@@ -4733,62 +4733,58 @@
 
       <div class="panel-card" style="margin-top:20px;">
         <div class="panel-header">
-          <h2 class="panel-title">异地容灾备份（GitHub 私有仓库 Releases）</h2>
+          <h2 class="panel-title">异地备份</h2>
           <div class="toolbar-inline">
             <button type="button" class="btn btn-outline btn-sm" id="testRemoteBkBtn">测试连接</button>
-            <button type="button" class="btn btn-green btn-sm" id="pushRemoteBkNowBtn">立即快照并推送</button>
-            <button type="button" class="btn btn-primary btn-sm" id="saveRemoteBkCfgBtn">保存异地配置</button>
+            <button type="button" class="btn btn-primary btn-sm" id="saveRemoteBkCfgBtn">保存配置</button>
+            <button type="button" class="btn btn-green btn-sm" id="pushRemoteBkNowBtn">生成快照</button>
           </div>
         </div>
         <div class="panel-body">
           <div class="remote-backup-status-box ${remoteStatusCls}">${escapeHtml(remoteStatusText)}</div>
 
-          <div class="form-group" style="margin-top:12px;">
-            <label class="checkbox-inline" style="font-weight:700;">
-              <input type="checkbox" id="remoteBkEnabled" ${remoteCfg.enabled ? 'checked' : ''}> 定时自动备份时同步推送至 GitHub 私有仓库（仅限 Private 仓库）
-            </label>
-          </div>
-
-          <div class="form-row-2">
-            <div class="form-group">
-              <label class="form-label" for="remoteBkRepo">GitHub 私有仓库（owner/repo）</label>
-              <input type="text" class="form-input" id="remoteBkRepo" value="${escapeHtml(remoteCfg.repo || '')}" placeholder="例如：wxrinka1019/xjtu-fa-backups">
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="remoteBkToken">Fine-grained PAT（仅授予目标私有仓库 Contents 读写）</label>
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <input type="password" class="form-input" id="remoteBkToken" autocomplete="new-password" style="flex:1;min-width:180px;" placeholder="${remoteCfg.has_token ? `已加密保存（${escapeHtml(remoteCfg.token_masked)}），留空则保持不变` : '输入 GitHub Token（github_pat_... 或 ghp_...）'}">
-                ${remoteCfg.has_token ? '<button type="button" class="btn btn-danger-outline btn-sm" id="remoteBkClearTokenBtn">清除 Token</button>' : ''}
+          <div class="form-row-3" style="align-items:end;margin-top:12px;margin-bottom:14px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="checkbox-inline" style="font-weight:700;">
+                <input type="checkbox" id="remoteBkEnabled" ${remoteCfg.enabled ? 'checked' : ''}> 启用定时备份
+              </label>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">
+                上次推送：${remoteCfg.last_run ? formatDateTime(remoteCfg.last_run) : '尚未执行'}
               </div>
             </div>
-          </div>
-
-          <div class="form-row-2" style="margin-bottom:8px;">
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="remoteBkKeep">远端最多保留 Release 份数</label>
-              <input type="number" min="1" max="30" class="form-input" id="remoteBkKeep" value="${remoteCfg.keep_count || 10}">
+              <label class="form-label" for="remoteBkDays">备份周期 / 天</label>
+              <input type="number" min="1" max="90" class="form-input" id="remoteBkDays" value="${remoteCfg.interval_days || 7}">
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="remoteBkPrefix">Release 标签前缀</label>
+              <label class="form-label" for="remoteBkKeep">最多保留份数</label>
+              <input type="number" min="1" max="30" class="form-input" id="remoteBkKeep" value="${remoteCfg.keep_count || 10}">
+            </div>
+          </div>
+
+          <div class="form-row-3" style="margin-bottom:0;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="remoteBkRepo">GitHub 私有仓库</label>
+              <input type="text" class="form-input" id="remoteBkRepo" value="${escapeHtml(remoteCfg.repo || '')}" placeholder="owner/repo">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="remoteBkToken">GitHub Token</label>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input type="password" class="form-input" id="remoteBkToken" autocomplete="new-password" style="flex:1;min-width:0;" placeholder="${remoteCfg.has_token ? `已保存 ${escapeHtml(remoteCfg.token_masked)}` : 'Fine-grained PAT'}">
+                ${remoteCfg.has_token ? '<button type="button" class="btn btn-danger-outline btn-sm" id="remoteBkClearTokenBtn" style="white-space:nowrap;">清除</button>' : ''}
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="remoteBkPrefix">标签前缀</label>
               <input type="text" class="form-input" id="remoteBkPrefix" value="${escapeHtml(remoteCfg.tag_prefix || 'backup-')}" placeholder="backup-">
             </div>
           </div>
-
-          <details style="margin-top:12px;font-size:12.5px;color:var(--text-secondary);line-height:1.7;">
-            <summary style="cursor:pointer;font-weight:700;color:var(--xjtu-blue);">查看配置说明</summary>
-            <div style="margin-top:6px;padding:10px 12px;background:#f8fbff;border:1px solid var(--border-color);border-radius:var(--radius-sm);">
-              1. 在 GitHub 新建一个 <strong>Private（私有）</strong> 仓库（例如 <code>xjtu-fa-backups</code>），并勾选 <strong>Add a README file</strong> 初始化；<br>
-              2. 前往 <strong>Settings → Developer settings → Personal access tokens → Fine-grained tokens</strong> 创建新 Token，<strong>Repository access</strong> 仅勾选该备份仓库，<strong>Permissions → Contents</strong> 设为 <strong>Read and write</strong>；<br>
-              3. 将仓库名与 Token 填入上方，先点「测试连接」确认私密性与权限，再点「保存异地配置」；Token 会经 AES-256-GCM 加密保存，绝不在前台接口暴露；<br>
-              4. 系统强制拦截公开（Public）仓库，防止数据库与球员隐私信息泄露。
-            </div>
-          </details>
         </div>
       </div>
 
       <div class="panel-card" style="margin-top:20px;">
         <div class="panel-header">
-          <h2 class="panel-title">媒体空间统计与孤立文件清理</h2>
+          <h2 class="panel-title">媒体文件统计</h2>
           <div class="toolbar-inline">
             <button type="button" class="btn btn-outline btn-sm" id="rescanMediaBtn">重新扫描</button>
             <button type="button" class="btn btn-danger-outline btn-sm" id="cleanAllOrphanMediaBtn" ${mediaReport.orphanCount > 0 ? '' : 'disabled'}>一键清理全部未引用文件（${mediaReport.orphanCount}）</button>
@@ -4817,7 +4813,7 @@
             mediaReport.orphanFiles && mediaReport.orphanFiles.length
               ? `
                 <details open>
-                  <summary style="cursor:pointer;font-weight:700;color:var(--xjtu-blue);font-size:13.5px;margin-bottom:10px;">展开查看 ${mediaReport.orphanFiles.length} 个未引用文件清单（点击缩略图或「查看详情」可预览原图与详细信息）</summary>
+                  <summary style="cursor:pointer;font-weight:700;color:var(--xjtu-blue);font-size:13.5px;margin-bottom:10px;">展开查看 ${mediaReport.orphanFiles.length} 个未引用文件</summary>
                   <div class="table-responsive" style="margin-top:8px;">
                     <table class="admin-table">
                       <thead>
@@ -4902,7 +4898,7 @@
       } catch (err) {
         showToast(err.message || '生成失败', 'error');
         btn.disabled = false;
-        btn.textContent = '立即生成快照';
+        btn.textContent = '生成快照';
       }
     });
 
@@ -4935,6 +4931,7 @@
           method: 'PUT',
           body: {
             enabled: document.getElementById('remoteBkEnabled').checked,
+            interval_days: Number(document.getElementById('remoteBkDays').value || 7),
             repo: document.getElementById('remoteBkRepo').value.trim(),
             token: document.getElementById('remoteBkToken').value.trim(),
             keep_count: Number(document.getElementById('remoteBkKeep').value || 10),
@@ -4966,6 +4963,7 @@
             method: 'PUT',
             body: {
               enabled: false,
+              interval_days: Number(document.getElementById('remoteBkDays').value || 7),
               repo: document.getElementById('remoteBkRepo').value.trim(),
               clear_token: true,
               keep_count: Number(document.getElementById('remoteBkKeep').value || 10),

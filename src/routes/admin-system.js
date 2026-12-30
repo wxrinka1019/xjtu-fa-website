@@ -17,7 +17,7 @@ const {
   saveAutoBackupConfig,
   listAutoBackups,
   runAutoBackup,
-  runAutoBackupWithRemote,
+  runRemoteBackupOnly,
   getAutoBackupFilePath,
   deleteAutoBackup,
   getRemoteBackupConfig,
@@ -779,6 +779,7 @@ router.put('/remote-backup', (req, res) => {
     const body = req.body || {};
     const cfg = saveRemoteBackupConfig({
       enabled: Boolean(body.enabled),
+      interval_days: body.interval_days,
       repo: body.repo,
       token: body.token,
       clear_token: Boolean(body.clear_token),
@@ -788,7 +789,7 @@ router.put('/remote-backup', (req, res) => {
     db.recordAudit(
       req.user,
       'UPDATE_REMOTE_BACKUP',
-      `更新 GitHub 私有仓库异地备份配置（${cfg.enabled ? '启用' : '停用'}，仓库：${cfg.repo || '未设置'}，保留 ${cfg.keep_count} 份${body.clear_token ? '，已清除 Token' : (body.token && String(body.token).trim() ? '，已更新 Token' : '')}）`
+      `更新异地备份配置（${cfg.enabled ? `启用，每 ${cfg.interval_days} 天` : '停用'}，仓库：${cfg.repo || '未设置'}，保留 ${cfg.keep_count} 份${body.clear_token ? '，已清除 Token' : (body.token && String(body.token).trim() ? '，已更新 Token' : '')}）`
     );
     return res.json({
       ok: true,
@@ -818,34 +819,23 @@ router.post('/remote-backup/test', async (req, res) => {
 
 router.post('/remote-backup/push', async (req, res) => {
   try {
-    const { local, remote } = await runAutoBackupWithRemote(`manual-github-${req.user.username}`, {
-      forceRemote: true,
-    });
-    if (!remote || !remote.ok) {
-      return res.status(502).json({
-        error: `本地快照已生成，但推送 GitHub 私有仓库失败：${(remote && remote.error) || '未知错误'}`,
-        snapshot: local,
-        config: getAutoBackupConfig(),
-        snapshots: listAutoBackups(),
-        remote_config: getRemoteBackupConfig(),
-      });
-    }
+    const remote = await runRemoteBackupOnly(`manual-github-${req.user.username}`);
     db.recordAudit(
       req.user,
       'PUSH_GITHUB_BACKUP',
-      `推送备份快照 ${local.filename} 至 GitHub 私有仓库 ${remote.repo}（${remote.tag_name}${remote.pruned ? `，自动清理旧版本 ${remote.pruned} 个` : ''}）`
+      `推送异地备份快照 ${remote.filename} 至 ${remote.repo}（${remote.tag_name}${remote.pruned ? `，自动清理旧版本 ${remote.pruned} 个` : ''}）`
     );
     return res.json({
       ok: true,
-      snapshot: local,
       remote,
-      config: getAutoBackupConfig(),
-      snapshots: listAutoBackups(),
       remote_config: getRemoteBackupConfig(),
-      message: `已生成本地快照并成功推送至私有仓库 ${remote.repo}（${remote.tag_name}）`,
+      message: `已生成快照并推送至私有仓库 ${remote.repo}（${remote.tag_name}）`,
     });
   } catch (err) {
-    return res.status(500).json({ error: `生成或推送备份失败：${err.message}` });
+    return res.status(502).json({
+      error: `推送异地备份失败：${err.message}`,
+      remote_config: getRemoteBackupConfig(),
+    });
   }
 });
 

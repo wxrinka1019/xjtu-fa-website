@@ -1898,6 +1898,15 @@ router.post('/archives/:id/matches', (req, res) => {
   const assistantRef2Id = parsePositiveId(body.assistant_referee_2_id);
   const fourthOfficialId = parsePositiveId(body.fourth_official_id);
   const notes = String(body.notes || '').trim().slice(0, 300);
+  const rawReplayUrl = String(body.replay_url || '').trim();
+  let replayUrl = '';
+  if (rawReplayUrl) {
+    const cleaned = sanitizeUrl(rawReplayUrl);
+    if (!cleaned || !/^https?:\/\//i.test(cleaned)) {
+      return res.status(400).json({ error: '回放链接需为有效的 http:// 或 https:// 网址' });
+    }
+    replayUrl = cleaned.slice(0, 500);
+  }
   const sortOrder = parseInt(body.sort_order || '0', 10) || 0;
   const now = db.nowIso();
 
@@ -1919,8 +1928,8 @@ router.post('/archives/:id/matches', (req, res) => {
         home_team_id, away_team_id,
         home_score, away_score, home_penalty_score, away_penalty_score,
         referee_id, assistant_referee_1_id, assistant_referee_2_id, fourth_official_id,
-        status, notes, sort_order, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        status, notes, replay_url, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         archiveId,
         matchNo,
@@ -1940,6 +1949,7 @@ router.post('/archives/:id/matches', (req, res) => {
         fourthOfficialId,
         status,
         notes,
+        replayUrl,
         sortOrder,
         now,
         now,
@@ -2001,6 +2011,19 @@ router.put('/matches/:id', (req, res) => {
       ? parsePositiveId(body.fourth_official_id)
       : (existing.fourth_official_id ? Number(existing.fourth_official_id) : null);
   const notes = String(body.notes !== undefined ? body.notes : existing.notes).trim().slice(0, 300);
+  let replayUrl = String(existing.replay_url || '');
+  if (body.replay_url !== undefined) {
+    const rawReplayUrl = String(body.replay_url || '').trim();
+    if (!rawReplayUrl) {
+      replayUrl = '';
+    } else {
+      const cleaned = sanitizeUrl(rawReplayUrl);
+      if (!cleaned || !/^https?:\/\//i.test(cleaned)) {
+        return res.status(400).json({ error: '回放链接需为有效的 http:// 或 https:// 网址' });
+      }
+      replayUrl = cleaned.slice(0, 500);
+    }
+  }
   const sortOrder = body.sort_order !== undefined ? (parseInt(body.sort_order, 10) || 0) : Number(existing.sort_order || 0);
   const now = db.nowIso();
 
@@ -2011,7 +2034,7 @@ router.put('/matches/:id', (req, res) => {
            home_team_id = ?, away_team_id = ?,
            home_score = ?, away_score = ?, home_penalty_score = ?, away_penalty_score = ?,
            referee_id = ?, assistant_referee_1_id = ?, assistant_referee_2_id = ?, fourth_official_id = ?,
-           status = ?, notes = ?, sort_order = ?, updated_at = ?
+           status = ?, notes = ?, replay_url = ?, sort_order = ?, updated_at = ?
        WHERE id = ?`,
       [
         matchNo,
@@ -2031,6 +2054,7 @@ router.put('/matches/:id', (req, res) => {
         fourthOfficialId,
         status,
         notes,
+        replayUrl,
         sortOrder,
         now,
         id,

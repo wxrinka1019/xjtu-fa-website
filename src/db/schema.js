@@ -229,6 +229,7 @@ CREATE TABLE IF NOT EXISTS matches (
   fourth_official_id INTEGER,
   status TEXT NOT NULL CHECK(status IN ('scheduled', 'completed')) DEFAULT 'scheduled',
   notes TEXT NOT NULL DEFAULT '',
+  replay_url TEXT NOT NULL DEFAULT '',
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -419,6 +420,9 @@ function runSchemaMigrations(instance) {
   }
   if (!matchCols.has('fourth_official_id')) {
     instance.run('ALTER TABLE matches ADD COLUMN fourth_official_id INTEGER');
+  }
+  if (!matchCols.has('replay_url')) {
+    instance.run("ALTER TABLE matches ADD COLUMN replay_url TEXT NOT NULL DEFAULT ''");
   }
 
   // 迁移 match_events 表的 CHECK 约束以支持「双黄变一红」(second_yellow_red)

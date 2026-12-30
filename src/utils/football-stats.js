@@ -1964,6 +1964,7 @@ function enrichMatchesList(rows) {
       referee_crew: refereeCrew,
       status: m.status,
       notes: m.notes || '',
+      replay_url: m.replay_url || '',
       sort_order: Number(m.sort_order || 0),
       events: eventsByMatch.get(mid) || [],
       lineups: lu,

@@ -8358,3 +8358,47 @@ html[lang="en"] .player-subfilter-row {
   border-color: #d97706;
   color: #fde68a;
 }
+
+.match-replay-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 9px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--xjtu-blue);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: 0 3px 10px rgba(0, 78, 151, 0.22);
+  transition: transform var(--transition), background var(--transition), box-shadow var(--transition);
+}
+
+.match-replay-btn:hover {
+  background: var(--xjtu-blue-dark);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(0, 78, 151, 0.3);
+}
+
+[data-theme="dark"] .match-replay-btn {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .match-replay-btn:hover {
+  background: #3b82f6;
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .match-replay-btn {
+    margin-top: 7px;
+    padding: 4px 11px;
+    font-size: 11.5px;
+  }
+}

@@ -401,6 +401,7 @@
     '哔哩哔哩': 'Bilibili',
     '抖音': 'Douyin',
     '管理员入口': 'Admin Portal',
+    '观看回放': 'Watch Replay',
     '草稿预览模式（仅管理员可见，普通访客无法访问）': 'Draft Preview Mode (Admins Only)',
     '预览': 'Preview',
     '本网站由铃加Rinka提供制作及技术支持': 'Built & maintained by Rinka',
