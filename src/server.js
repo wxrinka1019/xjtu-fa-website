@@ -18,12 +18,14 @@ const adminSystemRoutes = require('./routes/admin-system');
 const adminTrashRoutes = require('./routes/admin-trash');
 const { startAutoBackupScheduler } = require('./utils/backup');
 const { purgeExpiredTrashItems } = require('./utils/trash-bin');
+const { startScheduledPublishWorker, publishDueScheduledContent } = require('./utils/scheduled-publish');
 
 async function bootstrap() {
   config.ensureDirectories();
   await db.initDatabase();
   seedInitialDataIfNeeded();
   purgeExpiredTrashItems();
+  startScheduledPublishWorker();
   startAutoBackupScheduler();
 
   const app = express();
@@ -343,6 +345,84 @@ async function bootstrap() {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.setHeader('Cloudflare-CDN-Cache-Control', 'no-store');
     return res.redirect(302, logoUrl);
+  });
+
+  // SEO 基础：动态 robots.txt 与 sitemap.xml
+  app.get('/robots.txt', (req, res) => {
+    const origin = getRequestOrigin(req);
+    const body = [
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /admin',
+      'Disallow: /api/',
+      '',
+      `Sitemap: ${origin}/sitemap.xml`,
+      '',
+    ].join('\n');
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.send(body);
+  });
+
+  let sitemapCacheVersion = -1;
+  const sitemapXmlCache = new Map();
+
+  function escapeXml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
+
+  function toSitemapDate(raw) {
+    const s = String(raw || '').trim();
+    const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    return m ? m[1] : '';
+  }
+
+  app.get('/sitemap.xml', (req, res) => {
+    publishDueScheduledContent();
+    const ver = db.getDataVersion();
+    if (ver !== sitemapCacheVersion) {
+      sitemapXmlCache.clear();
+      sitemapCacheVersion = ver;
+    }
+    const origin = getRequestOrigin(req);
+    let xml = sitemapXmlCache.get(origin);
+    if (!xml) {
+      const urls = [{ loc: `${origin}/`, changefreq: 'daily', priority: '1.0', lastmod: '' }];
+      const addItems = (rows, prefix, changefreq, priority) => {
+        for (const r of rows) {
+          urls.push({
+            loc: `${origin}${prefix}${r.id}`,
+            changefreq,
+            priority,
+            lastmod: toSitemapDate(r.updated_at || r.published_at || r.event_date),
+          });
+        }
+      };
+      addItems(db.all('SELECT id, updated_at, published_at FROM news WHERE is_published = 1 ORDER BY id DESC LIMIT 200'), '/share/news/', 'weekly', '0.8');
+      addItems(db.all('SELECT id, updated_at, published_at FROM notices WHERE is_published = 1 ORDER BY id DESC LIMIT 200'), '/share/notices/', 'weekly', '0.7');
+      addItems(db.all('SELECT id, updated_at, event_date FROM archives ORDER BY id DESC LIMIT 100'), '/share/archives/', 'weekly', '0.9');
+      addItems(db.all('SELECT id, updated_at FROM teams ORDER BY id ASC LIMIT 200'), '/share/teams/', 'monthly', '0.7');
+      addItems(db.all('SELECT id, updated_at FROM players ORDER BY id DESC LIMIT 500'), '/share/players/', 'monthly', '0.6');
+      addItems(db.all('SELECT id, updated_at FROM referees ORDER BY id ASC LIMIT 200'), '/share/referees/', 'monthly', '0.5');
+
+      const entries = urls
+        .map((u) => {
+          const lastmodTag = u.lastmod ? `<lastmod>${escapeXml(u.lastmod)}</lastmod>` : '';
+          return `  <url><loc>${escapeXml(u.loc)}</loc>${lastmodTag}<changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`;
+        })
+        .join('\n');
+      xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
+      if (sitemapXmlCache.size > 8) sitemapXmlCache.clear();
+      sitemapXmlCache.set(origin, xml);
+    }
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=600');
+    return res.send(xml);
   });
 
   // 官网与后台 HTML 均走实时品牌注入，确保首屏与标签页缩略图直接渲染正式会徽与名称图

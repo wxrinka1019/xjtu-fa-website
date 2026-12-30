@@ -27,9 +27,10 @@ function parseCookies(cookieHeader) {
   return cookies;
 }
 
-function signSessionToken(userId) {
+function signSessionToken(userId, tokenVersion = 1) {
   const payload = {
     uid: Number(userId),
+    tv: Number(tokenVersion) || 1,
     exp: Date.now() + config.SESSION_TTL_MS,
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -67,8 +68,8 @@ function verifySessionToken(token) {
   }
 }
 
-function setSessionCookie(req, res, userId) {
-  const token = signSessionToken(userId);
+function setSessionCookie(req, res, userId, tokenVersion = 1) {
+  const token = signSessionToken(userId, tokenVersion);
   const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
   res.cookie(config.SESSION_COOKIE_NAME, token, {
     httpOnly: true,
@@ -96,11 +97,15 @@ function resolveUserFromRequest(req) {
   if (!payload) return null;
 
   const user = db.get(
-    `SELECT id, username, COALESCE(account_uid, '') AS account_uid, COALESCE(owner_name, '') AS owner_name, department, role, must_change_password, is_active, created_at, last_login_at
+    `SELECT id, username, COALESCE(account_uid, '') AS account_uid, COALESCE(owner_name, '') AS owner_name, department, role, COALESCE(token_version, 1) AS token_version, must_change_password, is_active, created_at, last_login_at
      FROM users WHERE id = ?`,
     [payload.uid]
   );
   if (!user || Number(user.is_active) !== 1) {
+    return null;
+  }
+  const currentTokenVersion = Number(user.token_version || 1);
+  if (Number(payload.tv || 1) !== currentTokenVersion) {
     return null;
   }
   const accountUid = String(user.account_uid || '').trim();
@@ -112,6 +117,7 @@ function resolveUserFromRequest(req) {
     needs_account_uid: !accountUid,
     department: user.department || '',
     role: user.role,
+    token_version: currentTokenVersion,
     must_change_password: Number(user.must_change_password) === 1,
     is_active: Number(user.is_active) === 1,
     created_at: user.created_at,

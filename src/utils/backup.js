@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const AdmZip = require('adm-zip');
 const config = require('../config');
 const db = require('../db/database');
@@ -308,6 +309,376 @@ function deleteAutoBackup(filename) {
   return true;
 }
 
+// ================= 异地容灾备份（GitHub 私有仓库 Releases） =================
+const REMOTE_KEY_PREFIX = 'internal_remote_backup_';
+const GITHUB_REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+function getRemoteBackupCryptoKey() {
+  return crypto
+    .createHash('sha256')
+    .update(`${config.getSessionSecret()}|xjtufa-remote-backup-v1`)
+    .digest();
+}
+
+function encryptBackupSecret(plain) {
+  const s = String(plain || '').trim();
+  if (!s) return '';
+  const key = getRemoteBackupCryptoKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(s, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `enc:v1:${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+}
+
+function decryptBackupSecret(stored) {
+  const raw = String(stored || '').trim();
+  if (!raw) return '';
+  if (!raw.startsWith('enc:v1:')) return '';
+  const parts = raw.split(':');
+  if (parts.length !== 5) return '';
+  try {
+    const iv = Buffer.from(parts[2], 'hex');
+    const tag = Buffer.from(parts[3], 'hex');
+    const encrypted = Buffer.from(parts[4], 'hex');
+    const key = getRemoteBackupCryptoKey();
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
+  } catch (_) {
+    return '';
+  }
+}
+
+function maskSecret(token) {
+  const s = String(token || '').trim();
+  if (!s) return '';
+  if (s.length <= 8) return '****';
+  return `${s.slice(0, 4)}****${s.slice(-4)}`;
+}
+
+function sanitizeTagPrefix(prefix) {
+  const cleaned = String(prefix || 'backup-')
+    .trim()
+    .replace(/[^A-Za-z0-9._-]/g, '')
+    .slice(0, 24);
+  return cleaned || 'backup-';
+}
+
+function upsertSetting(key, value, nowIso = db.nowIso(), persist = true) {
+  db.run(
+    `INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    [key, String(value ?? ''), nowIso],
+    { persist, bumpVersion: false }
+  );
+}
+
+function getRemoteBackupConfig({ includeSecret = false } = {}) {
+  const keys = [
+    `${REMOTE_KEY_PREFIX}enabled`,
+    `${REMOTE_KEY_PREFIX}repo`,
+    `${REMOTE_KEY_PREFIX}token`,
+    `${REMOTE_KEY_PREFIX}keep_count`,
+    `${REMOTE_KEY_PREFIX}tag_prefix`,
+    `${REMOTE_KEY_PREFIX}last_status`,
+    `${REMOTE_KEY_PREFIX}last_run`,
+    `${REMOTE_KEY_PREFIX}last_error`,
+    `${REMOTE_KEY_PREFIX}last_file`,
+  ];
+  const placeholders = keys.map(() => '?').join(',');
+  const rows = db.all(`SELECT key, value FROM site_settings WHERE key IN (${placeholders})`, keys);
+  const map = {};
+  for (const r of rows) map[r.key] = r.value;
+
+  const rawToken = decryptBackupSecret(map[`${REMOTE_KEY_PREFIX}token`] || '');
+  const cfg = {
+    provider: 'github_private',
+    enabled: map[`${REMOTE_KEY_PREFIX}enabled`] === 'true',
+    repo: String(map[`${REMOTE_KEY_PREFIX}repo`] || '').trim(),
+    has_token: Boolean(rawToken),
+    token_masked: maskSecret(rawToken),
+    keep_count: Math.min(30, Math.max(1, parseInt(map[`${REMOTE_KEY_PREFIX}keep_count`] || '10', 10) || 10)),
+    tag_prefix: sanitizeTagPrefix(map[`${REMOTE_KEY_PREFIX}tag_prefix`] || 'backup-'),
+    last_status: String(map[`${REMOTE_KEY_PREFIX}last_status`] || ''),
+    last_run: String(map[`${REMOTE_KEY_PREFIX}last_run`] || ''),
+    last_error: String(map[`${REMOTE_KEY_PREFIX}last_error`] || ''),
+    last_file: String(map[`${REMOTE_KEY_PREFIX}last_file`] || ''),
+  };
+  if (includeSecret) cfg.token = rawToken;
+  return cfg;
+}
+
+function saveRemoteBackupConfig({ enabled, repo, token, clear_token, keep_count, tag_prefix } = {}) {
+  const cleanRepo = String(repo !== undefined ? repo : '').trim();
+  if (cleanRepo && !GITHUB_REPO_RE.test(cleanRepo)) {
+    throw new Error('仓库格式不正确，请填写 owner/repo（例如：wxrinka1019/xjtu-fa-backups）');
+  }
+  const keepCount = Math.min(30, Math.max(1, parseInt(keep_count || '10', 10) || 10));
+  const tagPrefix = sanitizeTagPrefix(tag_prefix || 'backup-');
+  const now = db.nowIso();
+
+  db.transaction(() => {
+    upsertSetting(`${REMOTE_KEY_PREFIX}enabled`, enabled ? 'true' : 'false', now, false);
+    if (repo !== undefined) {
+      upsertSetting(`${REMOTE_KEY_PREFIX}repo`, cleanRepo, now, false);
+    }
+    upsertSetting(`${REMOTE_KEY_PREFIX}keep_count`, String(keepCount), now, false);
+    upsertSetting(`${REMOTE_KEY_PREFIX}tag_prefix`, tagPrefix, now, false);
+
+    if (clear_token === true) {
+      upsertSetting(`${REMOTE_KEY_PREFIX}token`, '', now, false);
+    } else if (typeof token === 'string' && token.trim()) {
+      upsertSetting(`${REMOTE_KEY_PREFIX}token`, encryptBackupSecret(token.trim()), now, false);
+    }
+  });
+
+  return getRemoteBackupConfig();
+}
+
+function saveRemoteBackupStatus({ status, error = '', file = '' }) {
+  const now = db.nowIso();
+  db.transaction(() => {
+    upsertSetting(`${REMOTE_KEY_PREFIX}last_status`, status || '', now, false);
+    upsertSetting(`${REMOTE_KEY_PREFIX}last_run`, now, now, false);
+    upsertSetting(`${REMOTE_KEY_PREFIX}last_error`, String(error || '').slice(0, 400), now, false);
+    if (file) {
+      upsertSetting(`${REMOTE_KEY_PREFIX}last_file`, String(file).slice(0, 140), now, false);
+    }
+  });
+}
+
+function githubApiHeaders(token) {
+  return {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${token}`,
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'xjtu-fa-website-backup',
+  };
+}
+
+async function readGitHubErrorMessage(resp) {
+  try {
+    const data = await resp.json();
+    if (data && data.message) return String(data.message);
+  } catch (_) {
+    // ignore
+  }
+  return `HTTP ${resp.status}`;
+}
+
+async function verifyPrivateGitHubRepo(repo, token) {
+  const cleanRepo = String(repo || '').trim();
+  const cleanToken = String(token || '').trim();
+  if (!cleanRepo || !GITHUB_REPO_RE.test(cleanRepo)) {
+    throw new Error('请先填写有效的 GitHub 私有仓库（格式：owner/repo）');
+  }
+  if (!cleanToken) {
+    throw new Error('请先填写 GitHub Personal Access Token（PAT）');
+  }
+  if (typeof fetch !== 'function') {
+    throw new Error('当前 Node.js 环境不支持 fetch，请升级至 Node.js 18+');
+  }
+
+  const [owner, repoName] = cleanRepo.split('/');
+  const repoResp = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}`, {
+    method: 'GET',
+    headers: githubApiHeaders(cleanToken),
+  });
+
+  if (repoResp.status === 401) {
+    throw new Error('GitHub Token 无效或已过期，请重新生成 Fine-grained PAT');
+  }
+  if (repoResp.status === 403) {
+    throw new Error('GitHub Token 权限不足或触发频率限制，请确保授予目标仓库 Contents: Read and write 权限');
+  }
+  if (repoResp.status === 404) {
+    throw new Error(`未找到仓库 ${cleanRepo}，或当前 Token 无权访问该私有仓库`);
+  }
+  if (!repoResp.ok) {
+    throw new Error(`连接 GitHub 失败：${await readGitHubErrorMessage(repoResp)}`);
+  }
+
+  const repoInfo = await repoResp.json();
+  if (!repoInfo || repoInfo.private !== true) {
+    throw new Error(`安全拦截：目标仓库 ${cleanRepo} 为公开仓库！为防止学生学号与整站数据库泄露，仅允许推送至私有（Private）仓库。`);
+  }
+
+  return { owner, repoName, repoInfo, cleanRepo: repoInfo.full_name || cleanRepo };
+}
+
+async function testGitHubBackupConnection({ repo, token } = {}) {
+  const stored = getRemoteBackupConfig({ includeSecret: true });
+  const targetRepo = String(repo !== undefined && String(repo).trim() ? repo : stored.repo).trim();
+  const targetToken = String(token !== undefined && String(token).trim() ? token : stored.token).trim();
+
+  const { owner, repoName, repoInfo, cleanRepo } = await verifyPrivateGitHubRepo(targetRepo, targetToken);
+
+  const commitsResp = await fetch(
+    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/commits?per_page=1`,
+    {
+      method: 'GET',
+      headers: githubApiHeaders(targetToken),
+    }
+  );
+  if (commitsResp.status === 409) {
+    throw new Error('目标私有仓库尚为空仓库（无提交记录），请在 GitHub 上先创建一个 README.md 初始化仓库后再测试连接。');
+  }
+  if (!commitsResp.ok && commitsResp.status !== 200) {
+    throw new Error(`校验仓库提交状态失败：${await readGitHubErrorMessage(commitsResp)}`);
+  }
+
+  return {
+    ok: true,
+    repo: cleanRepo,
+    private: true,
+    default_branch: repoInfo.default_branch || 'main',
+  };
+}
+
+async function pruneOldGitHubReleases(owner, repoName, token, tagPrefix, keepCount) {
+  const listResp = await fetch(
+    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/releases?per_page=50`,
+    {
+      method: 'GET',
+      headers: githubApiHeaders(token),
+    }
+  );
+  if (!listResp.ok) return 0;
+  const releases = await listResp.json();
+  if (!Array.isArray(releases)) return 0;
+
+  const matched = releases
+    .filter((r) => r && typeof r.tag_name === 'string' && r.tag_name.startsWith(tagPrefix))
+    .sort((a, b) => String(b.created_at || b.tag_name).localeCompare(String(a.created_at || a.tag_name)));
+
+  const toDelete = matched.slice(keepCount);
+  let pruned = 0;
+  for (const rel of toDelete) {
+    try {
+      const delResp = await fetch(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/releases/${rel.id}`,
+        {
+          method: 'DELETE',
+          headers: githubApiHeaders(token),
+        }
+      );
+      if (delResp.ok || delResp.status === 204) {
+        pruned += 1;
+        await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/git/refs/tags/${encodeURIComponent(rel.tag_name)}`,
+          {
+            method: 'DELETE',
+            headers: githubApiHeaders(token),
+          }
+        ).catch(() => {});
+      }
+    } catch (_) {
+      // 忽略单条清理异常
+    }
+  }
+  return pruned;
+}
+
+async function pushBackupToGitHub(buffer, filename, manifest = null) {
+  const cfg = getRemoteBackupConfig({ includeSecret: true });
+  try {
+    const { owner, repoName, cleanRepo } = await verifyPrivateGitHubRepo(cfg.repo, cfg.token);
+    const stamp = formatStamp();
+    const tagName = `${cfg.tag_prefix}${stamp}`;
+    const stats = (manifest && manifest.stats) || {};
+    const bodyLines = [
+      `自动推送自 **西安交通大学学生足球协会官方网站（XJTUFA）**`,
+      '',
+      `- 文件名：\`${filename}\``,
+      `- 体积：\`${(buffer.length / 1024).toFixed(1)} KB\``,
+      `- 时间：\`${new Date().toISOString()}\``,
+      stats.news !== undefined
+        ? `- 数据概览：新闻 ${stats.news} / 公告 ${stats.notices} / 赛事 ${stats.archives} / 球队 ${stats.teams} / 球员 ${stats.players} / 比赛 ${stats.matches} / 图片 ${stats.uploadImages} / 附件 ${stats.uploadFiles}`
+        : '',
+    ].filter((l) => l !== '');
+
+    const createResp = await fetch(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/releases`,
+      {
+        method: 'POST',
+        headers: {
+          ...githubApiHeaders(cfg.token),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          tag_name: tagName,
+          name: `XJTUFA 整站备份 ${stamp}`,
+          body: bodyLines.join('\n'),
+          draft: false,
+          prerelease: false,
+        }),
+      }
+    );
+
+    if (!createResp.ok) {
+      const msg = await readGitHubErrorMessage(createResp);
+      throw new Error(`创建 GitHub Release 失败：${msg}`);
+    }
+
+    const releaseData = await createResp.json();
+    const uploadBase = String(releaseData.upload_url || '').replace(/\{[^}]*\}/g, '');
+    if (!uploadBase) {
+      throw new Error('GitHub API 未返回 Release 附件上传地址');
+    }
+
+    const uploadResp = await fetch(`${uploadBase}?name=${encodeURIComponent(filename)}`, {
+      method: 'POST',
+      headers: {
+        ...githubApiHeaders(cfg.token),
+        'Content-Type': 'application/zip',
+        'Content-Length': String(buffer.length),
+      },
+      body: buffer,
+    });
+
+    if (!uploadResp.ok) {
+      const msg = await readGitHubErrorMessage(uploadResp);
+      throw new Error(`上传备份包至 GitHub Release 失败：${msg}`);
+    }
+
+    const pruned = await pruneOldGitHubReleases(owner, repoName, cfg.token, cfg.tag_prefix, cfg.keep_count);
+    saveRemoteBackupStatus({ status: 'success', error: '', file: filename });
+
+    return {
+      ok: true,
+      repo: cleanRepo,
+      tag_name: tagName,
+      filename,
+      size: buffer.length,
+      html_url: releaseData.html_url || '',
+      pruned,
+    };
+  } catch (err) {
+    saveRemoteBackupStatus({ status: 'error', error: err.message, file: '' });
+    throw err;
+  }
+}
+
+async function runAutoBackupWithRemote(triggeredBy = 'scheduler', { forceRemote = false } = {}) {
+  const localInfo = runAutoBackup(triggeredBy);
+  const remoteCfg = getRemoteBackupConfig({ includeSecret: true });
+  const shouldPush = forceRemote || (remoteCfg.enabled && remoteCfg.repo && remoteCfg.token);
+
+  if (!shouldPush) {
+    return { local: localInfo, remote: null };
+  }
+
+  try {
+    const filePath = path.join(AUTO_BACKUP_DIR, localInfo.filename);
+    const buffer = fs.readFileSync(filePath);
+    const remoteResult = await pushBackupToGitHub(buffer, localInfo.filename, localInfo.manifest);
+    return { local: localInfo, remote: remoteResult };
+  } catch (err) {
+    return { local: localInfo, remote: { ok: false, error: err.message } };
+  }
+}
+
 function checkAndRunScheduledBackup() {
   try {
     const cfg = getAutoBackupConfig();
@@ -315,8 +686,20 @@ function checkAndRunScheduledBackup() {
     const intervalMs = cfg.interval_days * 24 * 60 * 60 * 1000;
     const lastMs = cfg.last_run ? Date.parse(cfg.last_run) : 0;
     if (!lastMs || Number.isNaN(lastMs) || Date.now() - lastMs >= intervalMs) {
-      const info = runAutoBackup('auto-scheduler');
-      console.log(`[AutoBackup] 已生成定时备份快照: ${info.filename} (${info.size} bytes)`);
+      runAutoBackupWithRemote('auto-scheduler')
+        .then(({ local, remote }) => {
+          console.log(`[AutoBackup] 已生成定时备份快照: ${local.filename} (${local.size} bytes)`);
+          if (remote) {
+            if (remote.ok) {
+              console.log(`[RemoteBackup] 已同步推送至 GitHub 私有仓库: ${remote.repo} (${remote.tag_name})`);
+            } else {
+              console.error(`[RemoteBackup] 异地推送失败: ${remote.error}`);
+            }
+          }
+        })
+        .catch((err) => {
+          console.error('[AutoBackup] 定时备份执行失败:', err.message);
+        });
     }
   } catch (err) {
     console.error('[AutoBackup] 定时备份执行失败:', err.message);
@@ -343,7 +726,12 @@ module.exports = {
   saveAutoBackupConfig,
   listAutoBackups,
   runAutoBackup,
+  runAutoBackupWithRemote,
   getAutoBackupFilePath,
   deleteAutoBackup,
+  getRemoteBackupConfig,
+  saveRemoteBackupConfig,
+  testGitHubBackupConnection,
+  pushBackupToGitHub,
   startAutoBackupScheduler,
 };

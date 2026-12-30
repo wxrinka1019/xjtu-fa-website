@@ -92,7 +92,7 @@ router.post('/login', (req, res) => {
     last_login_at: now,
   };
 
-  setSessionCookie(req, res, safeUser.id);
+  setSessionCookie(req, res, safeUser.id, Number(userRow.token_version || 1));
   db.recordAudit(safeUser, 'LOGIN', '登录管理后台');
 
   return res.json({ authenticated: true, user: safeUser, adminNavLabels: getAdminNavLabels() });
@@ -170,13 +170,16 @@ router.post('/change-password', requireAuth, (req, res) => {
   }
 
   const newHash = hashPassword(newPassword);
-  db.run('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?', [
+  const nextTokenVersion = Number(userRow.token_version || 1) + 1;
+  db.run('UPDATE users SET password_hash = ?, must_change_password = 0, token_version = ? WHERE id = ?', [
     newHash,
+    nextTokenVersion,
     req.user.id,
   ]);
+  setSessionCookie(req, res, req.user.id, nextTokenVersion);
 
-  db.recordAudit(req.user, 'CHANGE_PASSWORD', '修改个人登录密码');
-  return res.json({ ok: true, message: '密码已成功更新' });
+  db.recordAudit(req.user, 'CHANGE_PASSWORD', '修改个人登录密码（已使其他旧设备会话失效）');
+  return res.json({ ok: true, message: '密码已成功更新，其他旧设备登录已自动失效' });
 });
 
 module.exports = router;

@@ -6,7 +6,7 @@ const {
   DEFAULT_LEADERSHIP_TERMS,
   DEFAULT_IDENTITY_CONFIG,
 } = require('../db/seed');
-const { requireAuth, requireSuperAdmin } = require('../middleware/auth');
+const { requireAuth, requireSuperAdmin, setSessionCookie } = require('../middleware/auth');
 const { uploadBackup } = require('../middleware/upload');
 const { hashPassword } = require('../utils/password');
 const { sanitizeRichHtml, sanitizeUrl } = require('../utils/sanitize');
@@ -17,8 +17,12 @@ const {
   saveAutoBackupConfig,
   listAutoBackups,
   runAutoBackup,
+  runAutoBackupWithRemote,
   getAutoBackupFilePath,
   deleteAutoBackup,
+  getRemoteBackupConfig,
+  saveRemoteBackupConfig,
+  testGitHubBackupConnection,
 } = require('../utils/backup');
 const { scanUploadStorage, cleanupOrphanMedia } = require('../utils/media-cleanup');
 
@@ -288,19 +292,24 @@ router.put('/users/:id', (req, res) => {
   }
 
   // account_uid 永久不可修改，更改用户名不影响 account_uid 及日志归属（audit_logs 通过 user_id 关联）
+  const shouldBumpSession = Boolean(newPassword) || role !== existing.role || isActive === 0;
+  const nextTokenVersion = Number(existing.token_version || 1) + (shouldBumpSession ? 1 : 0);
   if (newPassword) {
     if (newPassword.length < 6 || newPassword.length > 64) {
       return res.status(400).json({ error: '重置密码长度需在 6~64 位之间' });
     }
     db.run(
-      `UPDATE users SET username = ?, owner_name = ?, department = ?, role = ?, is_active = ?, password_hash = ?, must_change_password = 1 WHERE id = ?`,
-      [nextUsername, ownerName, department.slice(0, 40), role, isActive, hashPassword(newPassword), id]
+      `UPDATE users SET username = ?, owner_name = ?, department = ?, role = ?, is_active = ?, password_hash = ?, must_change_password = 1, token_version = ? WHERE id = ?`,
+      [nextUsername, ownerName, department.slice(0, 40), role, isActive, hashPassword(newPassword), nextTokenVersion, id]
     );
   } else {
     db.run(
-      `UPDATE users SET username = ?, owner_name = ?, department = ?, role = ?, is_active = ? WHERE id = ?`,
-      [nextUsername, ownerName, department.slice(0, 40), role, isActive, id]
+      `UPDATE users SET username = ?, owner_name = ?, department = ?, role = ?, is_active = ?, token_version = ? WHERE id = ?`,
+      [nextUsername, ownerName, department.slice(0, 40), role, isActive, nextTokenVersion, id]
     );
+  }
+  if (shouldBumpSession && id === req.user.id) {
+    setSessionCookie(req, res, id, nextTokenVersion);
   }
 
   const renameNote = nextUsername !== existing.username ? `，用户名：${existing.username} → ${nextUsername}` : '';
@@ -754,7 +763,90 @@ router.get('/auto-backup', (_req, res) => {
   return res.json({
     config: getAutoBackupConfig(),
     snapshots: listAutoBackups(),
+    remote_config: getRemoteBackupConfig(),
   });
+});
+
+// ================= 异地容灾备份（GitHub 私有仓库） =================
+router.get('/remote-backup', (_req, res) => {
+  return res.json({
+    config: getRemoteBackupConfig(),
+  });
+});
+
+router.put('/remote-backup', (req, res) => {
+  try {
+    const body = req.body || {};
+    const cfg = saveRemoteBackupConfig({
+      enabled: Boolean(body.enabled),
+      repo: body.repo,
+      token: body.token,
+      clear_token: Boolean(body.clear_token),
+      keep_count: body.keep_count,
+      tag_prefix: body.tag_prefix,
+    });
+    db.recordAudit(
+      req.user,
+      'UPDATE_REMOTE_BACKUP',
+      `更新 GitHub 私有仓库异地备份配置（${cfg.enabled ? '启用' : '停用'}，仓库：${cfg.repo || '未设置'}，保留 ${cfg.keep_count} 份${body.clear_token ? '，已清除 Token' : (body.token && String(body.token).trim() ? '，已更新 Token' : '')}）`
+    );
+    return res.json({
+      ok: true,
+      config: cfg,
+      message: 'GitHub 私有仓库异地备份配置已保存',
+    });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || '保存配置失败' });
+  }
+});
+
+router.post('/remote-backup/test', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const result = await testGitHubBackupConnection({
+      repo: body.repo,
+      token: body.token,
+    });
+    return res.json({
+      ...result,
+      message: `连接成功！已确认为已初始化的私有仓库 ${result.repo}，可安全推送备份。`,
+    });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || '连接 GitHub 失败' });
+  }
+});
+
+router.post('/remote-backup/push', async (req, res) => {
+  try {
+    const { local, remote } = await runAutoBackupWithRemote(`manual-github-${req.user.username}`, {
+      forceRemote: true,
+    });
+    if (!remote || !remote.ok) {
+      return res.status(502).json({
+        error: `本地快照已生成，但推送 GitHub 私有仓库失败：${(remote && remote.error) || '未知错误'}`,
+        snapshot: local,
+        config: getAutoBackupConfig(),
+        snapshots: listAutoBackups(),
+        remote_config: getRemoteBackupConfig(),
+      });
+    }
+    db.recordAudit(
+      req.user,
+      'PUSH_GITHUB_BACKUP',
+      `推送备份快照 ${local.filename} 至 GitHub 私有仓库 ${remote.repo}（${remote.tag_name}${remote.pruned ? `，自动清理旧版本 ${remote.pruned} 个` : ''}）`
+    );
+    return res.json({
+      ok: true,
+      snapshot: local,
+      remote,
+      config: getAutoBackupConfig(),
+      snapshots: listAutoBackups(),
+      remote_config: getRemoteBackupConfig(),
+      message: `已生成本地快照并成功推送至私有仓库 ${remote.repo}（${remote.tag_name}）`,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: `生成或推送备份失败：${err.message}` });
+  }
 });
 
 router.put('/auto-backup', (req, res) => {

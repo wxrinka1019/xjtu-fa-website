@@ -8,9 +8,44 @@ const { uploadImage, uploadFile } = require('../middleware/upload');
 const { sanitizeRichHtml, sanitizeUrl, stripHtmlToText } = require('../utils/sanitize');
 const { collectReferencedUploadUrls } = require('../utils/media-cleanup');
 const { pushTrashRecord, countTrashForRole } = require('../utils/trash-bin');
+const { publishDueScheduledContent, parseScheduledPublishAt } = require('../utils/scheduled-publish');
 
 const router = express.Router();
 router.use(requireAuth);
+
+function resolvePublishState(body, existing = null) {
+  const rawMode = String((body && body.publish_mode) || '').trim();
+  const rawSched = String((body && body.scheduled_publish_at) || '').trim();
+  let mode = rawMode;
+  if (!mode) {
+    if (body && body.is_published === false && rawSched) {
+      mode = 'scheduled';
+    } else if (body && body.is_published === false) {
+      mode = 'draft';
+    } else if (body && body.is_published === true) {
+      mode = 'published';
+    } else if (existing) {
+      mode = Number(existing.is_published) === 1 ? 'published' : existing.scheduled_publish_at ? 'scheduled' : 'draft';
+    } else {
+      mode = 'published';
+    }
+  }
+
+  if (mode === 'scheduled') {
+    const parsed = parseScheduledPublishAt(rawSched || (existing && existing.scheduled_publish_at) || '');
+    if (!parsed) {
+      return { error: '请填写有效的定时发布时间' };
+    }
+    if (parsed.ms <= Date.now()) {
+      return { isPublished: 1, scheduledAt: '', overridePublishedAt: parsed.iso, mode: 'published' };
+    }
+    return { isPublished: 0, scheduledAt: parsed.iso, overridePublishedAt: '', mode: 'scheduled' };
+  }
+  if (mode === 'draft') {
+    return { isPublished: 0, scheduledAt: '', overridePublishedAt: '', mode: 'draft' };
+  }
+  return { isPublished: 1, scheduledAt: '', overridePublishedAt: '', mode: 'published' };
+}
 
 // 仅高级管理员与中级管理员可维护新闻、公告、资料下载及文档上传；「赛务管理员」(match_admin) 仅限赛事管理、球队管理与球员管理
 const requireGeneralContent = requireRoles('superadmin', 'admin');
@@ -89,6 +124,7 @@ function tryCleanupUnreferencedUpload(fileUrl) {
 
 // 仪表盘统计
 router.get('/dashboard', (req, res) => {
+  publishDueScheduledContent();
   const publishedNews = Number((db.get('SELECT COUNT(*) AS cnt FROM news WHERE is_published = 1') || {}).cnt || 0);
   const carouselNews = Number((db.get('SELECT COUNT(*) AS cnt FROM news WHERE is_published = 1 AND is_carousel = 1') || {}).cnt || 0);
   const draftNews = Number((db.get('SELECT COUNT(*) AS cnt FROM news WHERE is_published = 0') || {}).cnt || 0);
@@ -185,6 +221,7 @@ router.post('/upload/file', requireGeneralContent, uploadFile.single('file'), (r
 // ================= 新闻动态 CRUD =================
 router.use('/news', requireGeneralContent);
 router.get('/news', (req, res) => {
+  publishDueScheduledContent();
   const q = String(req.query.q || '').trim();
   const category = String(req.query.category || '').trim();
   const where = [];
@@ -214,6 +251,7 @@ router.get('/news', (req, res) => {
       is_carousel: Number(row.is_carousel) === 1,
       carousel_order: Number(row.carousel_order || 0),
       is_published: Number(row.is_published) === 1,
+      scheduled_publish_at: row.scheduled_publish_at || '',
       views: Number(row.views || 0),
     })),
     categories: catRows.map((c) => c.category),
@@ -249,6 +287,7 @@ router.put('/news/carousel-order', (req, res) => {
 });
 
 router.get('/news/:id', (req, res) => {
+  publishDueScheduledContent();
   const id = parseInt(req.params.id, 10);
   const row = db.get('SELECT * FROM news WHERE id = ?', [id]);
   if (!row) return res.status(404).json({ error: '新闻动态不存在' });
@@ -259,6 +298,7 @@ router.get('/news/:id', (req, res) => {
       is_carousel: Number(row.is_carousel) === 1,
       carousel_order: Number(row.carousel_order || 0),
       is_published: Number(row.is_published) === 1,
+      scheduled_publish_at: row.scheduled_publish_at || '',
       views: Number(row.views || 0),
     },
   });
@@ -273,10 +313,13 @@ router.post('/news', (req, res) => {
   const summary = String(body.summary || '').trim() || stripHtmlToText(contentHtml, 120);
   const isCarousel = body.is_carousel ? 1 : 0;
   const carouselOrder = parseInt(body.carousel_order || '0', 10) || 0;
-  const isPublished = body.is_published === false ? 0 : 1;
+  const pubState = resolvePublishState(body, null);
+  if (pubState.error) return res.status(400).json({ error: pubState.error });
+  const isPublished = pubState.isPublished;
+  const scheduledAt = pubState.scheduledAt;
   const authorName = String(body.author_name || '').trim().slice(0, 60) || req.user.username || '交大足协';
   const now = db.nowIso();
-  const publishedAt = body.published_at ? String(body.published_at) : now;
+  const publishedAt = pubState.overridePublishedAt || (body.published_at ? String(body.published_at) : now);
 
   if (!title) return res.status(400).json({ error: '新闻标题不能为空' });
   if (!stripHtmlToText(contentHtml, 10) && !contentHtml.includes('<img')) {
@@ -284,8 +327,8 @@ router.post('/news', (req, res) => {
   }
 
   const result = db.run(
-    `INSERT INTO news (title, category, summary, cover_image, content_html, is_carousel, carousel_order, is_published, views, author_id, author_name, published_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
+    `INSERT INTO news (title, category, summary, cover_image, content_html, is_carousel, carousel_order, is_published, scheduled_publish_at, views, author_id, author_name, published_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
     [
       title.slice(0, 160),
       category.slice(0, 30),
@@ -295,6 +338,7 @@ router.post('/news', (req, res) => {
       isCarousel,
       carouselOrder,
       isPublished,
+      scheduledAt,
       req.user.id,
       authorName,
       publishedAt,
@@ -303,8 +347,14 @@ router.post('/news', (req, res) => {
     ]
   );
 
-  db.recordAudit(req.user, 'CREATE_NEWS', `发布新闻《${title.slice(0, 60)}》`);
-  return res.status(201).json({ id: result.lastInsertRowid, message: '新闻动态发布成功' });
+  const note = pubState.mode === 'scheduled' ? `（定时发布：${scheduledAt}）` : pubState.mode === 'draft' ? '（草稿）' : '';
+  db.recordAudit(req.user, 'CREATE_NEWS', `发布新闻《${title.slice(0, 60)}》${note}`);
+  return res.status(201).json({
+    id: result.lastInsertRowid,
+    is_published: isPublished === 1,
+    scheduled_publish_at: scheduledAt,
+    message: pubState.mode === 'scheduled' ? '已设置定时发布' : pubState.mode === 'draft' ? '已保存为草稿' : '新闻动态发布成功',
+  });
 });
 
 router.put('/news/:id', (req, res) => {
@@ -320,9 +370,12 @@ router.put('/news/:id', (req, res) => {
   const summary = String(body.summary || '').trim() || stripHtmlToText(contentHtml, 120);
   const isCarousel = body.is_carousel ? 1 : 0;
   const carouselOrder = parseInt(body.carousel_order || '0', 10) || 0;
-  const isPublished = body.is_published === false ? 0 : 1;
+  const pubState = resolvePublishState(body, existing);
+  if (pubState.error) return res.status(400).json({ error: pubState.error });
+  const isPublished = pubState.isPublished;
+  const scheduledAt = pubState.scheduledAt;
   const authorName = String(body.author_name || '').trim().slice(0, 60) || existing.author_name || req.user.username || '交大足协';
-  const publishedAt = body.published_at ? String(body.published_at) : existing.published_at;
+  const publishedAt = pubState.overridePublishedAt || (body.published_at ? String(body.published_at) : existing.published_at);
   const now = db.nowIso();
 
   if (!title) return res.status(400).json({ error: '新闻标题不能为空' });
@@ -332,7 +385,7 @@ router.put('/news/:id', (req, res) => {
 
   db.run(
     `UPDATE news
-     SET title = ?, category = ?, summary = ?, cover_image = ?, content_html = ?, is_carousel = ?, carousel_order = ?, is_published = ?, author_name = ?, published_at = ?, updated_at = ?
+     SET title = ?, category = ?, summary = ?, cover_image = ?, content_html = ?, is_carousel = ?, carousel_order = ?, is_published = ?, scheduled_publish_at = ?, author_name = ?, published_at = ?, updated_at = ?
      WHERE id = ?`,
     [
       title.slice(0, 160),
@@ -343,6 +396,7 @@ router.put('/news/:id', (req, res) => {
       isCarousel,
       carouselOrder,
       isPublished,
+      scheduledAt,
       authorName,
       publishedAt,
       now,
@@ -350,8 +404,14 @@ router.put('/news/:id', (req, res) => {
     ]
   );
 
-  db.recordAudit(req.user, 'UPDATE_NEWS', `更新新闻《${title.slice(0, 60)}》`);
-  return res.json({ ok: true, message: '新闻动态更新成功' });
+  const note = pubState.mode === 'scheduled' ? `（定时发布：${scheduledAt}）` : pubState.mode === 'draft' ? '（草稿）' : '';
+  db.recordAudit(req.user, 'UPDATE_NEWS', `更新新闻《${title.slice(0, 60)}》${note}`);
+  return res.json({
+    ok: true,
+    is_published: isPublished === 1,
+    scheduled_publish_at: scheduledAt,
+    message: pubState.mode === 'scheduled' ? '已保存定时发布设置' : pubState.mode === 'draft' ? '已保存为草稿' : '新闻动态更新成功',
+  });
 });
 
 // 列表一键开关「首页大展板滚动」
@@ -395,6 +455,7 @@ router.delete('/news/:id', (req, res) => {
 // ================= 通知公告 CRUD =================
 router.use('/notices', requireGeneralContent);
 router.get('/notices', (req, res) => {
+  publishDueScheduledContent();
   const q = String(req.query.q || '').trim();
   const category = String(req.query.category || '').trim();
   const where = [];
@@ -423,6 +484,7 @@ router.get('/notices', (req, res) => {
       id: Number(row.id),
       is_pinned: Number(row.is_pinned) === 1,
       is_published: Number(row.is_published) === 1,
+      scheduled_publish_at: row.scheduled_publish_at || '',
       views: Number(row.views || 0),
       attachments: safeJsonParse(row.attachments_json || '[]', []),
     })),
@@ -431,6 +493,7 @@ router.get('/notices', (req, res) => {
 });
 
 router.get('/notices/:id', (req, res) => {
+  publishDueScheduledContent();
   const id = parseInt(req.params.id, 10);
   const row = db.get('SELECT * FROM notices WHERE id = ?', [id]);
   if (!row) return res.status(404).json({ error: '公告不存在' });
@@ -440,6 +503,7 @@ router.get('/notices/:id', (req, res) => {
       id: Number(row.id),
       is_pinned: Number(row.is_pinned) === 1,
       is_published: Number(row.is_published) === 1,
+      scheduled_publish_at: row.scheduled_publish_at || '',
       views: Number(row.views || 0),
       attachments: safeJsonParse(row.attachments_json || '[]', []),
     },
@@ -453,11 +517,14 @@ router.post('/notices', (req, res) => {
   const contentHtml = sanitizeRichHtml(body.content_html || '');
   const summary = String(body.summary || '').trim() || stripHtmlToText(contentHtml, 120);
   const isPinned = body.is_pinned ? 1 : 0;
-  const isPublished = body.is_published === false ? 0 : 1;
+  const pubState = resolvePublishState(body, null);
+  if (pubState.error) return res.status(400).json({ error: pubState.error });
+  const isPublished = pubState.isPublished;
+  const scheduledAt = pubState.scheduledAt;
   const attachments = sanitizeAttachmentsList(body.attachments);
   const authorName = String(body.author_name || '').trim().slice(0, 60) || req.user.username || '交大足协';
   const now = db.nowIso();
-  const publishedAt = body.published_at ? String(body.published_at) : now;
+  const publishedAt = pubState.overridePublishedAt || (body.published_at ? String(body.published_at) : now);
 
   if (!title) return res.status(400).json({ error: '公告标题不能为空' });
   if (!stripHtmlToText(contentHtml, 10) && !contentHtml.includes('<img')) {
@@ -465,8 +532,8 @@ router.post('/notices', (req, res) => {
   }
 
   const result = db.run(
-    `INSERT INTO notices (title, category, summary, content_html, is_pinned, is_published, attachments_json, views, author_id, author_name, published_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
+    `INSERT INTO notices (title, category, summary, content_html, is_pinned, is_published, scheduled_publish_at, attachments_json, views, author_id, author_name, published_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
     [
       title.slice(0, 160),
       category.slice(0, 30),
@@ -474,6 +541,7 @@ router.post('/notices', (req, res) => {
       contentHtml,
       isPinned,
       isPublished,
+      scheduledAt,
       JSON.stringify(attachments),
       req.user.id,
       authorName,
@@ -483,8 +551,14 @@ router.post('/notices', (req, res) => {
     ]
   );
 
-  db.recordAudit(req.user, 'CREATE_NOTICE', `发布公告《${title.slice(0, 60)}》`);
-  return res.status(201).json({ id: result.lastInsertRowid, message: '公告创建成功' });
+  const note = pubState.mode === 'scheduled' ? `（定时发布：${scheduledAt}）` : pubState.mode === 'draft' ? '（草稿）' : '';
+  db.recordAudit(req.user, 'CREATE_NOTICE', `发布公告《${title.slice(0, 60)}》${note}`);
+  return res.status(201).json({
+    id: result.lastInsertRowid,
+    is_published: isPublished === 1,
+    scheduled_publish_at: scheduledAt,
+    message: pubState.mode === 'scheduled' ? '已设置定时发布' : pubState.mode === 'draft' ? '已保存为草稿' : '公告创建成功',
+  });
 });
 
 router.put('/notices/:id', (req, res) => {
@@ -498,10 +572,13 @@ router.put('/notices/:id', (req, res) => {
   const contentHtml = sanitizeRichHtml(body.content_html || '');
   const summary = String(body.summary || '').trim() || stripHtmlToText(contentHtml, 120);
   const isPinned = body.is_pinned ? 1 : 0;
-  const isPublished = body.is_published === false ? 0 : 1;
+  const pubState = resolvePublishState(body, existing);
+  if (pubState.error) return res.status(400).json({ error: pubState.error });
+  const isPublished = pubState.isPublished;
+  const scheduledAt = pubState.scheduledAt;
   const attachments = sanitizeAttachmentsList(body.attachments);
   const authorName = String(body.author_name || '').trim().slice(0, 60) || existing.author_name || req.user.username || '交大足协';
-  const publishedAt = body.published_at ? String(body.published_at) : existing.published_at;
+  const publishedAt = pubState.overridePublishedAt || (body.published_at ? String(body.published_at) : existing.published_at);
   const now = db.nowIso();
 
   if (!title) return res.status(400).json({ error: '公告标题不能为空' });
@@ -511,7 +588,7 @@ router.put('/notices/:id', (req, res) => {
 
   db.run(
     `UPDATE notices
-     SET title = ?, category = ?, summary = ?, content_html = ?, is_pinned = ?, is_published = ?, attachments_json = ?, author_name = ?, published_at = ?, updated_at = ?
+     SET title = ?, category = ?, summary = ?, content_html = ?, is_pinned = ?, is_published = ?, scheduled_publish_at = ?, attachments_json = ?, author_name = ?, published_at = ?, updated_at = ?
      WHERE id = ?`,
     [
       title.slice(0, 160),
@@ -520,6 +597,7 @@ router.put('/notices/:id', (req, res) => {
       contentHtml,
       isPinned,
       isPublished,
+      scheduledAt,
       JSON.stringify(attachments),
       authorName,
       publishedAt,
@@ -528,8 +606,14 @@ router.put('/notices/:id', (req, res) => {
     ]
   );
 
-  db.recordAudit(req.user, 'UPDATE_NOTICE', `更新公告《${title.slice(0, 60)}》`);
-  return res.json({ ok: true, message: '公告更新成功' });
+  const note = pubState.mode === 'scheduled' ? `（定时发布：${scheduledAt}）` : pubState.mode === 'draft' ? '（草稿）' : '';
+  db.recordAudit(req.user, 'UPDATE_NOTICE', `更新公告《${title.slice(0, 60)}》${note}`);
+  return res.json({
+    ok: true,
+    is_published: isPublished === 1,
+    scheduled_publish_at: scheduledAt,
+    message: pubState.mode === 'scheduled' ? '已保存定时发布设置' : pubState.mode === 'draft' ? '已保存为草稿' : '公告更新成功',
+  });
 });
 
 router.delete('/notices/:id', (req, res) => {

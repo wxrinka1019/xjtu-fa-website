@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
   department TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL CHECK(role IN ('superadmin', 'admin', 'match_admin')),
   password_hash TEXT NOT NULL,
+  token_version INTEGER NOT NULL DEFAULT 1,
   must_change_password INTEGER NOT NULL DEFAULT 0,
   is_active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
@@ -35,6 +36,7 @@ CREATE TABLE IF NOT EXISTS notices (
   content_html TEXT NOT NULL,
   is_pinned INTEGER NOT NULL DEFAULT 0,
   is_published INTEGER NOT NULL DEFAULT 1,
+  scheduled_publish_at TEXT NOT NULL DEFAULT '',
   attachments_json TEXT NOT NULL DEFAULT '[]',
   views INTEGER NOT NULL DEFAULT 0,
   author_id INTEGER,
@@ -110,6 +112,7 @@ CREATE TABLE IF NOT EXISTS news (
   is_carousel INTEGER NOT NULL DEFAULT 0,
   carousel_order INTEGER NOT NULL DEFAULT 0,
   is_published INTEGER NOT NULL DEFAULT 1,
+  scheduled_publish_at TEXT NOT NULL DEFAULT '',
   views INTEGER NOT NULL DEFAULT 0,
   author_id INTEGER,
   author_name TEXT NOT NULL DEFAULT '交大足协',
@@ -628,6 +631,19 @@ function runSchemaMigrations(instance) {
   instance.run("UPDATE archive_officials SET role = '主教练' WHERE role = '教练'");
   instance.run("UPDATE match_events SET note = REPLACE(note, '官员:教练 ', '官员:主教练 ') WHERE note LIKE '官员:教练 %'");
   instance.run("UPDATE match_events SET note = REPLACE(note, '官员：教练 ', '官员:主教练 ') WHERE note LIKE '官员：教练 %'");
+
+  // v2.5.0：会话版本控制（改密/停用/改权踢下线）与新闻/公告定时发布（无损自动迁移）
+  if (!userCols.has('token_version')) {
+    instance.run('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1');
+  }
+  const newsColsV250 = getTableColumns(instance, 'news');
+  if (!newsColsV250.has('scheduled_publish_at')) {
+    instance.run("ALTER TABLE news ADD COLUMN scheduled_publish_at TEXT NOT NULL DEFAULT ''");
+  }
+  const noticeColsV250 = getTableColumns(instance, 'notices');
+  if (!noticeColsV250.has('scheduled_publish_at')) {
+    instance.run("ALTER TABLE notices ADD COLUMN scheduled_publish_at TEXT NOT NULL DEFAULT ''");
+  }
 }
 
 module.exports = {

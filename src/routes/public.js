@@ -4,6 +4,8 @@ const path = require('path');
 const config = require('../config');
 const db = require('../db/database');
 const { sanitizeUrl } = require('../utils/sanitize');
+const { resolveUserFromRequest } = require('../middleware/auth');
+const { publishDueScheduledContent } = require('../utils/scheduled-publish');
 const {
   parseHometownTeamIds,
   getAllTeamStatsMap,
@@ -52,10 +54,40 @@ function safeJsonParse(raw, fallback) {
   }
 }
 
+// 公开高开销接口轻量防刷限流（按 IP 内存滑动窗口）
+function createPublicRateLimiter({ windowMs = 60 * 1000, max = 60 } = {}) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const ip = req.ip || (req.socket && req.socket.remoteAddress) || 'unknown';
+    const now = Date.now();
+    let rec = hits.get(ip);
+    if (!rec || now > rec.resetAt) {
+      rec = { count: 1, resetAt: now + windowMs };
+      hits.set(ip, rec);
+    } else {
+      rec.count += 1;
+    }
+    if (hits.size > 1000) {
+      for (const [k, v] of hits.entries()) {
+        if (now > v.resetAt) hits.delete(k);
+      }
+    }
+    if (rec.count > max) {
+      return res.status(429).json({ error: '请求过于频繁，请稍后再试' });
+    }
+    return next();
+  };
+}
+
+const searchRateLimiter = createPublicRateLimiter({ windowMs: 60 * 1000, max: 60 });
+const downloadRateLimiter = createPublicRateLimiter({ windowMs: 60 * 1000, max: 45 });
+const calendarRateLimiter = createPublicRateLimiter({ windowMs: 60 * 1000, max: 45 });
+
 const INTERNAL_SETTING_KEYS = new Set([
   'auto_backup_config',
   'admin_nav_labels',
   'v400_logs_migrated_to_rinka1019',
+  'migrated_audit_logs_rinka1019_v400',
 ]);
 
 function getSiteSettingsObject() {
@@ -65,7 +97,9 @@ function getSiteSettingsObject() {
     if (
       INTERNAL_SETTING_KEYS.has(row.key) ||
       row.key.startsWith('admin_') ||
-      row.key.startsWith('internal_')
+      row.key.startsWith('internal_') ||
+      row.key.startsWith('auto_backup_') ||
+      row.key.startsWith('remote_backup_')
     ) {
       continue;
     }
@@ -101,6 +135,7 @@ function formatNews(row, includeContent = false) {
     is_carousel: Number(row.is_carousel) === 1,
     carousel_order: Number(row.carousel_order || 0),
     is_published: Number(row.is_published) === 1,
+    scheduled_publish_at: row.scheduled_publish_at || '',
     views: Number(row.views || 0),
     author_name: row.author_name,
     published_at: row.published_at,
@@ -121,6 +156,7 @@ function formatNotice(row, includeContent = false) {
     summary: row.summary,
     is_pinned: Number(row.is_pinned) === 1,
     is_published: Number(row.is_published) === 1,
+    scheduled_publish_at: row.scheduled_publish_at || '',
     attachments: safeJsonParse(row.attachments_json || '[]', []),
     views: Number(row.views || 0),
     author_name: row.author_name,
@@ -223,6 +259,7 @@ router.get('/site', (_req, res) => {
 
 // 首页聚合数据
 router.get('/home', (_req, res) => {
+  publishDueScheduledContent();
   const payload = getCached('home', () => {
     const settings = getSiteSettingsObject();
     const stats = getPublicStats();
@@ -296,6 +333,7 @@ router.get('/home', (_req, res) => {
 
 // 新闻动态列表
 router.get('/news', (req, res) => {
+  publishDueScheduledContent();
   const category = String(req.query.category || '').trim();
   const q = String(req.query.q || '').trim();
   const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
@@ -341,23 +379,33 @@ router.get('/news', (req, res) => {
   });
 });
 
-// 单条新闻动态详情
+// 单条新闻动态详情（支持管理员带 ?preview=1 预览草稿/定时发布）
 router.get('/news/:id', (req, res) => {
+  publishDueScheduledContent();
   const id = parseInt(req.params.id, 10);
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ error: '无效的新闻 ID' });
   }
-  const row = db.get('SELECT * FROM news WHERE id = ? AND is_published = 1', [id]);
+  const wantsPreview = String(req.query.preview || '') === '1';
+  const adminUser = wantsPreview ? resolveUserFromRequest(req) : null;
+  const canPreview = Boolean(adminUser && (adminUser.role === 'superadmin' || adminUser.role === 'admin'));
+  const row = canPreview
+    ? db.get('SELECT * FROM news WHERE id = ?', [id])
+    : db.get('SELECT * FROM news WHERE id = ? AND is_published = 1', [id]);
   if (!row) {
     return res.status(404).json({ error: '新闻动态不存在或已下线' });
   }
-  db.run('UPDATE news SET views = views + 1 WHERE id = ?', [id], { deferredPersist: true, bumpVersion: false });
-  row.views = Number(row.views || 0) + 1;
-  return res.json({ item: formatNews(row, true) });
+  const isUnpublished = Number(row.is_published) !== 1;
+  if (!isUnpublished) {
+    db.run('UPDATE news SET views = views + 1 WHERE id = ?', [id], { deferredPersist: true, bumpVersion: false });
+    row.views = Number(row.views || 0) + 1;
+  }
+  return res.json({ item: formatNews(row, true), is_preview: isUnpublished });
 });
 
 // 通知公告列表
 router.get('/notices', (req, res) => {
+  publishDueScheduledContent();
   const category = String(req.query.category || '').trim();
   const q = String(req.query.q || '').trim();
   const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
@@ -403,19 +451,28 @@ router.get('/notices', (req, res) => {
   });
 });
 
-// 单条通知公告详情
+// 单条通知公告详情（支持管理员带 ?preview=1 预览草稿/定时发布）
 router.get('/notices/:id', (req, res) => {
+  publishDueScheduledContent();
   const id = parseInt(req.params.id, 10);
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ error: '无效的公告 ID' });
   }
-  const row = db.get('SELECT * FROM notices WHERE id = ? AND is_published = 1', [id]);
+  const wantsPreview = String(req.query.preview || '') === '1';
+  const adminUser = wantsPreview ? resolveUserFromRequest(req) : null;
+  const canPreview = Boolean(adminUser && (adminUser.role === 'superadmin' || adminUser.role === 'admin'));
+  const row = canPreview
+    ? db.get('SELECT * FROM notices WHERE id = ?', [id])
+    : db.get('SELECT * FROM notices WHERE id = ? AND is_published = 1', [id]);
   if (!row) {
     return res.status(404).json({ error: '公告不存在或已下线' });
   }
-  db.run('UPDATE notices SET views = views + 1 WHERE id = ?', [id], { deferredPersist: true, bumpVersion: false });
-  row.views = Number(row.views || 0) + 1;
-  return res.json({ item: formatNotice(row, true) });
+  const isUnpublished = Number(row.is_published) !== 1;
+  if (!isUnpublished) {
+    db.run('UPDATE notices SET views = views + 1 WHERE id = ?', [id], { deferredPersist: true, bumpVersion: false });
+    row.views = Number(row.views || 0) + 1;
+  }
+  return res.json({ item: formatNotice(row, true), is_preview: isUnpublished });
 });
 
 // 资料下载列表
@@ -460,7 +517,7 @@ router.get('/resources', (req, res) => {
 });
 
 // 资料统一下载入口（自动统计次数 + 还原友好中文文件名）
-router.get('/resources/:id/download', (req, res) => {
+router.get('/resources/:id/download', downloadRateLimiter, (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ error: '无效的资料 ID' });
@@ -608,7 +665,7 @@ function formatIcsUtcStamp(dateObj) {
   );
 }
 
-router.get('/matches/:id/calendar.ics', (req, res) => {
+router.get('/matches/:id/calendar.ics', calendarRateLimiter, (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ error: '无效的比赛 ID' });
@@ -978,7 +1035,8 @@ router.get('/referees/:id', (req, res) => {
 });
 
 // 全站跨板块搜索
-router.get('/search', (req, res) => {
+router.get('/search', searchRateLimiter, (req, res) => {
+  publishDueScheduledContent();
   const q = String(req.query.q || '').trim();
   if (!q) {
     return res.json({ q: '', news: [], notices: [], resources: [], archives: [], teams: [], players: [], referees: [] });

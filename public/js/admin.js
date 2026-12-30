@@ -993,6 +993,28 @@
     document.getElementById('dashNewArchiveBtn').addEventListener('click', () => openArchiveModal(null));
   }
 
+  function toBeijingDatetimeLocal(isoStr) {
+    const raw = String(isoStr || '').trim();
+    if (!raw) {
+      const def = new Date(Date.now() + 60 * 60 * 1000);
+      const bj = new Date(def.getTime() + 8 * 60 * 60 * 1000);
+      return bj.toISOString().slice(0, 16);
+    }
+    const ms = Date.parse(raw);
+    if (!Number.isFinite(ms)) return '';
+    const bj = new Date(ms + 8 * 60 * 60 * 1000);
+    return bj.toISOString().slice(0, 16);
+  }
+
+  function renderPublishStatusBadge(item) {
+    if (item.is_published) return '<span class="badge badge-green">已发布</span>';
+    if (item.scheduled_publish_at) {
+      const label = formatDateTime(item.scheduled_publish_at);
+      return `<span class="badge badge-blue" title="预约发布时间：${escapeHtml(label)}">定时 · ${escapeHtml(label.slice(5, 16))}</span>`;
+    }
+    return '<span class="badge badge-gray">草稿</span>';
+  }
+
   /* ==================== 1.5 新闻动态与首页轮播拖拽管理 ==================== */
   async function renderNewsPanel(q = '', category = '全部') {
     const params = new URLSearchParams();
@@ -1077,11 +1099,12 @@
                           ${item.is_carousel ? '移出' : '加入滚动'}
                         </button>
                       </td>
-                      <td style="text-align:center;">${item.is_published ? '<span class="badge badge-green">已发布</span>' : '<span class="badge badge-gray">草稿</span>'}</td>
+                      <td style="text-align:center;">${renderPublishStatusBadge(item)}</td>
                       <td style="white-space:nowrap;text-align:center;">${formatDate(item.published_at)}</td>
                       <td style="text-align:center;">${item.views}</td>
                       <td style="text-align:center;">
                         <div class="table-actions">
+                          ${!item.is_published ? `<a href="/#/news/${item.id}?preview=1" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">预览</a>` : ''}
                           <button type="button" class="btn btn-outline btn-sm" data-edit-news="${item.id}">编辑</button>
                           <button type="button" class="btn btn-danger-outline btn-sm" data-del-news="${item.id}">删除</button>
                         </div>
@@ -1415,6 +1438,19 @@
   async function openNewsModal(existing) {
     const isEdit = Boolean(existing);
     const publishers = await window.AdminFootball.fetchPublishers();
+    const initMode = existing
+      ? existing.is_published
+        ? 'published'
+        : existing.scheduled_publish_at
+        ? 'scheduled'
+        : 'draft'
+      : 'published';
+    const initScheduleVal = toBeijingDatetimeLocal(existing && existing.scheduled_publish_at);
+    const saveBtnLabel = (mode) => {
+      if (mode === 'scheduled') return isEdit ? '保存定时发布' : '设置定时发布';
+      if (mode === 'draft') return isEdit ? '保存草稿' : '保存为草稿';
+      return isEdit ? '保存修改' : '确认发布';
+    };
 
     openModal({
       title: isEdit ? '编辑新闻动态' : '发布新闻动态',
@@ -1448,13 +1484,24 @@
           </div>
         </div>
 
-        <div class="form-group" style="display:flex;gap:22px;flex-wrap:wrap;padding:10px 14px;background:#f8fbff;border:1px solid #d4e3f8;border-radius:var(--radius-sm);">
-          <label class="checkbox-inline">
-            <input type="checkbox" id="nwCarousel" ${existing && existing.is_carousel ? 'checked' : ''}> 加入首页新闻滚动
-          </label>
-          <label class="checkbox-inline">
-            <input type="checkbox" id="nwPublished" ${!existing || existing.is_published ? 'checked' : ''}> 公开发布
-          </label>
+        <div class="form-group" style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:#f8fbff;border:1px solid #d4e3f8;border-radius:var(--radius-sm);">
+          <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="nwCarousel" ${existing && existing.is_carousel ? 'checked' : ''}> 加入首页新闻滚动
+            </label>
+            <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <label class="form-label" for="nwPublishMode" style="margin:0;white-space:nowrap;">发布方式：</label>
+              <select class="form-select" id="nwPublishMode" style="width:auto;min-width:136px;">
+                <option value="published" ${initMode === 'published' ? 'selected' : ''}>立即公开发布</option>
+                <option value="scheduled" ${initMode === 'scheduled' ? 'selected' : ''}>定时发布</option>
+                <option value="draft" ${initMode === 'draft' ? 'selected' : ''}>存为草稿</option>
+              </select>
+            </div>
+          </div>
+          <div id="nwScheduleWrap" class="${initMode === 'scheduled' ? '' : 'hidden'}">
+            <label class="form-label" for="nwScheduleAt">预约发布时间（北京时间 UTC+8）*</label>
+            <input type="datetime-local" class="form-input" id="nwScheduleAt" value="${escapeHtml(initScheduleVal)}" style="max-width:260px;">
+          </div>
         </div>
 
         <div class="form-group">
@@ -1483,9 +1530,18 @@
         </div>
       `,
       footerHtml: `
+        ${isEdit && !existing.is_published ? `<a href="/#/news/${existing.id}?preview=1" target="_blank" rel="noopener noreferrer" class="btn btn-ghost">前台预览</a>` : ''}
         <button type="button" class="btn btn-outline" id="nwCancelBtn">取消</button>
-        <button type="button" class="btn btn-primary" id="nwSaveBtn">${isEdit ? '保存修改' : '确认发布'}</button>
+        <button type="button" class="btn btn-primary" id="nwSaveBtn">${saveBtnLabel(initMode)}</button>
       `,
+    });
+
+    const nwModeEl = document.getElementById('nwPublishMode');
+    const nwSchedWrap = document.getElementById('nwScheduleWrap');
+    const nwSaveBtnEl = document.getElementById('nwSaveBtn');
+    nwModeEl.addEventListener('change', () => {
+      nwSchedWrap.classList.toggle('hidden', nwModeEl.value !== 'scheduled');
+      nwSaveBtnEl.textContent = saveBtnLabel(nwModeEl.value);
     });
 
     const editor = window.RichEditor.create(
@@ -1560,6 +1616,12 @@
     document.getElementById('nwSaveBtn').addEventListener('click', async () => {
       const btn = document.getElementById('nwSaveBtn');
       const dateStr = document.getElementById('nwDate').value;
+      const publishMode = document.getElementById('nwPublishMode').value;
+      const schedVal = document.getElementById('nwScheduleAt').value.trim();
+      if (publishMode === 'scheduled' && !schedVal) {
+        showToast('请选择定时发布时间', 'warning');
+        return;
+      }
       const payload = {
         title: document.getElementById('nwTitle').value.trim(),
         category: document.getElementById('nwCategory').value,
@@ -1569,18 +1631,20 @@
         content_html: editor.getHtml(),
         is_carousel: document.getElementById('nwCarousel').checked,
         carousel_order: existing ? Number(existing.carousel_order || 0) : 0,
-        is_published: document.getElementById('nwPublished').checked,
+        publish_mode: publishMode,
+        is_published: publishMode === 'published',
+        scheduled_publish_at: publishMode === 'scheduled' ? `${schedVal}:00+08:00` : '',
         published_at: dateStr ? `${dateStr}T09:00:00.000Z` : new Date().toISOString(),
       };
 
       btn.disabled = true;
       try {
         if (isEdit) {
-          await apiFetch(`/api/admin/news/${existing.id}`, { method: 'PUT', body: payload });
-          showToast('新闻动态已保存', 'success');
+          const res = await apiFetch(`/api/admin/news/${existing.id}`, { method: 'PUT', body: payload });
+          showToast(res.message || '新闻动态已保存', 'success');
         } else {
-          await apiFetch('/api/admin/news', { method: 'POST', body: payload });
-          showToast('新闻动态发布成功', 'success');
+          const res = await apiFetch('/api/admin/news', { method: 'POST', body: payload });
+          showToast(res.message || '新闻动态发布成功', 'success');
         }
         closeModal();
         if (state.activeTab === 'news') {
@@ -1653,12 +1717,13 @@
                         <strong>${escapeHtml(n.title)}</strong>
                       </td>
                       <td style="text-align:center;"><span class="badge badge-blue">${escapeHtml(n.category)}</span></td>
-                      <td style="text-align:center;">${n.is_published ? '<span class="badge badge-green">已发布</span>' : '<span class="badge badge-gray">草稿</span>'}</td>
+                      <td style="text-align:center;">${renderPublishStatusBadge(n)}</td>
                       <td style="text-align:center;">${escapeHtml(n.author_name)}</td>
                       <td style="white-space:nowrap;text-align:center;">${formatDate(n.published_at)}</td>
                       <td style="text-align:center;">${n.views}</td>
                       <td style="text-align:center;">
                         <div class="table-actions">
+                          ${!n.is_published ? `<a href="/#/notices/${n.id}?preview=1" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">预览</a>` : ''}
                           <button type="button" class="btn btn-outline btn-sm" data-edit-notice="${n.id}">编辑</button>
                           <button type="button" class="btn btn-danger-outline btn-sm" data-del-notice="${n.id}">删除</button>
                         </div>
@@ -1729,6 +1794,19 @@
     const isEdit = Boolean(existing);
     let attachments = existing && Array.isArray(existing.attachments) ? [...existing.attachments] : [];
     const publishers = await window.AdminFootball.fetchPublishers();
+    const initMode = existing
+      ? existing.is_published
+        ? 'published'
+        : existing.scheduled_publish_at
+        ? 'scheduled'
+        : 'draft'
+      : 'published';
+    const initScheduleVal = toBeijingDatetimeLocal(existing && existing.scheduled_publish_at);
+    const saveBtnLabel = (mode) => {
+      if (mode === 'scheduled') return isEdit ? '保存定时发布' : '设置定时发布';
+      if (mode === 'draft') return isEdit ? '保存草稿' : '保存为草稿';
+      return isEdit ? '保存修改' : '确认发布';
+    };
 
     openModal({
       title: isEdit ? '编辑通知公告' : '发布新通知公告',
@@ -1764,13 +1842,24 @@
           </div>
         </div>
 
-        <div class="form-group" style="display:flex;gap:22px;flex-wrap:wrap;padding:10px 14px;background:#f8fbff;border:1px solid #d4e3f8;border-radius:var(--radius-sm);">
-          <label class="checkbox-inline">
-            <input type="checkbox" id="ntPinned" ${existing && existing.is_pinned ? 'checked' : ''}> 置顶
-          </label>
-          <label class="checkbox-inline">
-            <input type="checkbox" id="ntPublished" ${!existing || existing.is_published ? 'checked' : ''}> 公开发布
-          </label>
+        <div class="form-group" style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:#f8fbff;border:1px solid #d4e3f8;border-radius:var(--radius-sm);">
+          <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="ntPinned" ${existing && existing.is_pinned ? 'checked' : ''}> 置顶
+            </label>
+            <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <label class="form-label" for="ntPublishMode" style="margin:0;white-space:nowrap;">发布方式：</label>
+              <select class="form-select" id="ntPublishMode" style="width:auto;min-width:136px;">
+                <option value="published" ${initMode === 'published' ? 'selected' : ''}>立即公开发布</option>
+                <option value="scheduled" ${initMode === 'scheduled' ? 'selected' : ''}>定时发布</option>
+                <option value="draft" ${initMode === 'draft' ? 'selected' : ''}>存为草稿</option>
+              </select>
+            </div>
+          </div>
+          <div id="ntScheduleWrap" class="${initMode === 'scheduled' ? '' : 'hidden'}">
+            <label class="form-label" for="ntScheduleAt">预约发布时间（北京时间 UTC+8）*</label>
+            <input type="datetime-local" class="form-input" id="ntScheduleAt" value="${escapeHtml(initScheduleVal)}" style="max-width:260px;">
+          </div>
         </div>
 
         <div class="form-group">
@@ -1793,9 +1882,18 @@
         </div>
       `,
       footerHtml: `
+        ${isEdit && !existing.is_published ? `<a href="/#/notices/${existing.id}?preview=1" target="_blank" rel="noopener noreferrer" class="btn btn-ghost">前台预览</a>` : ''}
         <button type="button" class="btn btn-outline" id="ntCancelBtn">取消</button>
-        <button type="button" class="btn btn-primary" id="ntSaveBtn">${isEdit ? '保存修改' : '确认发布'}</button>
+        <button type="button" class="btn btn-primary" id="ntSaveBtn">${saveBtnLabel(initMode)}</button>
       `,
+    });
+
+    const ntModeEl = document.getElementById('ntPublishMode');
+    const ntSchedWrap = document.getElementById('ntScheduleWrap');
+    const ntSaveBtnEl = document.getElementById('ntSaveBtn');
+    ntModeEl.addEventListener('change', () => {
+      ntSchedWrap.classList.toggle('hidden', ntModeEl.value !== 'scheduled');
+      ntSaveBtnEl.textContent = saveBtnLabel(ntModeEl.value);
     });
 
     const editor = window.RichEditor.create(
@@ -1852,6 +1950,12 @@
     document.getElementById('ntSaveBtn').addEventListener('click', async () => {
       const btn = document.getElementById('ntSaveBtn');
       const dateStr = document.getElementById('ntDate').value;
+      const publishMode = document.getElementById('ntPublishMode').value;
+      const schedVal = document.getElementById('ntScheduleAt').value.trim();
+      if (publishMode === 'scheduled' && !schedVal) {
+        showToast('请选择定时发布时间', 'warning');
+        return;
+      }
       const payload = {
         title: document.getElementById('ntTitle').value.trim(),
         category: document.getElementById('ntCategory').value,
@@ -1859,7 +1963,9 @@
         summary: document.getElementById('ntSummary').value.trim(),
         content_html: editor.getHtml(),
         is_pinned: document.getElementById('ntPinned').checked,
-        is_published: document.getElementById('ntPublished').checked,
+        publish_mode: publishMode,
+        is_published: publishMode === 'published',
+        scheduled_publish_at: publishMode === 'scheduled' ? `${schedVal}:00+08:00` : '',
         published_at: dateStr ? `${dateStr}T09:00:00.000Z` : new Date().toISOString(),
         attachments,
       };
@@ -1867,11 +1973,11 @@
       btn.disabled = true;
       try {
         if (isEdit) {
-          await apiFetch(`/api/admin/notices/${existing.id}`, { method: 'PUT', body: payload });
-          showToast('公告修改已保存', 'success');
+          const res = await apiFetch(`/api/admin/notices/${existing.id}`, { method: 'PUT', body: payload });
+          showToast(res.message || '公告修改已保存', 'success');
         } else {
-          await apiFetch('/api/admin/notices', { method: 'POST', body: payload });
-          showToast('公告发布成功', 'success');
+          const res = await apiFetch('/api/admin/notices', { method: 'POST', body: payload });
+          showToast(res.message || '公告发布成功', 'success');
         }
         closeModal();
         if (state.activeTab === 'notices') {
@@ -4518,12 +4624,23 @@
   /* ==================== 7. 整站备份与恢复 + 定时自动备份 + 媒体空间清理（高级管理员） ==================== */
   async function renderBackupPanel() {
     const [autoRes, mediaRes] = await Promise.all([
-      apiFetch('/api/admin/system/auto-backup').catch(() => ({ config: { enabled: false, interval_days: 7, keep_count: 5, last_run: '' }, snapshots: [] })),
+      apiFetch('/api/admin/system/auto-backup').catch(() => ({
+        config: { enabled: false, interval_days: 7, keep_count: 5, last_run: '' },
+        snapshots: [],
+        remote_config: { enabled: false, repo: '', has_token: false, token_masked: '', keep_count: 10, tag_prefix: 'backup-', last_status: '', last_run: '', last_error: '', last_file: '' },
+      })),
       apiFetch('/api/admin/system/media/scan').catch(() => null),
     ]);
     const autoCfg = (autoRes && autoRes.config) || { enabled: false, interval_days: 7, keep_count: 5, last_run: '' };
+    const remoteCfg = (autoRes && autoRes.remote_config) || { enabled: false, repo: '', has_token: false, token_masked: '', keep_count: 10, tag_prefix: 'backup-', last_status: '', last_run: '', last_error: '', last_file: '' };
     const snapshots = (autoRes && Array.isArray(autoRes.snapshots)) ? autoRes.snapshots : [];
     const mediaReport = mediaRes || { totalFiles: 0, totalBytes: 0, usedFiles: 0, usedBytes: 0, orphanCount: 0, orphanBytes: 0, orphanFiles: [] };
+    const remoteStatusCls = remoteCfg.last_status === 'success' ? 'is-ok' : remoteCfg.last_status === 'error' ? 'is-err' : 'is-idle';
+    const remoteStatusText = remoteCfg.last_status === 'success'
+      ? `最近推送成功（${formatDateTime(remoteCfg.last_run)}）· 文件：${remoteCfg.last_file || '—'}`
+      : remoteCfg.last_status === 'error'
+      ? `最近推送失败（${formatDateTime(remoteCfg.last_run)}）：${remoteCfg.last_error || '未知错误'}`
+      : '尚未推送过异地备份快照';
 
     adminContent.innerHTML = `
       <div class="backup-grid">
@@ -4611,6 +4728,61 @@
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+
+      <div class="panel-card" style="margin-top:20px;">
+        <div class="panel-header">
+          <h2 class="panel-title">异地容灾备份（GitHub 私有仓库 Releases）</h2>
+          <div class="toolbar-inline">
+            <button type="button" class="btn btn-outline btn-sm" id="testRemoteBkBtn">测试连接</button>
+            <button type="button" class="btn btn-green btn-sm" id="pushRemoteBkNowBtn">立即快照并推送</button>
+            <button type="button" class="btn btn-primary btn-sm" id="saveRemoteBkCfgBtn">保存异地配置</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="remote-backup-status-box ${remoteStatusCls}">${escapeHtml(remoteStatusText)}</div>
+
+          <div class="form-group" style="margin-top:12px;">
+            <label class="checkbox-inline" style="font-weight:700;">
+              <input type="checkbox" id="remoteBkEnabled" ${remoteCfg.enabled ? 'checked' : ''}> 定时自动备份时同步推送至 GitHub 私有仓库（仅限 Private 仓库）
+            </label>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="remoteBkRepo">GitHub 私有仓库（owner/repo）</label>
+              <input type="text" class="form-input" id="remoteBkRepo" value="${escapeHtml(remoteCfg.repo || '')}" placeholder="例如：wxrinka1019/xjtu-fa-backups">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="remoteBkToken">Fine-grained PAT（仅授予目标私有仓库 Contents 读写）</label>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <input type="password" class="form-input" id="remoteBkToken" autocomplete="new-password" style="flex:1;min-width:180px;" placeholder="${remoteCfg.has_token ? `已加密保存（${escapeHtml(remoteCfg.token_masked)}），留空则保持不变` : '输入 GitHub Token（github_pat_... 或 ghp_...）'}">
+                ${remoteCfg.has_token ? '<button type="button" class="btn btn-danger-outline btn-sm" id="remoteBkClearTokenBtn">清除 Token</button>' : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row-2" style="margin-bottom:8px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="remoteBkKeep">远端最多保留 Release 份数</label>
+              <input type="number" min="1" max="30" class="form-input" id="remoteBkKeep" value="${remoteCfg.keep_count || 10}">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="remoteBkPrefix">Release 标签前缀</label>
+              <input type="text" class="form-input" id="remoteBkPrefix" value="${escapeHtml(remoteCfg.tag_prefix || 'backup-')}" placeholder="backup-">
+            </div>
+          </div>
+
+          <details style="margin-top:12px;font-size:12.5px;color:var(--text-secondary);line-height:1.7;">
+            <summary style="cursor:pointer;font-weight:700;color:var(--xjtu-blue);">查看配置说明</summary>
+            <div style="margin-top:6px;padding:10px 12px;background:#f8fbff;border:1px solid var(--border-color);border-radius:var(--radius-sm);">
+              1. 在 GitHub 新建一个 <strong>Private（私有）</strong> 仓库（例如 <code>xjtu-fa-backups</code>），并勾选 <strong>Add a README file</strong> 初始化；<br>
+              2. 前往 <strong>Settings → Developer settings → Personal access tokens → Fine-grained tokens</strong> 创建新 Token，<strong>Repository access</strong> 仅勾选该备份仓库，<strong>Permissions → Contents</strong> 设为 <strong>Read and write</strong>；<br>
+              3. 将仓库名与 Token 填入上方，先点「测试连接」确认私密性与权限，再点「保存异地配置」；Token 会经 AES-256-GCM 加密保存，绝不在前台接口暴露；<br>
+              4. 系统强制拦截公开（Public）仓库，防止数据库与球员隐私信息泄露。
+            </div>
+          </details>
         </div>
       </div>
 
@@ -4753,6 +4925,94 @@
           showToast(err.message || '删除失败', 'error');
         }
       });
+    });
+
+    document.getElementById('saveRemoteBkCfgBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('saveRemoteBkCfgBtn');
+      btn.disabled = true;
+      try {
+        const res = await apiFetch('/api/admin/system/remote-backup', {
+          method: 'PUT',
+          body: {
+            enabled: document.getElementById('remoteBkEnabled').checked,
+            repo: document.getElementById('remoteBkRepo').value.trim(),
+            token: document.getElementById('remoteBkToken').value.trim(),
+            keep_count: Number(document.getElementById('remoteBkKeep').value || 10),
+            tag_prefix: document.getElementById('remoteBkPrefix').value.trim() || 'backup-',
+          },
+        });
+        showToast(res.message || '异地备份配置已保存', 'success');
+        renderBackupPanel();
+      } catch (err) {
+        showToast(err.message || '保存失败', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    const clearTokenBtn = document.getElementById('remoteBkClearTokenBtn');
+    if (clearTokenBtn) {
+      clearTokenBtn.addEventListener('click', async () => {
+        const ok = await confirmDanger({
+          title: '清除 GitHub Token',
+          targetName: remoteCfg.repo || '异地备份凭据',
+          message: '清除后将无法继续推送至 GitHub 私有仓库，确定清除已保存的 Token 吗？',
+          recoverable: false,
+          confirmText: '确认清除',
+        });
+        if (!ok) return;
+        try {
+          await apiFetch('/api/admin/system/remote-backup', {
+            method: 'PUT',
+            body: {
+              enabled: false,
+              repo: document.getElementById('remoteBkRepo').value.trim(),
+              clear_token: true,
+              keep_count: Number(document.getElementById('remoteBkKeep').value || 10),
+              tag_prefix: document.getElementById('remoteBkPrefix').value.trim() || 'backup-',
+            },
+          });
+          showToast('已清除保存的 GitHub Token', 'success');
+          renderBackupPanel();
+        } catch (err) {
+          showToast(err.message || '操作失败', 'error');
+        }
+      });
+    }
+
+    document.getElementById('testRemoteBkBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('testRemoteBkBtn');
+      btn.disabled = true;
+      btn.textContent = '正在测试...';
+      try {
+        const res = await apiFetch('/api/admin/system/remote-backup/test', {
+          method: 'POST',
+          body: {
+            repo: document.getElementById('remoteBkRepo').value.trim(),
+            token: document.getElementById('remoteBkToken').value.trim(),
+          },
+        });
+        showToast(res.message || '连接成功', 'success', 4000);
+      } catch (err) {
+        showToast(err.message || '连接失败', 'error', 5000);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '测试连接';
+      }
+    });
+
+    document.getElementById('pushRemoteBkNowBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('pushRemoteBkNowBtn');
+      btn.disabled = true;
+      btn.textContent = '正在推送...';
+      try {
+        const res = await apiFetch('/api/admin/system/remote-backup/push', { method: 'POST' });
+        showToast(res.message || '已成功推送至 GitHub 私有仓库', 'success', 4500);
+        renderBackupPanel();
+      } catch (err) {
+        showToast(err.message || '推送失败', 'error', 5500);
+        renderBackupPanel();
+      }
     });
 
     document.getElementById('rescanMediaBtn').addEventListener('click', () => renderBackupPanel());

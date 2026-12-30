@@ -1217,20 +1217,25 @@
     `;
   }
 
-  async function renderNewsDetail(id) {
+  async function renderNewsDetail(id, isPreview = false) {
     updateActiveNav('news');
     await ensureSiteSettings();
     mainEl.innerHTML = '<div class="loading-box">正在加载新闻详情...</div>';
 
-    const data = await apiFetch(`/api/public/news/${id}`);
+    const data = await apiFetch(`/api/public/news/${id}${isPreview ? '?preview=1' : ''}`);
     const item = data.item;
+    const previewMode = Boolean(data.is_preview || !item.is_published);
     const ret = getStackReturnInfo() || { href: '#/news', label: '← 返回新闻动态列表' };
+    const previewText = item.scheduled_publish_at
+      ? `定时发布预览模式（仅管理员可见，预约于 ${formatDate(item.scheduled_publish_at)} 上线）`
+      : '草稿预览模式（仅管理员可见，普通访客无法访问）';
 
     mainEl.innerHTML = `
       <div class="container detail-container">
+        ${previewMode ? `<div class="preview-mode-banner">${escapeHtml(previewText)}</div>` : ''}
         <div class="detail-breadcrumb">
           <a href="${escapeHtml(ret.href)}" class="btn btn-outline btn-sm">${escapeHtml(ret.label)}</a>
-          <button type="button" class="btn btn-ghost btn-sm" id="copyNewsShareBtn">复制本页分享链接</button>
+          ${previewMode ? '' : '<button type="button" class="btn btn-ghost btn-sm" id="copyNewsShareBtn">复制本页分享链接</button>'}
         </div>
 
         <article class="detail-card">
@@ -1336,21 +1341,26 @@
     `;
   }
 
-  async function renderNoticeDetail(id) {
+  async function renderNoticeDetail(id, isPreview = false) {
     updateActiveNav('notices');
     await ensureSiteSettings();
     mainEl.innerHTML = '<div class="loading-box">正在加载公告详情...</div>';
 
-    const data = await apiFetch(`/api/public/notices/${id}`);
+    const data = await apiFetch(`/api/public/notices/${id}${isPreview ? '?preview=1' : ''}`);
     const n = data.item;
+    const previewMode = Boolean(data.is_preview || !n.is_published);
     const attachments = Array.isArray(n.attachments) ? n.attachments : [];
     const ret = getStackReturnInfo() || { href: '#/notices', label: '← 返回通知公告列表' };
+    const previewText = n.scheduled_publish_at
+      ? `定时发布预览模式（仅管理员可见，预约于 ${formatDate(n.scheduled_publish_at)} 上线）`
+      : '草稿预览模式（仅管理员可见，普通访客无法访问）';
 
     mainEl.innerHTML = `
       <div class="container detail-container">
+        ${previewMode ? `<div class="preview-mode-banner">${escapeHtml(previewText)}</div>` : ''}
         <div class="detail-breadcrumb">
           <a href="${escapeHtml(ret.href)}" class="btn btn-outline btn-sm">${escapeHtml(ret.label)}</a>
-          <button type="button" class="btn btn-ghost btn-sm" id="copyShareLinkBtn">复制本页分享链接</button>
+          ${previewMode ? '' : '<button type="button" class="btn btn-ghost btn-sm" id="copyShareLinkBtn">复制本页分享链接</button>'}
         </div>
 
         <article class="detail-card">
@@ -2164,12 +2174,12 @@
         await renderNews();
       } else if (/^\/news\/(\d+)$/.test(pathname)) {
         const id = pathname.match(/^\/news\/(\d+)$/)[1];
-        await renderNewsDetail(id);
+        await renderNewsDetail(id, query.get('preview') === '1');
       } else if (pathname === '/notices') {
         await renderNotices();
       } else if (/^\/notices\/(\d+)$/.test(pathname)) {
         const id = pathname.match(/^\/notices\/(\d+)$/)[1];
-        await renderNoticeDetail(id);
+        await renderNoticeDetail(id, query.get('preview') === '1');
       } else if (pathname === '/resources') {
         await renderResources();
       } else if (pathname === '/archives') {

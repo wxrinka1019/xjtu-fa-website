@@ -9,6 +9,25 @@
 
 ---
 
+## [v2.5.0] - 2026-12-30 · 新增功能
+
+### 第一期运维安全与发布体验升级：GitHub 私有仓库异地备份、会话失效加固、定时发布/草稿预览、动态 SEO 与后台手机端优化
+- **GitHub 私有仓库异地容灾备份（[backup.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/backup.js)、[admin-system.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/admin-system.js)、[admin.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin.js)）**：
+  - 零新增依赖接入 GitHub REST API Releases：支持手动「立即快照并推送」与随定时备份自动同步推送 `.zip` 整站备份包至 **GitHub 私有仓库**，自动按保留份数清理旧 Release 及对应 tag；
+  - Fine-grained PAT 使用 **AES-256-GCM** 加密存储（接口仅返回掩码状态，绝不回传明文），内置「测试连接」并 **强制拦截公开（Public）仓库** 与未初始化空仓库，杜绝隐私泄露。
+- **会话安全加固与公开接口轻量防刷（[schema.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/db/schema.js)、[auth.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/middleware/auth.js)、[auth.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/auth.js)、[public.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/public.js)）**：
+  - `users` 表新增 `token_version`，自行改密（当前设备自动续签）、超管重置密码、变更角色权限或停用账号后，旧设备 Cookie 立即失效；
+  - 为 `/api/public/search`、`/api/public/resources/:id/download`、`/api/public/matches/:id/calendar.ics` 增加 IP 滑动窗口防刷限流；
+  - 公开站点设置接口补全拦截 `auto_backup_*`、`remote_backup_*` 等全部内部配置键。
+- **新闻/公告「定时发布 + 草稿前台预览」与动态 SEO（[scheduled-publish.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/scheduled-publish.js)、[admin-content.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/admin-content.js)、[server.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/server.js)、[site.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site.js)、[site-i18n.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-i18n.js)）**：
+  - `news` 与 `notices` 表新增 `scheduled_publish_at`，编辑弹窗支持「立即公开发布 / 定时发布（北京时间 UTC+8）/ 存为草稿」，内置 60 秒轮询与读取前置检查自动上线；
+  - 未发布草稿与定时稿支持管理员带 `?preview=1` 在前台实景预览（顶部醒目提示横幅且不计浏览量），未登录/普通访客访问严格返回 `404`；
+  - 新增动态 `GET /robots.txt` 与按 `dataVersion` 缓存的 `GET /sitemap.xml`（包含所有公开赛事、新闻、公告、球队、球员与裁判员链接）。
+- **后台手机端竖屏专项优化（[admin.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/admin.css)）**：
+  - 优化 `<= 640px` 视口下业务弹窗、确认弹窗、工具栏、表单多列栅格、备份卡片与横滑表格的间距、折行与触控按钮尺寸。
+
+---
+
 ## [v2.4.5] - 2026-12-28 · 修改与优化
 
 ### 文案统一为「进球/点球」、射手榜居中对齐及红黄牌榜去图标分列展示
