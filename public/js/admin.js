@@ -5730,6 +5730,8 @@
   if (window.AdminFootball && typeof window.AdminFootball.init === 'function') {
     window.AdminFootball.init({
       adminContent,
+      modalBody,
+      modalFooter,
       openModal,
       closeModal,
       confirmDanger,

@@ -4079,6 +4079,8 @@
       `,
     });
 
+    const modalRoot = (ctx && ctx.modalBody) || document.getElementById('modalBody');
+
     function invalidatePreview() {
       lastPreviewMatches = [];
       const commitBtn = document.getElementById('asCommitBtn');
@@ -4126,11 +4128,15 @@
       invalidatePreview();
     };
 
-    ctx.modalBody.querySelectorAll('[data-as-preset-venue]').forEach((btn) => {
+    modalRoot.querySelectorAll('[data-as-preset-venue]').forEach((btn) => {
       btn.addEventListener('click', () => addVenue(btn.getAttribute('data-as-preset-venue')));
     });
     document.getElementById('asAddVenueBtn').addEventListener('click', () => {
       const inp = document.getElementById('asCustomVenueInput');
+      if (!inp.value.trim()) {
+        inp.focus();
+        return;
+      }
       addVenue(inp.value);
       inp.value = '';
     });
@@ -4144,7 +4150,7 @@
 
     const setWeekdays = (setArr) => {
       const allow = new Set(setArr);
-      ctx.modalBody.querySelectorAll('[data-as-weekday]').forEach((chk) => {
+      modalRoot.querySelectorAll('[data-as-weekday]').forEach((chk) => {
         chk.checked = allow.has(Number(chk.getAttribute('data-as-weekday')));
       });
       invalidatePreview();
@@ -4167,17 +4173,17 @@
         el.addEventListener('input', invalidatePreview);
       }
     });
-    ctx.modalBody.querySelectorAll('[data-as-group], [data-as-weekday]').forEach((el) => {
+    modalRoot.querySelectorAll('[data-as-group], [data-as-weekday]').forEach((el) => {
       el.addEventListener('change', invalidatePreview);
     });
 
     document.getElementById('asCancelBtn').addEventListener('click', ctx.closeModal);
 
     document.getElementById('asPreviewBtn').addEventListener('click', async () => {
-      const groups = Array.from(ctx.modalBody.querySelectorAll('[data-as-group]:checked')).map((el) =>
+      const groups = Array.from(modalRoot.querySelectorAll('[data-as-group]:checked')).map((el) =>
         el.getAttribute('data-as-group')
       );
-      const allowedWeekdays = Array.from(ctx.modalBody.querySelectorAll('[data-as-weekday]:checked')).map((el) =>
+      const allowedWeekdays = Array.from(modalRoot.querySelectorAll('[data-as-weekday]:checked')).map((el) =>
         Number(el.getAttribute('data-as-weekday'))
       );
       if (!groups.length) {
@@ -4200,7 +4206,13 @@
       lastPreviewMatches = [];
       if (endAutoInput) endAutoInput.value = '';
 
-      await new Promise((resolve) => global.requestAnimationFrame(() => setTimeout(resolve, 0)));
+      await new Promise((resolve) => {
+        if (typeof global.requestAnimationFrame === 'function') {
+          global.requestAnimationFrame(() => setTimeout(resolve, 0));
+        } else {
+          setTimeout(resolve, 0);
+        }
+      });
 
       try {
         const res = await apiFetch(`/api/admin/archives/${archiveId}/matches/auto-schedule`, {
