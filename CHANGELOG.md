@@ -9,6 +9,17 @@
 
 ---
 
+## [v2.6.1] - 2026-12-30 · 修改与优化
+
+### 新增一键生成赛程图、一键生成赛果图与一键导出赛果 Excel（`.xlsx`）
+- **一键生成赛程图 / 赛果图（[poster.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/poster.js)、[common.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/common.css)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin-football.js)、[admin.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/admin.css)）**：
+  - 后台「赛事管理 → 赛程」新增工具栏：**「一键生成赛程图」** 与 **「一键生成赛果图」**，弹窗支持选择 **全部赛程 / 某日赛程**、**全部赛果 / 某日赛果**（自动按日期分组并列出可用比赛日与场次）；
+  - 赛果图可选开启 **「显示进球球员明细」**，长图支持等比缩放防 Canvas 越界，预览弹窗顶层展示并支持纵向滚动查看与一键下载高清 PNG。
+- **一键导出赛果 `.xlsx`（[match-results-xlsx.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/match-results-xlsx.js)、[admin-football.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/admin-football.js)）**：
+  - 新增 `GET /api/admin/archives/:id/results.xlsx`（支持可选 `?date=YYYY-MM-DD` 单日筛选），零新增依赖生成原生 `.xlsx` 赛果汇总表（包含场序、阶段、轮次、比赛日期、开球时间、场地、主队、比分、点球比分、客队、胜方、进球明细与裁判组，比分与日期列强制文本格式防止 Excel 自动识别为日期）。
+
+---
+
 ## [v2.6.0] - 2026-12-30 · 新增功能
 
 ### 小组赛自动编排（多场地均衡 + 起始日期自动推算结束日期/星期筛选）与排班冲突检测

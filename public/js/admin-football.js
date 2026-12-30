@@ -1917,6 +1917,8 @@
           `
           : '';
 
+      const completedMatchesCount = matches.filter((m) => m.status === 'completed').length;
+
       subBodyHtml = `
         ${discAlertHtml}
         <div class="panel-card">
@@ -1927,6 +1929,12 @@
               <button type="button" class="btn btn-green btn-sm" id="batchImportMatchesBtn">⚡ 批量快捷导入</button>
               <button type="button" class="btn btn-primary btn-sm" id="addMatchBtn">+ 新增比赛</button>
             </div>
+          </div>
+          <div class="match-tools-bar">
+            <span class="match-tools-label">一键生成 / 导出：</span>
+            <button type="button" class="btn btn-outline btn-sm" id="genSchedulePosterBtn" ${matches.length ? '' : 'disabled'}>一键生成赛程图</button>
+            <button type="button" class="btn btn-outline btn-sm" id="genResultsPosterBtn" ${completedMatchesCount ? '' : 'disabled'}>一键生成赛果图</button>
+            <button type="button" class="btn btn-green btn-sm" id="exportResultsXlsxBtn" ${completedMatchesCount ? '' : 'disabled'}>一键导出赛果 (.xlsx)</button>
           </div>
           ${matchGroupsHtml}
         </div>
@@ -2173,6 +2181,48 @@
       document.getElementById('addMatchBtn').addEventListener('click', () =>
         openMatchModal(archiveId, null, allTeams, enrolledTeams, refereesList, knockout, () => reload('matches'))
       );
+
+      document.getElementById('genSchedulePosterBtn').addEventListener('click', () =>
+        openMatchBoardPosterModal('schedule', archive, matches)
+      );
+      document.getElementById('genResultsPosterBtn').addEventListener('click', () =>
+        openMatchBoardPosterModal('results', archive, matches)
+      );
+      const exportResultsXlsxBtn = document.getElementById('exportResultsXlsxBtn');
+      if (exportResultsXlsxBtn) {
+        exportResultsXlsxBtn.addEventListener('click', async () => {
+          const origText = exportResultsXlsxBtn.textContent;
+          exportResultsXlsxBtn.disabled = true;
+          exportResultsXlsxBtn.classList.add('is-generating');
+          exportResultsXlsxBtn.textContent = '导出中...';
+          try {
+            const resp = await fetch(`/api/admin/archives/${archiveId}/results.xlsx`, {
+              credentials: 'same-origin',
+            });
+            if (!resp.ok) {
+              const errData = await resp.json().catch(() => null);
+              throw new Error((errData && errData.error) || `导出失败（状态码 ${resp.status}）`);
+            }
+            const blob = await resp.blob();
+            const safeName = String(archive.title || `赛事${archiveId}`).replace(/[\\/:*?"<>|]+/g, '_');
+            const dlUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = dlUrl;
+            a.download = `${safeName}-赛果汇总.xlsx`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+            showToast('赛果汇总 Excel 已开始下载', 'success');
+          } catch (err) {
+            showToast(err.message || '导出赛果失败', 'error');
+          } finally {
+            exportResultsXlsxBtn.classList.remove('is-generating');
+            exportResultsXlsxBtn.disabled = !completedMatchesCount;
+            exportResultsXlsxBtn.textContent = origText;
+          }
+        });
+      }
 
       ctx.adminContent.querySelectorAll('[data-match-poster]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -3936,6 +3986,191 @@
         if (typeof onSaved === 'function') onSaved();
       } catch (err) {
         showToast(err.message || '保存失败', 'error');
+      }
+    });
+  }
+
+  /* ---------- 批量赛程图 / 赛果图生成范围选择弹窗（全部 / 某日） ---------- */
+  function openMatchBoardPosterModal(mode, archive, matches) {
+    const isResults = mode === 'results';
+    const baseList = (Array.isArray(matches) ? matches : []).filter((m) =>
+      isResults ? m.status === 'completed' : true
+    );
+    if (!baseList.length) {
+      showToast(isResults ? '当前赛事暂无已完赛赛果' : '当前赛事暂无赛程', 'warning');
+      return;
+    }
+
+    const wdLabels = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const getDateKey = (raw) => {
+      const m = String(raw || '').trim().match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+      if (!m) return '';
+      return `${m[1]}-${pad2(parseInt(m[2], 10))}-${pad2(parseInt(m[3], 10))}`;
+    };
+    const dateCountMap = new Map();
+    for (const m of baseList) {
+      const dk = getDateKey(m.match_time);
+      if (!dk) continue;
+      dateCountMap.set(dk, (dateCountMap.get(dk) || 0) + 1);
+    }
+    const dateEntries = Array.from(dateCountMap.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([dateStr, count]) => {
+        const dt = new Date(`${dateStr}T00:00:00Z`);
+        return { dateStr, count, weekday: wdLabels[dt.getUTCDay()] || '' };
+      });
+
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+    let defaultDate = '';
+    if (dateEntries.length) {
+      if (isResults) {
+        defaultDate = dateEntries[dateEntries.length - 1].dateStr;
+      } else {
+        const exact = dateEntries.find((d) => d.dateStr === todayStr);
+        const upcoming = dateEntries.find((d) => d.dateStr >= todayStr);
+        defaultDate = (exact || upcoming || dateEntries[dateEntries.length - 1]).dateStr;
+      }
+    }
+
+    const kindLabel = isResults ? '赛果' : '赛程';
+    const submitLabel = isResults ? '生成赛果图' : '生成赛程图';
+    const defaultShowScorers = isResults && baseList.length <= 12;
+
+    ctx.openModal({
+      title: `一键生成${kindLabel}图`,
+      size: 'sm',
+      bodyHtml: `
+        <div class="form-group">
+          <label class="form-label">选择生成范围</label>
+          <div class="poster-scope-grid">
+            <label class="poster-scope-option is-active" data-poster-scope-card="all">
+              <input type="radio" name="posterScope" value="all" checked>
+              <span>全部${kindLabel}（${baseList.length} 场）</span>
+            </label>
+            <label class="poster-scope-option${dateEntries.length ? '' : ' is-disabled'}" data-poster-scope-card="day">
+              <input type="radio" name="posterScope" value="day" ${dateEntries.length ? '' : 'disabled'}>
+              <span>某日${kindLabel}</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group hidden" id="posterDayWrap">
+          <label class="form-label" for="posterDateSelect">选择比赛日期</label>
+          <select class="form-select" id="posterDateSelect">
+            ${dateEntries
+              .map(
+                (d) =>
+                  `<option value="${escapeHtml(d.dateStr)}" ${d.dateStr === defaultDate ? 'selected' : ''}>${escapeHtml(d.dateStr)} ${escapeHtml(d.weekday)}（${d.count} 场）</option>`
+              )
+              .join('')}
+          </select>
+        </div>
+
+        ${
+          isResults
+            ? `<div class="form-group">
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="posterShowScorersChk" ${defaultShowScorers ? 'checked' : ''}>
+                  <span>显示进球球员明细（场次较多时建议仅在单日赛果图开启）</span>
+                </label>
+              </div>`
+            : ''
+        }
+
+        <div id="posterScopeHint" style="padding:9px 12px;border-radius:var(--radius-sm);background:#f8fbff;border:1px solid #d4e3f8;font-size:13px;color:var(--xjtu-blue-dark);">
+          将生成全部 ${baseList.length} 场${kindLabel}的高清长图（PNG 格式，支持预览与下载）。
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-outline" id="posterModalCancelBtn">取消</button>
+        <button type="button" class="btn btn-primary" id="posterGenerateSubmitBtn">${submitLabel}</button>
+      `,
+    });
+
+    const modalRoot = (ctx && ctx.modalBody) || document.getElementById('modalBody');
+    const dayWrap = document.getElementById('posterDayWrap');
+    const dateSel = document.getElementById('posterDateSelect');
+    const hintEl = document.getElementById('posterScopeHint');
+    const scorersChk = document.getElementById('posterShowScorersChk');
+
+    const syncScopeUi = () => {
+      const checked = modalRoot.querySelectorAll('[name="posterScope"]:checked')[0];
+      const scope = checked ? checked.value : 'all';
+      modalRoot.querySelectorAll('[data-poster-scope-card]').forEach((card) => {
+        card.classList.toggle('is-active', card.getAttribute('data-poster-scope-card') === scope);
+      });
+      if (dayWrap) dayWrap.classList.toggle('hidden', scope !== 'day');
+      if (scope === 'day' && dateSel) {
+        const picked = dateEntries.find((d) => d.dateStr === dateSel.value);
+        const cnt = picked ? picked.count : 0;
+        if (hintEl) hintEl.textContent = `将生成 ${dateSel.value} 当日 ${cnt} 场${kindLabel}的高清 PNG 图片。`;
+        if (isResults && scorersChk && !scorersChk.dataset.touched) {
+          scorersChk.checked = true;
+        }
+      } else if (hintEl) {
+        hintEl.textContent = `将生成全部 ${baseList.length} 场${kindLabel}的高清长图（PNG 格式，支持预览与下载）。`;
+      }
+    };
+
+    if (scorersChk) {
+      scorersChk.addEventListener('change', () => {
+        scorersChk.dataset.touched = '1';
+      });
+    }
+    modalRoot.querySelectorAll('[name="posterScope"]').forEach((r) => {
+      r.addEventListener('change', syncScopeUi);
+    });
+    if (dateSel) dateSel.addEventListener('change', syncScopeUi);
+
+    document.getElementById('posterModalCancelBtn').addEventListener('click', ctx.closeModal);
+
+    document.getElementById('posterGenerateSubmitBtn').addEventListener('click', async () => {
+      if (!global.PosterGenerator) {
+        showToast('海报生成器未加载，请刷新页面后重试', 'error');
+        return;
+      }
+      const checked = modalRoot.querySelectorAll('[name="posterScope"]:checked')[0];
+      const scope = checked ? checked.value : 'all';
+      const selectedDate = scope === 'day' && dateSel ? dateSel.value : '';
+      if (scope === 'day' && !selectedDate) {
+        showToast('请先选择比赛日期', 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('posterGenerateSubmitBtn');
+      btn.disabled = true;
+      btn.classList.add('is-generating');
+      btn.textContent = '生成中';
+      await new Promise((resolve) => {
+        if (typeof global.requestAnimationFrame === 'function') {
+          global.requestAnimationFrame(() => setTimeout(resolve, 0));
+        } else {
+          setTimeout(resolve, 0);
+        }
+      });
+
+      try {
+        const fn = isResults
+          ? global.PosterGenerator.openResultsPoster
+          : global.PosterGenerator.openSchedulePoster;
+        if (typeof fn !== 'function') {
+          throw new Error('当前页面海报生成组件版本过旧，请刷新页面后重试');
+        }
+        await fn({
+          scope,
+          dateStr: selectedDate,
+          archive,
+          matches: baseList,
+          showScorers: Boolean(scorersChk && scorersChk.checked),
+        });
+      } catch (err) {
+        showToast(err.message || `生成${kindLabel}图失败`, 'error');
+      } finally {
+        btn.classList.remove('is-generating');
+        btn.disabled = false;
+        btn.textContent = submitLabel;
       }
     });
   }

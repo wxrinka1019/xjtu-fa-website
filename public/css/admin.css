@@ -2121,3 +2121,69 @@
   color: var(--text-secondary);
   cursor: default;
 }
+
+/* 赛程 / 赛果一键生成海报与导出工具条 */
+.match-tools-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border-color);
+  background: #f8fbff;
+}
+
+.match-tools-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
+.poster-scope-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.poster-scope-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 13px;
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.poster-scope-option input {
+  accent-color: var(--xjtu-blue);
+  margin: 0;
+  cursor: pointer;
+}
+
+.poster-scope-option.is-active {
+  border-color: var(--xjtu-blue);
+  background: #eef5fc;
+  color: var(--xjtu-blue-dark);
+}
+
+.poster-scope-option.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .match-tools-bar {
+    padding: 10px 14px;
+  }
+  .poster-scope-grid {
+    grid-template-columns: 1fr;
+  }
+}

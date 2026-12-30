@@ -12,6 +12,7 @@ const {
   getArchiveCompetitionData,
 } = require('../utils/football-stats');
 const { generateOrderBookDocxBuffer } = require('../utils/order-book-docx');
+const { buildMatchResultsXlsxBuffer } = require('../utils/match-results-xlsx');
 const { buildPlayerImportTemplateXlsx, parsePlayerImportXlsx } = require('../utils/player-import-xlsx');
 const {
   runArchiveMatchesBatchImport,
@@ -1385,6 +1386,57 @@ router.get('/archives/:id/order-book.docx', (req, res) => {
   );
   res.setHeader('X-Content-Type-Options', 'nosniff');
   return res.send(docxBuffer);
+});
+
+// 一键导出赛事赛果汇总（原生 Excel .xlsx，支持可选 ?date=YYYY-MM-DD 筛选单日）
+router.get('/archives/:id/results.xlsx', (req, res) => {
+  const archiveId = parsePositiveId(req.params.id);
+  if (!archiveId) return res.status(400).json({ error: '无效的赛事 ID' });
+  const archive = db.get('SELECT id, title, academic_year, event_date, end_date FROM archives WHERE id = ?', [archiveId]);
+  if (!archive) return res.status(404).json({ error: '赛事记录不存在' });
+
+  const dateFilter = String(req.query.date || '').trim();
+  if (dateFilter && !/^\d{4}-\d{2}-\d{2}$/.test(dateFilter)) {
+    return res.status(400).json({ error: '日期筛选格式须为 YYYY-MM-DD' });
+  }
+
+  const comp = getArchiveCompetitionData(archiveId, { includePrivateContact: false });
+  const extractDateStr = (raw) => {
+    const m = String(raw || '').trim().match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+    if (!m) return '';
+    return `${m[1]}-${String(parseInt(m[2], 10)).padStart(2, '0')}-${String(parseInt(m[3], 10)).padStart(2, '0')}`;
+  };
+  const completed = (comp.matches || []).filter((m) => {
+    if (m.status !== 'completed') return false;
+    if (dateFilter && extractDateStr(m.match_time) !== dateFilter) return false;
+    return true;
+  });
+
+  if (!completed.length) {
+    return res.status(400).json({
+      error: dateFilter ? `${dateFilter} 暂无已完赛赛果可导出` : '当前赛事暂无已完赛赛果可导出',
+    });
+  }
+
+  const xlsxBuffer = buildMatchResultsXlsxBuffer(archive, completed, { dateFilter });
+  const safeBase = String(archive.title || `赛事${archiveId}`)
+    .replace(/[\\/:*?"<>|\r\n]+/g, '_')
+    .slice(0, 60);
+  const filename = `${safeBase}${dateFilter ? `_${dateFilter}` : ''}_赛果汇总.xlsx`;
+
+  db.recordAudit(
+    req.user,
+    'EXPORT_MATCH_RESULTS_XLSX',
+    `导出赛事《${archive.title}》赛果 Excel（${dateFilter || '全部赛果'}，共 ${completed.length} 场）`
+  );
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="match-results-${archiveId}.xlsx"; filename*=UTF-8''${encodeURIComponent(filename)}`
+  );
+  res.setHeader('Content-Length', xlsxBuffer.length);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  return res.send(xlsxBuffer);
 });
 
 // 添加参赛球队（单队）

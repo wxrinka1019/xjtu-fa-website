@@ -1670,7 +1670,7 @@ a.player-name-text:hover {
 .poster-modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: 1300;
   background: rgba(15, 23, 42, 0.72);
   backdrop-filter: blur(4px);
   display: flex;
@@ -1731,6 +1731,20 @@ a.player-name-text:hover {
   max-height: 66vh;
   border-radius: 10px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.poster-modal-dialog.is-long-poster {
+  max-width: 680px;
+}
+
+.poster-modal-dialog.is-long-poster .poster-modal-body {
+  align-items: flex-start;
+}
+
+.poster-modal-dialog.is-long-poster .poster-modal-img {
+  width: 100%;
+  max-height: none;
+  height: auto;
 }
 
 .poster-modal-foot {
