@@ -213,7 +213,6 @@
             <button type="button" class="btn btn-outline btn-sm" id="genSchedulePosterBtn" ${matches.length ? '' : 'disabled'}>一键生成赛程图</button>
             <button type="button" class="btn btn-outline btn-sm" id="genResultsPosterBtn" ${completedMatchesCount ? '' : 'disabled'}>一键生成赛果图</button>
             <button type="button" class="btn btn-green btn-sm" id="exportResultsXlsxBtn" ${completedMatchesCount ? '' : 'disabled'}>一键导出赛果 (.xlsx)</button>
-            <button type="button" class="btn btn-outline btn-sm" id="genChampionPosterBtn" ${archive.champion ? '' : 'disabled'}>生成冠军海报</button>
           </div>
           ${matchGroupsHtml}
         </div>
@@ -467,16 +466,6 @@
       document.getElementById('genResultsPosterBtn').addEventListener('click', () =>
         openMatchBoardPosterModal('results', archive, matches)
       );
-      const genChampionPosterBtn = document.getElementById('genChampionPosterBtn');
-      if (genChampionPosterBtn) {
-        genChampionPosterBtn.addEventListener('click', () => {
-          if (global.PosterGenerator && typeof global.PosterGenerator.openChampionPoster === 'function') {
-            global.PosterGenerator.openChampionPoster({ archive, competition: compData });
-          } else {
-            showToast('海报生成组件未加载，请刷新页面', 'error');
-          }
-        });
-      }
       const exportResultsXlsxBtn = document.getElementById('exportResultsXlsxBtn');
       if (exportResultsXlsxBtn) {
         exportResultsXlsxBtn.addEventListener('click', async () => {

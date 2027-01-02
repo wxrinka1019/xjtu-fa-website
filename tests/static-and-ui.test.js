@@ -695,7 +695,7 @@ assert.ok(providedCtxProps.has('modalBody') && providedCtxProps.has('modalFooter
   assert.strictEqual(posterCalls[2].opts.matches.length, 1, '赛果图应仅包含已完赛场次');
   assert.strictEqual(posterCalls[2].opts.showScorers, true, '场次 <= 12 时默认勾选进球明细');
 
-  // === v3.0.0 静态与 UI 专项验证 ===
+  // === v3.0.1 静态与 UI 专项验证 ===
   // 1) 协会领导：主席团/部长团拆分 + 照片 3:4 裁剪 + 粗体姓名 / 非粗体职务
   assert.ok(siteJsCode.includes('主席团') && siteJsCode.includes('部长团'), '前台协会领导应拆分展示主席团与部长团');
   assert.ok(siteJsCode.includes('leader-card-name') && siteJsCode.includes('leader-card-role'), '前台协会领导应使用照片卡片姓名与职务类');
@@ -704,21 +704,58 @@ assert.ok(providedCtxProps.has('modalBody') && providedCtxProps.has('modalFooter
   assert.ok(adminJs.includes('uploadImageWithCompress(file, 800, {') && adminJs.includes('aspect: 3 / 4'), '后台协会领导照片上传应使用正确签名 uploadImageWithCompress(file, 800, { aspect: 3 / 4 })');
   assert.ok(adminJs.includes('data-lphoto-file') && adminJs.includes('data-lm-move='), '后台协会领导应支持照片上传与主席团/部长团互移');
 
-  // 2) P2 路由、对比、试算器与海报工坊扩展
-  assert.ok(siteJsCode.includes("'/records'") && siteJsCode.includes("'/teams/compare'") && siteJsCode.includes("'/players/compare'"), 'site.js 应注册纪录中心与对比路由');
-  assert.ok(sfCode.includes('matchXcrSimMount') && sfCode.includes('xcrRankingsSimMount'), '未开赛书院赛与书院排名页应挂载 XCR 试算器');
-  assert.ok(siteJsCode.includes('genChampionPosterBtn') && sfCode.includes('genPlayerCareerPosterBtn'), '前后台应提供冠军海报与球员生涯卡入口');
-  assert.ok(afCode.includes('genChampionPosterBtn'), '后台赛程工具栏应包含生成冠军海报按钮');
+  // 2) 确认已移除的功能与元素彻底清理
   const posterCode = readWs('public/js/poster.js');
-  assert.ok(posterCode.includes('openChampionPoster') && posterCode.includes('openPlayerCareerPoster') && posterCode.includes('openTeamComparePoster'), 'poster.js 应导出冠军/生涯卡/书院对比三类新海报');
+  const p2Code = readWs('public/js/site/football-p2.js');
+  const recordsSrc = readWs('src/utils/stats/records.js');
+  const xcrSrc = readWs('src/utils/stats/xcr.js');
+  const statsFacade = readWs('src/utils/football-stats.js');
+  const allPublicCombined = siteJsCode + '\n' + sfCode + '\n' + posterCode + '\n' + afCode + '\n' + pubRouteCode + '\n' + recordsSrc + '\n' + xcrSrc + '\n' + statsFacade;
+  for (const banned of [
+    'openChampionPoster',
+    'openPlayerCareerPoster',
+    'openTeamComparePoster',
+    'genChampionPosterBtn',
+    'genPlayerCareerPosterBtn',
+    'matchXcrSimMount',
+    'xcrRankingsSimMount',
+    'simulateCollegeMatchXcr',
+    'getTeamsCompareData',
+    'getPlayersCompareData',
+    "'/teams/compare'",
+    "'/players/compare'",
+    'trophy_leaderboard',
+    'all_time_assisters',
+  ]) {
+    assert.ok(!allPublicCombined.includes(banned), '已删除功能残留: ' + banned);
+  }
 
-  // 3) PWA manifest & 只读 Service Worker 安全约束
+  // 3) 历史纪录结构、前五名预览 + 二级完整榜单、新增单场进球最多、表头与左对齐校验
+  assert.ok(siteJsCode.includes("'/records'") && siteJsCode.includes('records\\/board\\/([a-z_]+)'), 'site.js 应注册历史纪录与二级完整榜单路由');
+  assert.ok(siteJsCode.includes('历史纪录') && !siteJsCode.includes('纪录中心 / 荣誉殿堂'), '赛事页入口应统一改名为「历史纪录」');
+  assert.ok(p2Code.includes('<h1>历史纪录</h1>') && p2Code.includes('球员纪录') && p2Code.includes('书院纪录'), '历史纪录主标题与标签名应已更新');
+  assert.ok(p2Code.includes('历史最高积分') && !p2Code.includes('历史最高 XCR'), '历史最高XCR 应已改名为「历史最高积分」');
+  assert.ok(p2Code.includes('单场进球最多') && p2Code.includes('highest_scoring_matches') && recordsSrc.includes('highest_scoring_matches'), '应新增「单场进球最多」榜单');
+  assert.ok(p2Code.includes('const PREVIEW_LIMIT = 5;') && p2Code.includes('.slice(0, PREVIEW_LIMIT)'), '球员纪录与单场榜单应仅显示前五名并支持点击查看全部');
+  assert.ok(p2Code.includes('renderRecordBoardPage') && p2Code.includes('#/records/board/'), '应支持跳转二级界面查看全部榜单');
+  assert.ok(!p2Code.includes('>球队<'), '书院纪录页表头不得再出现「球队」，应统一为「书院」');
+  assert.ok(/\.p2-col-left\{text-align:\s*left/.test(cssCode), 'site.css 应包含 .p2-col-left 左对齐样式');
+  assert.ok(
+    p2Code.includes('<th class="p2-col-left">书院</th>') &&
+      p2Code.includes('<th class="p2-col-left">球员</th>') &&
+      p2Code.includes('<th class="p2-col-left">对阵比分</th>') &&
+      p2Code.includes('<th class="p2-col-left">赛事</th>'),
+    '历史纪录表头的书院、球员、对阵比分、赛事必须统一左对齐'
+  );
+  assert.ok(!cssCode.includes('.xcr-sim-card') && !cssCode.includes('.p2-overlay-svg'), 'CSS 中已移除的试算器与对比样式应已清理');
+
+  // 4) PWA manifest & 只读 Service Worker 安全约束
   const indexHtml = readWs('public/index.html');
   assert.ok(indexHtml.includes('href="/manifest.webmanifest"'), 'index.html 应引入 PWA manifest');
   const swCode = readWs('public/sw.js');
   assert.ok(swCode.includes('/api/') && swCode.includes('/admin') && swCode.includes('/share/'), 'sw.js 必须显式绕过 /api/、/admin 与 /share/');
 
-  // 4) P3 模块化文件清单检查
+  // 5) P3 模块化文件清单检查
   for (const modFile of [
     'src/utils/leadership.js',
     'src/utils/stats/common.js',
@@ -738,14 +775,10 @@ assert.ok(providedCtxProps.has('modalBody') && providedCtxProps.has('modalFooter
     'docs/HANDOVER.md',
     '.github/workflows/ci.yml',
   ]) {
-    assert.ok(fs.existsSync(path.join(ROOT, modFile)), '缺少 v3.0.0 模块化文件: ' + modFile);
+    assert.ok(fs.existsSync(path.join(ROOT, modFile)), '缺少模块化文件: ' + modFile);
   }
 
-  // 5) XJTUFA-SUM 试算器参数核验
-  const xcrSrc = readWs('src/utils/stats/xcr.js');
-  assert.ok(xcrSrc.includes('simulateCollegeMatchXcr') && xcrSrc.includes('XJTUFA_SUM_SCALE'), 'xcr.js 应复用 XJTUFA_SUM_SCALE 导出 simulateCollegeMatchXcr');
-
-  console.log('=== ALL v3.0.0 STATIC & UI ASSERTIONS PASSED! ===');
+  console.log('=== ALL v3.0.1 STATIC & UI ASSERTIONS PASSED! ===');
 })().catch((err) => {
   console.error('verify_v550 FAILED:', err);
   process.exit(1);

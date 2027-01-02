@@ -41,9 +41,7 @@
     renderRefereesPage: roster.renderRefereesPage,
     renderRefereeDetailPage: roster.renderRefereeDetailPage,
     renderCalendarPage: roster.renderCalendarPage,
-    mountXcrSimulator: p2.mountXcrSimulator,
     renderRecordsPage: p2.renderRecordsPage,
-    renderTeamComparePage: p2.renderTeamComparePage,
-    renderPlayerComparePage: p2.renderPlayerComparePage,
+    renderRecordBoardPage: p2.renderRecordBoardPage,
   };
 })(window);

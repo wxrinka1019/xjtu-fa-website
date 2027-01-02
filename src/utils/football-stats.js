@@ -20,7 +20,6 @@ module.exports = {
   getAllTeamStatsMap: xcr.getAllTeamStatsMap,
   getTeamRankingsList: xcr.getTeamRankingsList,
   getCollegeRankingsPageData: xcr.getCollegeRankingsPageData,
-  simulateCollegeMatchXcr: xcr.simulateCollegeMatchXcr,
   getAllPlayerStatsMap: entities.getAllPlayerStatsMap,
   enrichMatchesList: common.enrichMatchesList,
   getHomeMatchTickerData: entities.getHomeMatchTickerData,
@@ -31,6 +30,4 @@ module.exports = {
   getArchiveCompetitionData: entities.getArchiveCompetitionData,
   getPublicCalendarData: entities.getPublicCalendarData,
   getRecordsCenterData: records.getRecordsCenterData,
-  getTeamsCompareData: records.getTeamsCompareData,
-  getPlayersCompareData: records.getPlayersCompareData,
 };

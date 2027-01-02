@@ -388,7 +388,6 @@
       <div class="container detail-container">
         <div class="detail-breadcrumb">
           <a href="${escapeHtml(backHref)}" class="btn btn-outline btn-sm">${escapeHtml(backLabel)}</a>
-          <a href="#/teams/compare" class="btn btn-outline btn-sm">书院对比</a>
         </div>
 
         <article class="detail-card">
@@ -408,16 +407,9 @@
           </div>
         </article>
 
-        <div id="xcrRankingsSimMount" style="margin-top:18px;"></div>
-
         <div class="xcr-chart-float-tip hidden" id="xcrChartFloatTip" role="status" aria-live="polite"></div>
       </div>
     `;
-
-    const xcrSimMount = document.getElementById('xcrRankingsSimMount');
-    if (xcrSimMount && teams.length >= 2 && global.SiteFootballP2 && typeof global.SiteFootballP2.mountXcrSimulator === 'function') {
-      global.SiteFootballP2.mountXcrSimulator(xcrSimMount, { teams });
-    }
 
     const boardList = document.getElementById('xcrBoardList');
     const floatTip = document.getElementById('xcrChartFloatTip');

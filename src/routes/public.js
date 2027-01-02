@@ -12,7 +12,6 @@ const {
   getAllTeamStatsMap,
   getTeamRankingsList,
   getCollegeRankingsPageData,
-  simulateCollegeMatchXcr,
   getAllPlayerStatsMap,
   getHomeMatchTickerData,
   getMatchDetail,
@@ -22,8 +21,6 @@ const {
   getArchiveCompetitionData,
   getPublicCalendarData,
   getRecordsCenterData,
-  getTeamsCompareData,
-  getPlayersCompareData,
 } = require('../utils/football-stats');
 
 const router = express.Router();
@@ -807,64 +804,12 @@ router.get('/teams/rankings', (req, res) => {
   return res.json(payload);
 });
 
-// XCR 赛前积分试算器（严格遵循 XJTUFA-SUM 实时积分规则）
-router.get('/teams/rankings/simulate', (req, res) => {
-  const homeId = parseInt(req.query.home_id || '0', 10);
-  const awayId = parseInt(req.query.away_id || '0', 10);
-  const homeScore = req.query.home_score;
-  const awayScore = req.query.away_score;
-  const eventType = String(req.query.event_type || '秋季联赛').trim();
-  const stage = String(req.query.stage || '小组赛').trim();
-  const roundName = String(req.query.round_name || '').trim();
-  const penaltyWinner = String(req.query.penalty_winner || '').trim();
-  try {
-    const result = simulateCollegeMatchXcr({
-      homeTeamId: homeId,
-      awayTeamId: awayId,
-      eventType,
-      stage,
-      roundName,
-      homeScore,
-      awayScore,
-      penaltyWinner,
-    });
-    return res.json({ simulation: result });
-  } catch (err) {
-    return res.status(400).json({ error: err.message || '试算参数无效' });
-  }
-});
-
-// 书院 / 球队横向对比（含 H2H 与 XCR 月度历史曲线叠加）
-router.get('/teams/compare', (req, res) => {
-  const a = parseInt(req.query.a || '0', 10);
-  const b = parseInt(req.query.b || '0', 10);
-  if (!Number.isInteger(a) || a <= 0 || !Number.isInteger(b) || b <= 0 || a === b) {
-    return res.status(400).json({ error: '请选择两支不同的球队进行对比' });
-  }
-  const bjDayKey = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const data = getCached(`teams:compare:${a}:${b}:${bjDayKey}`, () => getTeamsCompareData(a, b));
-  if (!data) return res.status(404).json({ error: '未找到要对比的球队' });
-  return res.json(data);
-});
-
-// 交大足协纪录中心 / 荣誉殿堂
+// 交大足协历史纪录
 router.get('/records', (req, res) => {
   const eventType = String(req.query.event_type || '全部').trim() || '全部';
   const bjDayKey = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const payload = getCached(`records:${eventType}:${bjDayKey}`, () => getRecordsCenterData({ eventType }));
   return res.json(payload);
-});
-
-// 球员横向对比（严格剥离学号、班级等隐私字段）
-router.get('/players/compare', (req, res) => {
-  const a = parseInt(req.query.a || '0', 10);
-  const b = parseInt(req.query.b || '0', 10);
-  if (!Number.isInteger(a) || a <= 0 || !Number.isInteger(b) || b <= 0 || a === b) {
-    return res.status(400).json({ error: '请选择两名不同的球员进行对比' });
-  }
-  const data = getCached(`players:compare:${a}:${b}`, () => getPlayersCompareData(a, b));
-  if (!data) return res.status(404).json({ error: '未找到要对比的球员' });
-  return res.json(data);
 });
 
 // 单支球队详情（荣誉数量、近期比赛、球队数据与球员）

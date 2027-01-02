@@ -2038,7 +2038,7 @@ async function run() {
       assert.ok(!orphanNames.some((n) => String(n).includes('test-leader-pres.jpg')), '协会领导照片必须受保护，不得被识别为孤儿文件');
     }
 
-    console.log('15. 验证 v3.0.0：纪录中心 / 书院对比 / 球员对比 / XCR 积分试算器（含严格隐私隔离与淘汰赛保护）...');
+    console.log('15. 验证 v3.0.1：历史纪录 API（含单场进球最多、移除奖杯榜/助攻榜、严格隐私隔离）与已删除对比/试算器接口返回 404...');
     {
       const assertNoPrivateFields = (obj, label) => {
         const s = JSON.stringify(obj);
@@ -2050,78 +2050,45 @@ async function run() {
       const recAll = await reqRaw('GET', '/api/public/records');
       assert.strictEqual(recAll.status, 200, '/api/public/records 应返回 200');
       assert.ok(Array.isArray(recAll.body.champions_wall), 'records 应返回 champions_wall 数组');
-      assert.ok(Array.isArray(recAll.body.trophy_leaderboard), 'records 应返回 trophy_leaderboard 数组');
-      assert.ok(Array.isArray(recAll.body.all_time_scorers) && Array.isArray(recAll.body.all_time_assisters), 'records 应返回射手与助攻榜');
-      assert.ok(Array.isArray(recAll.body.all_time_appearances), 'records 应返回出场王数组');
-      assert.ok(recAll.body.team_records && typeof recAll.body.team_records === 'object', 'records 应返回 team_records');
+      assert.strictEqual(recAll.body.trophy_leaderboard, undefined, '奖杯榜应已移除');
+      assert.strictEqual(recAll.body.all_time_assisters, undefined, '历史总助攻榜应已移除');
+      assert.ok(Array.isArray(recAll.body.all_time_scorers), 'records 应返回 all_time_scorers 数组');
+      assert.ok(Array.isArray(recAll.body.all_time_appearances), 'records 应返回 all_time_appearances 数组');
+      assert.ok(Array.isArray(recAll.body.single_tournament_goals), 'records 应返回 single_tournament_goals 数组');
+      assert.ok(Array.isArray(recAll.body.single_match_goals), 'records 应返回 single_match_goals 数组');
+      const tr = recAll.body.team_records;
+      assert.ok(tr && typeof tr === 'object', 'records 应返回 team_records');
+      assert.ok(
+        Array.isArray(tr.peak_xcr) &&
+          Array.isArray(tr.club_top_scorers) &&
+          Array.isArray(tr.longest_win_streak) &&
+          Array.isArray(tr.longest_unbeaten_streak) &&
+          Array.isArray(tr.biggest_margins) &&
+          Array.isArray(tr.highest_scoring_matches),
+        'team_records 应包含全部书院纪录榜单与 highest_scoring_matches'
+      );
+      if (tr.highest_scoring_matches.length) {
+        const hs = tr.highest_scoring_matches;
+        for (let i = 0; i < hs.length; i++) {
+          assert.strictEqual(hs[i].total_goals, hs[i].home_score + hs[i].away_score, 'total_goals 应等于两队进球之和');
+          if (i > 0) assert.ok(hs[i - 1].total_goals >= hs[i].total_goals, '单场进球最多榜应按总进球降序排列');
+        }
+      }
       assertNoPrivateFields(recAll.body, '/api/public/records');
 
       const recType = await reqRaw('GET', '/api/public/records?event_type=' + encodeURIComponent('秋季联赛'));
       assert.strictEqual(recType.status, 200);
       assertNoPrivateFields(recType.body, '/api/public/records?event_type=');
 
-      // 书院对比
-      const teamsPub = await reqRaw('GET', '/api/public/teams?category=' + encodeURIComponent('书院足球队'));
-      assert.strictEqual(teamsPub.status, 200);
-      const colTeams = teamsPub.body.items || [];
-      assert.ok(colTeams.length >= 2, '测试库应至少有两支书院足球队');
-      const tA = colTeams[0].id;
-      const tB = colTeams[1].id;
-      const tCmp = await reqRaw('GET', `/api/public/teams/compare?a=${tA}&b=${tB}`);
-      assert.strictEqual(tCmp.status, 200, '/api/public/teams/compare 应返回 200');
-      assert.ok(tCmp.body.team_a && tCmp.body.team_b && tCmp.body.h2h, '对比结果应包含 team_a, team_b, h2h');
-      assertNoPrivateFields(tCmp.body, '/api/public/teams/compare');
-
-      // 球员对比
-      const playersPub = await reqRaw('GET', '/api/public/players?include_retired=1');
-      assert.strictEqual(playersPub.status, 200);
-      const pList = playersPub.body.items || [];
-      assert.ok(pList.length >= 2, '测试库应至少有两名球员');
-      const pCmp = await reqRaw('GET', `/api/public/players/compare?a=${pList[0].id}&b=${pList[1].id}`);
-      assert.strictEqual(pCmp.status, 200, '/api/public/players/compare 应返回 200');
-      assert.ok(pCmp.body.player_a && pCmp.body.player_b, '球员对比应包含 player_a 与 player_b');
-      assertNoPrivateFields(pCmp.body, '/api/public/players/compare');
-
-      // XCR 赛前积分试算器：常规胜负
-      const simGrp = await reqRaw(
-        'GET',
-        `/api/public/teams/rankings/simulate?home_id=${tA}&away_id=${tB}&home_score=3&away_score=0&event_type=${encodeURIComponent('秋季联赛')}&stage=${encodeURIComponent('小组赛')}`
-      );
-      assert.strictEqual(simGrp.status, 200, 'XCR 试算器应返回 200');
-      const simG = simGrp.body.simulation;
-      assert.ok(simG && simG.home && simG.away, '试算结果应包含 simulation.home 与 simulation.away');
-      assert.ok(simG.home.delta > 0 && simG.away.delta < 0, '小组赛 3:0 胜方应加分、负方应扣分');
-      assert.ok(Number.isFinite(simG.weight) && Number.isFinite(simG.gd_multiplier), '应返回权重与分差系数');
-      assert.ok(simG.home.after_rank >= 1 && Number.isFinite(simG.home.expected_win), '应返回预期排名与胜率');
-
-      // 淘汰赛保护：负方 delta === 0
-      const simKo = await reqRaw(
-        'GET',
-        `/api/public/teams/rankings/simulate?home_id=${tA}&away_id=${tB}&home_score=2&away_score=0&event_type=${encodeURIComponent('秋季联赛')}&stage=${encodeURIComponent('淘汰赛')}`
-      );
-      assert.strictEqual(simKo.status, 200);
-      const simK = simKo.body.simulation;
-      assert.strictEqual(simK.away.delta, 0, '淘汰赛负方应受保护不扣分');
-      assert.strictEqual(simK.away.knockout_protected, true, '淘汰赛负方应标记 knockout_protected=true');
-
-      // 淘汰赛点球大战平局：任意一方点球失利均受淘汰赛保护（绝不扣分）
-      const simPso = await reqRaw(
-        'GET',
-        `/api/public/teams/rankings/simulate?home_id=${tA}&away_id=${tB}&home_score=1&away_score=1&event_type=${encodeURIComponent('秋季联赛')}&stage=${encodeURIComponent('淘汰赛')}&penalty_winner=home`
-      );
-      assert.strictEqual(simPso.status, 200);
-      const simP = simPso.body.simulation;
-      assert.ok(simP.home.delta > 0, '点球获胜方应加分');
-      assert.ok(simP.away.delta >= 0, '淘汰赛点球失利方绝不应扣分');
-
-      const simPsoRev = await reqRaw(
-        'GET',
-        `/api/public/teams/rankings/simulate?home_id=${tA}&away_id=${tB}&home_score=1&away_score=1&event_type=${encodeURIComponent('秋季联赛')}&stage=${encodeURIComponent('淘汰赛')}&penalty_winner=away`
-      );
-      assert.strictEqual(simPsoRev.status, 200);
-      const simPR = simPsoRev.body.simulation;
-      assert.ok(simPR.away.delta > 0, '客队点球获胜应加分');
-      assert.ok(simPR.home.delta >= 0, '淘汰赛点球失利方（含高分方）受保护绝不扣分');
+      // 确认已删除的对比与试算器 API 均不可用（compare 会落入 :id 校验返回「无效的... ID」，simulate 返回 404）
+      const rmTeamCmp = await reqRaw('GET', '/api/public/teams/compare?a=1&b=2');
+      assert.strictEqual(rmTeamCmp.status, 400, '/api/public/teams/compare 应已移除');
+      assert.strictEqual(rmTeamCmp.body && rmTeamCmp.body.error, '无效的球队 ID');
+      const rmPlayerCmp = await reqRaw('GET', '/api/public/players/compare?a=1&b=2');
+      assert.strictEqual(rmPlayerCmp.status, 400, '/api/public/players/compare 应已移除');
+      assert.strictEqual(rmPlayerCmp.body && rmPlayerCmp.body.error, '无效的球员 ID');
+      const rmSim = await reqRaw('GET', '/api/public/teams/rankings/simulate?home_id=1&away_id=2');
+      assert.strictEqual(rmSim.status, 404, '/api/public/teams/rankings/simulate 应已移除');
     }
 
     console.log('16. 验证 v3.0.0：PWA 动态 Manifest 与只读静态壳 Service Worker...');

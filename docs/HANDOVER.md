@@ -1,6 +1,6 @@
 # 西安交通大学学生足球协会官方网站（XJTUFA）换届交接与运维手册
 
-> 适用版本：**`v3.0.0`**  
+> 适用版本：**`v3.0.1`**  
 > 官方全称：西安交通大学学生足球协会（中文简称：交大足协 / 西交足协；英文简称：XJTUFA）  
 > 正式域名：`https://xjtufa.org`
 
@@ -16,7 +16,7 @@ xjtu-fa-website/
 │   ├── server.js                      # HTTP 服务入口、严格 CSP、PWA (/manifest.webmanifest, /sw.js)
 │   ├── db/                            # SQLite schema、迁移、种子数据 (DEFAULT_LEADERSHIP_TERMS)
 │   ├── routes/
-│   │   ├── public.js                  # 公开 API（含 /records, /teams/compare, /players/compare, /simulate）
+│   │   ├── public.js                  # 公开 API（含 /records）
 │   │   ├── admin-system.js            # 系统/协会领导/标识/备份/账号/日志 API
 │   │   ├── admin-football.js          # 路由门面
 │   │   └── admin-football/            # 拆分子模块: helpers, publishers-teams, players-referees, archives-matches
@@ -38,7 +38,7 @@ xjtu-fa-website/
 │   └── js/
 │       ├── site-football.js + site/   # football-{shared,archives,xcr,roster,p2}.js
 │       ├── admin-football.js + admin/ # football-{shared,entities,competition,tools}.js
-│       ├── poster.js                  # Canvas 海报工坊（战报/赛程/赛果/冠军/生涯卡/书院对比 PK）
+│       ├── poster.js                  # Canvas 海报工坊（战报/赛程/赛果）
 │       ├── cropper.js / editor.js     # 通用照片裁剪器与富文本编辑器
 │       └── site.js / admin.js / site-i18n.js
 ├── scripts/
@@ -99,8 +99,8 @@ npm run pack       # 重新构建 CSS 并输出部署包（默认 ../xjtu-fa-dep
    - 点击「生成赛程」预览无误后「确认写入赛程」。
 4. **录入赛果与事件**：赛后录入比分、点球（如有）、首发阵容、进球/助攻/红黄牌及「观看回放」外链；保存后前台积分榜、射手榜、红黄牌榜、书院 XCR 积分与纪录中心全部实时更新。
 5. **宣传素材导出**：
-   - 赛程面板顶部一键生成 **赛程图**（全部/某日）、**赛果图**（全部/某日，可选进球明细）、**冠军纪念海报** 以及原生 **`.xlsx` 赛果表**；
-   - 前台比赛详情页可生成单场战报海报，球员详情页可生成个人生涯荣誉卡，书院对比页可生成对比 PK 图。
+   - 赛程面板顶部一键生成 **赛程图**（全部/某日）、**赛果图**（全部/某日，可选进球明细）以及原生 **`.xlsx` 赛果表**；
+   - 前台比赛详情页可生成单场战报海报。
 
 ---
 
@@ -118,6 +118,6 @@ npm run pack       # 重新构建 CSS 并输出部署包（默认 ../xjtu-fa-dep
 
 - **前台页面仍是旧样式/旧脚本**：确认已运行 `npm run build:css` 并统一递增 `index.html`/`admin.html` 的 `?v=` 版本号，或在浏览器执行强制刷新（`Ctrl+Shift+R`）。
 - **PWA 离线缓存异常**：`/sw.js` 响应头为 `no-cache`，且严格只缓存带 `?v=` 的静态 JS/CSS 与 `/assets/*`，绝不缓存 `/api/*`、`/admin` 或 `/share/*`。更新静态资源版本号后浏览器会自动清理旧缓存。
-- **XJTUFA-SUM 书院排名规则**：仅统计「书院足球队」已完赛场次；基准分 `1200.00`，缩放因子 `400`，净胜球 4 球封顶，点球胜负按 `0.75 / 0.50` 计权，淘汰赛阶段保护（负方不扣分）。前台「书院排名」页与未开赛书院赛详情页均已内置 **XCR 赛前积分试算器**。
-- **严格隐私隔离**：公开接口（包括 `/api/public/records`、`/teams/compare`、`/players/compare`）绝不输出 `student_id`（学号）、`class_name`（班级）与 `contact`（联系方式）。
+- **XJTUFA-SUM 书院排名规则**：仅统计「书院足球队」已完赛场次；基准分 `1200.00`，缩放因子 `400`，净胜球 4 球封顶，点球胜负按 `0.75 / 0.50` 计权，淘汰赛阶段保护（负方不扣分）。
+- **严格隐私隔离**：公开接口（包括 `/api/public/records`）绝不输出 `student_id`（学号）、`class_name`（班级）与 `contact`（联系方式）。
 - **上传图片被误删检查**：运行回收站清理前，`src/utils/media-cleanup.js` 会扫描所有业务表、`recycle_bin` 与 `site_settings.value`（含协会领导照片 URL），确认无引用才会清理。

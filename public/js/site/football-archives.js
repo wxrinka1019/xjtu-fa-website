@@ -321,24 +321,8 @@
         </div>`
             : ''
         }
-        ${
-          !isCompleted && m.home_team_category === '书院足球队' && m.away_team_category === '书院足球队' && m.home_team_id && m.away_team_id
-            ? '<div id="matchXcrSimMount" style="margin-top:16px;"></div>'
-            : ''
-        }
       </div>
     `;
-
-    const simMount = document.getElementById('matchXcrSimMount');
-    if (simMount && global.SiteFootballP2 && typeof global.SiteFootballP2.mountXcrSimulator === 'function') {
-      global.SiteFootballP2.mountXcrSimulator(simMount, {
-        fixedHome: { id: m.home_team_id, name: m.home_team_name },
-        fixedAway: { id: m.away_team_id, name: m.away_team_name },
-        eventType: m.event_type || '秋季联赛',
-        stage: m.stage || '小组赛',
-        roundName: m.round_name || '',
-      });
-    }
 
     const posterBtn = document.getElementById('genMatchPosterBtn');
     if (posterBtn && global.PosterGenerator) {

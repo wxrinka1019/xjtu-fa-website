@@ -1,4 +1,4 @@
-/* ================= v3.0.0 协会领导（主席团/部长团照片卡片） ================= */
+/* ================= v3.0.1 协会领导（主席团/部长团照片卡片） ================= */
 .leadership-sections-wrap {
   display: flex;
   flex-direction: column;
@@ -84,7 +84,7 @@
   word-break: break-word;
 }
 
-/* ================= v3.0.0 P2 纪录中心、书院/球员对比与 XCR 积分试算器 ================= */
+/* ================= v3.0.1 历史纪录（历届冠军墙 / 球员纪录 / 书院纪录） ================= */
 .p2-toolbar {
   display: flex;
   align-items: center;
@@ -134,6 +134,49 @@
   margin-bottom: 18px;
 }
 
+.p2-board-card-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+  cursor: pointer;
+}
+
+.p2-board-card-link:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+  border-color: var(--xjtu-blue);
+}
+
+.p2-board-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.p2-board-head-row .p2-card-title {
+  margin: 0;
+}
+
+.p2-board-more-cue {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--xjtu-blue);
+  white-space: nowrap;
+}
+
+.p2-board-footer-cue {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-color);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--xjtu-blue);
+}
+
 .p2-card-title {
   margin: 0 0 14px;
   font-size: 17px;
@@ -171,6 +214,14 @@
   color: var(--text-muted);
   font-weight: 700;
   white-space: nowrap;
+}
+
+.p2-col-left {
+  text-align: left;
+}
+
+.p2-col-center {
+  text-align: center;
 }
 
 .p2-team-chip {
@@ -314,354 +365,23 @@
   color: var(--text-secondary);
 }
 
-.p2-compare-selectors {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.p2-compare-selectors .form-select {
-  min-width: 170px;
-  width: auto;
-}
-
-.p2-cmp-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  padding-bottom: 14px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.p2-cmp-side {
-  display: flex;
-  justify-content: flex-start;
-}
-
-.p2-cmp-side.is-right {
-  justify-content: flex-end;
-}
-
-.p2-cmp-vs {
-  font-size: 22px;
-  font-weight: 900;
-  color: var(--xjtu-blue);
-}
-
-.p2-cmp-row {
-  margin-bottom: 13px;
-}
-
-.p2-cmp-vals {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 10px;
-  font-size: 13.5px;
-  margin-bottom: 5px;
-  align-items: center;
-}
-
-.p2-cmp-vals strong:last-child {
-  text-align: right;
-}
-
-.p2-cmp-vals span {
-  font-size: 12px;
-  color: var(--text-muted);
-  font-weight: 700;
-}
-
-.p2-cmp-bar {
-  display: flex;
-  height: 8px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: #e2e8f0;
-  gap: 2px;
-}
-
-.p2-cmp-bar i {
-  display: block;
-  height: 100%;
-}
-
-.p2-cmp-bar i.is-a {
-  background: #004e97;
-}
-
-.p2-cmp-bar i.is-b {
-  background: #d97706;
-}
-
-.p2-pcmp-head {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  text-decoration: none;
-  color: var(--text-primary);
-}
-
-.p2-pcmp-photo {
-  width: 72px;
-  height: 96px;
-  object-fit: cover;
-  border-radius: 10px;
-  border: 1px solid var(--border-color);
-  background: #e2e8f0;
-}
-
-.p2-chart-legend {
-  display: flex;
-  gap: 18px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.p2-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  margin-right: 6px;
-}
-
-.p2-dot.is-a {
-  background: #004e97;
-}
-
-.p2-dot.is-b {
-  background: #d97706;
-}
-
-.p2-overlay-svg {
-  width: 100%;
-  min-width: 480px;
-  height: auto;
-  display: block;
-}
-
-.p2-grid-line {
-  stroke: rgba(148, 163, 184, 0.35);
-  stroke-dasharray: 4 4;
-}
-
-.p2-axis-txt {
-  fill: var(--text-muted);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-/* XCR 试算器卡片 */
-.xcr-sim-card {
-  background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  padding: 16px 18px;
-  box-shadow: var(--shadow-xs);
-  margin-bottom: 18px;
-}
-
-.xcr-sim-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.xcr-sim-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--xjtu-blue-dark);
-}
-
-.xcr-sim-sub {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
-.xcr-sim-grid-4 {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.xcr-sim-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-secondary);
-}
-
-.xcr-sim-preset-meta {
-  font-size: 12.5px;
-  color: var(--text-muted);
-  margin-bottom: 10px;
-}
-
-.xcr-sim-score-bar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  background: #f5f9ff;
-  border: 1px solid #d4e3f8;
-  margin-bottom: 10px;
-}
-
-.xcr-sim-score-team {
-  font-weight: 800;
-  color: var(--xjtu-blue-dark);
-  font-size: 14.5px;
-}
-
-.p2-inline-shortcut-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.xcr-sim-score-team.is-right {
-  text-align: right;
-}
-
-.xcr-sim-score-inputs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.xcr-sim-num {
-  width: 60px;
-  text-align: center;
-  font-weight: 800;
-  font-size: 18px;
-  padding: 6px 4px;
-}
-
-.xcr-sim-colon {
-  font-weight: 900;
-  font-size: 18px;
-  color: var(--xjtu-blue-dark);
-}
-
-.xcr-sim-pso-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  font-size: 13px;
-  margin-bottom: 10px;
-}
-
-.xcr-sim-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 10px;
-}
-
-.xcr-sim-res-meta {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  font-size: 12.5px;
-  color: var(--text-secondary);
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  background: #f8fafc;
-  margin-bottom: 10px;
-}
-
-.xcr-sim-sides {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.xcr-sim-side {
-  padding: 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-color);
-  background: #fafcff;
-}
-
-.xcr-sim-side-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  font-size: 14px;
-}
-
-.xcr-sim-side-metrics {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 12.5px;
-}
-
-.xcr-sim-side-metrics > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.xcr-sim-lbl {
-  color: var(--text-muted);
-}
-
-.xcr-sim-delta.is-pos {
-  color: #15803d;
-}
-
-.xcr-sim-delta.is-neg {
-  color: #b91c1c;
-}
-
-.xcr-sim-shift.is-up {
-  color: #15803d;
-  font-weight: 800;
-}
-
-.xcr-sim-shift.is-down {
-  color: #b91c1c;
-  font-weight: 800;
-}
-
-.xcr-sim-err {
-  padding: 9px 12px;
-  border-radius: var(--radius-sm);
-  background: #fef2f2;
-  color: #991b1b;
-  font-size: 13px;
-}
-
 [data-theme="dark"] .leader-person-card,
-[data-theme="dark"] .p2-section-card,
-[data-theme="dark"] .xcr-sim-card {
+[data-theme="dark"] .p2-section-card {
   background: var(--bg-card);
   border-color: var(--border-color);
 }
 
+[data-theme="dark"] .p2-board-card-link:hover {
+  border-color: #60a5fa;
+}
+
+[data-theme="dark"] .p2-board-more-cue,
+[data-theme="dark"] .p2-board-footer-cue {
+  color: #93c5fd;
+}
+
 [data-theme="dark"] .leader-group-title,
 [data-theme="dark"] .p2-card-title,
-[data-theme="dark"] .xcr-sim-title,
 [data-theme="dark"] .p2-champ-title {
   color: #93c5fd;
 }
@@ -674,26 +394,12 @@
   background: linear-gradient(180deg, #242117 0%, #131e31 100%);
 }
 
-[data-theme="dark"] .xcr-sim-score-bar,
-[data-theme="dark"] .xcr-sim-side,
-[data-theme="dark"] .xcr-sim-res-meta {
-  background: #17253c;
-  border-color: #2c4163;
-}
-
-[data-theme="dark"] .xcr-sim-score-team,
-[data-theme="dark"] .xcr-sim-colon {
-  color: #e2e8f0;
-}
-
 [data-theme="dark"] .p2-gold-num {
   color: #fbbf24;
 }
 
 @media (max-width: 780px) {
-  .p2-two-col,
-  .xcr-sim-grid-4,
-  .xcr-sim-sides {
+  .p2-two-col {
     grid-template-columns: 1fr;
   }
   .leader-photo-grid {

@@ -9,6 +9,22 @@
 
 ---
 
+## [v3.0.1] - 2027-01-02 · 修改与优化
+
+### 精简冗余互动模块并重构「历史纪录」页面与榜单排版
+- **移除冗余功能与相关元素**：
+  - 删除 **生成冠军海报**、**球员生涯卡片**、**球队对比**、**球员对比** 与 **积分试算器** 的全部前后台入口、弹窗逻辑、海报绘制函数、路由、样式及 API（`GET /api/public/teams/compare`、`GET /api/public/players/compare`、`GET /api/public/teams/rankings/simulate` 已返回 `404`）。
+- **「历史纪录」统一命名与榜单结构调整（[records.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/stats/records.js)、[football-p2.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site/football-p2.js)、[06-leadership-p2.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/src/06-leadership-p2.css)）**：
+  - 全站 `纪录中心 / 荣誉殿堂` 入口与标题统一改名为 **「历史纪录」**；
+  - 冠军墙页移除 **奖杯榜**；`个人纪录榜` 改为 **「球员纪录」**，并移除 **历史总助攻榜**；
+  - `球队历史纪录` 改为 **「书院纪录」**，`历史最高 XCR` 改为 **「历史最高积分」**；
+  - **球员纪录** 中的全部榜单（历史总射手榜、历史出场王、单届最高进球、单场最高进球）以及 **单场最大分差** 均只显示 **前五名**，点击榜单卡片跳转至二级完整榜单页（`#/records/board/:boardKey`）查看全部记录；
+  - 新增 **「单场进球最多」** 榜单（按两队总进球数 `home_score + away_score` 降序统计），展示与二级跳转逻辑同「单场最大分差」；
+  - 「书院纪录」全部榜单及二级完整榜单表头的 `书院` / `球队` 统一为 **「书院」** 并 **左对齐**；`球员`、`对阵比分`、`赛事` 表头与内容统一 **左对齐**。
+- 静态资源缓存版本号统一更新为 `?v=20270102b`。
+
+---
+
 ## [v3.0.0] - 2027-01-02 · 重要新功能
 
 ### 协会领导照片墙改版、P2 互动文化生态（纪录中心/对比/试算器/海报/PWA）与 P3 工程化架构全面升级

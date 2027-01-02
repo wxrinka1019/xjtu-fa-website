@@ -1557,7 +1557,7 @@
           <div class="container" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
             <h1>赛事</h1>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <a href="#/records" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);">纪录中心 / 荣誉殿堂</a>
+              <a href="#/records" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);">历史纪录</a>
               <a href="#/calendar" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);">赛程日历 →</a>
             </div>
           </div>
@@ -1797,10 +1797,7 @@
     const breadcrumbHtml = `
       <div class="detail-breadcrumb">
         <a href="${escapeHtml(ret.href)}" class="btn btn-outline btn-sm">${escapeHtml(ret.label)}</a>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          ${a.champion ? '<button type="button" class="btn btn-primary btn-sm" id="genChampionPosterBtn">生成冠军海报</button>' : ''}
-          <button type="button" class="btn btn-ghost btn-sm" id="copyArchiveShareBtn">复制本页分享链接</button>
-        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="copyArchiveShareBtn">复制本页分享链接</button>
       </div>
     `;
 
@@ -1825,13 +1822,6 @@
     }
 
     window.SiteFootball.bindArchiveCompetitionEvents(a.competition);
-
-    const champPosterBtn = document.getElementById('genChampionPosterBtn');
-    if (champPosterBtn && window.PosterGenerator && typeof window.PosterGenerator.openChampionPoster === 'function') {
-      champPosterBtn.addEventListener('click', () => {
-        window.PosterGenerator.openChampionPoster({ archive: a, competition: a.competition || {} });
-      });
-    }
 
     const shareBtn = document.getElementById('copyArchiveShareBtn');
     if (shareBtn) {
@@ -2247,20 +2237,16 @@
         await renderArchives();
       } else if (pathname === '/calendar') {
         await renderCalendar();
+      } else if (/^\/records\/board\/([a-z_]+)$/.test(pathname)) {
+        updateActiveNav('archives');
+        const boardKey = pathname.match(/^\/records\/board\/([a-z_]+)$/)[1];
+        if (window.SiteFootball && typeof window.SiteFootball.renderRecordBoardPage === 'function') {
+          await window.SiteFootball.renderRecordBoardPage(mainEl, boardKey, query.get('type') || '全部');
+        }
       } else if (pathname === '/records') {
         updateActiveNav('archives');
         if (window.SiteFootball && typeof window.SiteFootball.renderRecordsPage === 'function') {
           await window.SiteFootball.renderRecordsPage(mainEl, query.get('type') || '全部', query.get('tab') || 'champions');
-        }
-      } else if (pathname === '/teams/compare') {
-        updateActiveNav('teams');
-        if (window.SiteFootball && typeof window.SiteFootball.renderTeamComparePage === 'function') {
-          await window.SiteFootball.renderTeamComparePage(mainEl, query.get('a') || '', query.get('b') || '');
-        }
-      } else if (pathname === '/players/compare') {
-        updateActiveNav('players');
-        if (window.SiteFootball && typeof window.SiteFootball.renderPlayerComparePage === 'function') {
-          await window.SiteFootball.renderPlayerComparePage(mainEl, query.get('a') || '', query.get('b') || '');
         }
       } else if (/^\/archives\/(\d+)\/matches$/.test(pathname)) {
         const m = pathname.match(/^\/archives\/(\d+)\/matches$/);

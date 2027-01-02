@@ -35,10 +35,7 @@
         <div class="page-banner">
           <div class="container" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
             <h1>球队</h1>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <a href="#/teams/compare" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);">书院对比</a>
-              <a href="#/records" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);">荣誉殿堂</a>
-            </div>
+            <a href="#/records" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);">历史纪录</a>
           </div>
         </div>
         <div class="container">
@@ -150,10 +147,7 @@
       <div class="container detail-container">
         <div class="detail-breadcrumb">
           <a href="${escapeHtml(backHref)}" class="btn btn-outline btn-sm">${escapeHtml(backLabel)}</a>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a href="#/teams/compare?a=${t.id}" class="btn btn-outline btn-sm">与另一支球队对比</a>
-            <button type="button" class="btn btn-ghost btn-sm" id="copyTeamShareBtn">复制本页分享链接</button>
-          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="copyTeamShareBtn">复制本页分享链接</button>
         </div>
 
         <div class="team-hero-card">
@@ -497,10 +491,7 @@
         <div class="page-banner">
           <div class="container" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
             <h1>球员</h1>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <a href="#/players/compare" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);">球员对比</a>
-              <a href="#/records" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);">纪录中心</a>
-            </div>
+            <a href="#/records" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);">历史纪录</a>
           </div>
         </div>
         <div class="container">
@@ -673,11 +664,7 @@
       <div class="container detail-container">
         <div class="detail-breadcrumb">
           <a href="${escapeHtml(backHref)}" class="btn btn-outline btn-sm">${escapeHtml(backLabel)}</a>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a href="#/players/compare?a=${p.id}" class="btn btn-outline btn-sm">对比其他球员</a>
-            <button type="button" class="btn btn-primary btn-sm" id="genPlayerCareerPosterBtn">生成生涯卡</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="copyPlayerShareBtn">复制本页分享链接</button>
-          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="copyPlayerShareBtn">复制本页分享链接</button>
         </div>
 
         <div class="player-hero-card">
@@ -822,13 +809,6 @@
         }
       </div>
     `;
-
-    const careerPosterBtn = document.getElementById('genPlayerCareerPosterBtn');
-    if (careerPosterBtn && global.PosterGenerator && typeof global.PosterGenerator.openPlayerCareerPoster === 'function') {
-      careerPosterBtn.addEventListener('click', () => {
-        global.PosterGenerator.openPlayerCareerPoster(p);
-      });
-    }
 
     const sharePlayerBtn = document.getElementById('copyPlayerShareBtn');
     if (sharePlayerBtn) {

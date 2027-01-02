@@ -83,8 +83,8 @@ try {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   if (!/^\d+\.\d+\.\d+$/.test(String(pkg.version || ''))) {
     errors.push(`Invalid SemVer in package.json: ${pkg.version}`);
-  } else if (pkg.version !== '3.0.0') {
-    errors.push(`Expected package.json version 3.0.0, got ${pkg.version}`);
+  } else if (pkg.version !== '3.0.1') {
+    errors.push(`Expected package.json version 3.0.1, got ${pkg.version}`);
   } else {
     console.log(`package.json OK: ${pkg.name} v${pkg.version}`);
   }
