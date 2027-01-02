@@ -9,6 +9,21 @@
 
 ---
 
+## [v2.7.3] - 2027-01-02 · 修改与优化
+
+### 全站前后台文案梳理、格式统一、冗余清理与版面优化
+- **前台文案与格式统一（[index.html](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/index.html)、[site.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site.js)、[football-archives.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site/football-archives.js)、[football-xcr.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site/football-xcr.js)、[football-roster.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site/football-roster.js)、[football-p2.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site/football-p2.js)、[poster.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/poster.js)、[site-i18n.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-i18n.js)）**：
+  - 修复遗留术语与标点：`正在加载存档详情...` → `正在加载赛事详情...`，`正在加载资料下载库...` → `正在加载资料下载...`，`其他渠道说明` → `其他联系方式`，`事件标识说明` → `图例`，`暂无历届冠军档案` → `暂无历届冠军记录`；统一短空状态不加末尾句号，统一全站桌面/移动端搜索占位符。
+  - 统一中文语境括号为全角（如 `（点）`、`（乌龙）`、金靴/FMVP 队名括号、`（点 X:Y）`）；精简分享链接 Toast、草稿/定时预览条、外链默认文字、XCR 回归说明与空状态副说明；同步补齐 `社长` 至前后台 `isPresidiumRole` 判定逻辑。
+- **后台文案精简与冗余说明清理（[admin.html](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/admin.html)、[admin.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin.js)、[football-entities.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin/football-entities.js)、[football-competition.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin/football-competition.js)、[football-tools.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin/football-tools.js)、[cropper.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/cropper.js)、[editor.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/editor.js)）**：
+  - 清理侧边栏、标题、标签、按钮、占位符与确认弹窗中的多余括号、示例长说明、装饰性 Emoji 与 HTML 开发注释（如 `协会与系统（高级管理员）` → `协会与系统`，`资料下载库` → `资料下载`，回收站 `恢复选中 (0)` / `彻底删除选中 (0)` 统一为全角括号）。
+  - 精简批量导入球员/赛况、自动编排赛程、海报导出、回收站顶部横幅、首次登录唯一 ID 绑定、媒体统计与备份说明等文案，保持核心交互与按钮契约不变。
+- **版面细节优化（[common.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/common.css)、[admin.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/admin.css)）**：
+  - 优化空状态留白（单行标题无多余底部间距）、弹窗末尾表单组间距、后台 `.panel-header` 垂直节奏、`.trash-banner` 紧凑留白，以及 `.backup-grid` 两栏卡片等高底部对齐。
+- 静态资源缓存版本号统一更新为 `?v=20270102d`。
+
+---
+
 ## [v2.7.2] - 2027-01-02 · 修改与优化
 
 ### 移除全部榜单卡片上的「查看全部」「查看全部记录」提示

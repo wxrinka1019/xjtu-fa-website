@@ -781,7 +781,16 @@ assert.ok(providedCtxProps.has('modalBody') && providedCtxProps.has('modalFooter
   // 6) v2.7.2 所有榜单卡片移除「查看全部」「查看全部记录」提示
   assert.ok(!p2Code.includes('查看全部') && !sfCode.includes('lb-footer-link') && !cssCode.includes('.p2-board-more-cue') && !cssCode.includes('.p2-board-footer-cue'), '所有榜单应已移除「查看全部」「查看全部记录」提示');
 
-  console.log('=== ALL v2.7.2 STATIC & UI ASSERTIONS PASSED! ===');
+  // 7) v2.7.3 文案梳理、格式统一、冗余清理回归断言
+  const adminHtml = readWs('public/admin.html');
+  const ftToolsCode = readWs('public/js/admin/football-tools.js');
+  assert.ok(!siteJsCode.includes('存档详情') && !siteJsCode.includes('（外部链接）') && !siteJsCode.includes('（发到微信/QQ自动显示'), 'site.js 应已清理旧词「存档详情」与冗余括号提示');
+  assert.ok(!adminHtml.includes('协会与系统（高级管理员）'), 'admin.html 侧边栏分组不应再带冗余「（高级管理员）」');
+  assert.ok(!adminJs.includes('恢复选中 (0)') && !adminJs.includes('彻底删除选中 (0)') && !adminJs.includes('建议上传黑色文字图片'), 'admin.js 应已统一全角括号并删除多余提示');
+  assert.ok(siteJsCode.includes('社长|会长|主席') && adminJs.includes('社长|会长|主席'), '前后台 isPresidiumRole 均应包含「社长」');
+  assert.ok(!ftToolsCode.includes('比赛场地（每天每块场地') && !ftToolsCode.includes('结束日期（自动生成）') && !ftToolsCode.includes('双循环（主客对调）'), 'football-tools.js 应已精简自动编排冗余括号');
+
+  console.log('=== ALL v2.7.3 STATIC & UI ASSERTIONS PASSED! ===');
 })().catch((err) => {
   console.error('verify_v550 FAILED:', err);
   process.exit(1);

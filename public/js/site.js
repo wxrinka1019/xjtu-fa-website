@@ -805,10 +805,10 @@
   function isPresidiumRoleName(role) {
     const r = String(role || '').trim();
     if (!r) return false;
-    if (/副?部长|主任|干事|编辑|摄影|美工/.test(r) && !/(会长|主席|团长|秘书长|书记)/.test(r)) {
+    if (/副?部长|主任|干事|编辑|摄影|美工/.test(r) && !/(社长|会长|主席|团长|秘书长|书记)/.test(r)) {
       return false;
     }
-    return /(会长|主席|团长|秘书长|书记|顾问)/.test(r);
+    return /(社长|会长|主席|团长|秘书长|书记|顾问)/.test(r);
   }
 
   function normalizeLeadershipTermClient(t) {
@@ -870,7 +870,7 @@
   function renderLeaderMembersGrid(termObj, previewBucket) {
     const norm = normalizeLeadershipTermClient(Array.isArray(termObj) ? { members: termObj } : termObj);
     if (!norm.presidium.length && !norm.ministers.length) {
-      return '<p style="color:var(--text-muted);font-size:14px;margin:8px 0 0;">暂未录入该届成员名单。</p>';
+      return '<p style="color:var(--text-muted);font-size:14px;margin:8px 0 0;">暂未录入该届成员名单</p>';
     }
     return `
       <div class="leadership-sections-wrap">
@@ -1002,7 +1002,7 @@
             ${
               (s.contact_extra || '').trim()
                 ? `<div style="background:var(--bg-page);padding:14px 16px;border-radius:var(--radius-md);border:1px solid var(--border-color);">
-                    <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">其他渠道说明</div>
+                    <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">其他联系方式</div>
                     <div style="font-weight:600;color:var(--text-primary);">${escapeHtml(s.contact_extra.trim())}</div>
                   </div>`
                 : ''
@@ -1259,7 +1259,7 @@
       ${
         data.items.length
           ? `<div class="news-grid">${data.items.map(renderNewsCard).join('')}</div>`
-          : `<div class="card empty-state"><div class="empty-state-title">没有找到符合条件的新闻动态</div><p style="margin:0;font-size:13px;">请尝试切换分类或清空搜索词</p></div>`
+          : `<div class="card empty-state"><div class="empty-state-title">没有找到符合条件的新闻动态</div></div>`
       }
       ${renderPagination(data.page, data.pageSize, data.total, 'news')}
     `;
@@ -1275,8 +1275,8 @@
     const previewMode = Boolean(data.is_preview || !item.is_published);
     const ret = getStackReturnInfo() || { href: '#/news', label: '← 返回新闻动态列表' };
     const previewText = item.scheduled_publish_at
-      ? `定时发布预览模式（仅管理员可见，预约于 ${formatDate(item.scheduled_publish_at)} 上线）`
-      : '草稿预览模式（仅管理员可见，普通访客无法访问）';
+      ? `定时发布预览 · 预约于 ${formatDate(item.scheduled_publish_at)} 上线`
+      : '草稿预览 · 仅管理员可见';
 
     mainEl.innerHTML = `
       <div class="container detail-container">
@@ -1307,7 +1307,7 @@
       shareBtn.addEventListener('click', async () => {
         const shareUrl = `${window.location.origin}/share/news/${id}`;
         const ok = await copyText(shareUrl);
-        showToast(ok ? '已复制分享链接（发到微信/QQ自动显示新闻预览卡片）' : '复制失败，请手动复制浏览器地址栏', ok ? 'success' : 'warning');
+        showToast(ok ? '已复制分享链接' : '复制失败，请手动复制地址栏', ok ? 'success' : 'warning');
       });
     }
   }
@@ -1383,7 +1383,7 @@
       ${
         data.items.length
           ? `<div class="notice-list">${data.items.map(renderNoticeCard).join('')}</div>`
-          : `<div class="card empty-state"><div class="empty-state-title">没有找到符合条件的通知公告</div><p style="margin:0;font-size:13px;">请尝试切换分类或清空搜索词</p></div>`
+          : `<div class="card empty-state"><div class="empty-state-title">没有找到符合条件的通知公告</div></div>`
       }
       ${renderPagination(data.page, data.pageSize, data.total, 'notices')}
     `;
@@ -1400,8 +1400,8 @@
     const attachments = Array.isArray(n.attachments) ? n.attachments : [];
     const ret = getStackReturnInfo() || { href: '#/notices', label: '← 返回通知公告列表' };
     const previewText = n.scheduled_publish_at
-      ? `定时发布预览模式（仅管理员可见，预约于 ${formatDate(n.scheduled_publish_at)} 上线）`
-      : '草稿预览模式（仅管理员可见，普通访客无法访问）';
+      ? `定时发布预览 · 预约于 ${formatDate(n.scheduled_publish_at)} 上线`
+      : '草稿预览 · 仅管理员可见';
 
     mainEl.innerHTML = `
       <div class="container detail-container">
@@ -1454,7 +1454,7 @@
       shareBtn.addEventListener('click', async () => {
         const shareUrl = `${window.location.origin}/share/notices/${id}`;
         const ok = await copyText(shareUrl);
-        showToast(ok ? '已复制分享链接（发到微信/QQ自动显示公告预览卡片）' : '复制失败，请手动复制浏览器地址栏', ok ? 'success' : 'warning');
+        showToast(ok ? '已复制分享链接' : '复制失败，请手动复制地址栏', ok ? 'success' : 'warning');
       });
     }
   }
@@ -1494,7 +1494,7 @@
               <button type="submit" class="btn btn-primary btn-sm">筛选</button>
             </form>
           </div>
-          <div id="resourceListMount"><div class="loading-box">正在加载资料下载库...</div></div>
+          <div id="resourceListMount"><div class="loading-box">正在加载资料下载...</div></div>
         </div>
       `;
       const form = document.getElementById('resourceSearchForm');
@@ -1530,7 +1530,7 @@
       ${
         data.items.length
           ? `<div class="resource-grid">${data.items.map(renderResourceCard).join('')}</div>`
-          : `<div class="card empty-state"><div class="empty-state-title">暂无匹配的资料文件</div><p style="margin:0;font-size:13px;">请切换分类或调整搜索词</p></div>`
+          : `<div class="card empty-state"><div class="empty-state-title">暂无匹配的资料文件</div></div>`
       }
       ${renderPagination(data.page, data.pageSize, data.total, 'resources')}
     `;
@@ -1638,7 +1638,7 @@
       ${
         data.items.length
           ? `<div class="archive-vertical-list">${data.items.map(renderArchiveCard).join('')}</div>`
-          : `<div class="card empty-state"><div class="empty-state-title">暂无符合条件的赛事</div><p style="margin:0;font-size:13px;">请切换学年/类别或搜索其他关键词</p></div>`
+          : `<div class="card empty-state"><div class="empty-state-title">暂无符合条件的赛事</div></div>`
       }
       ${renderPagination(data.page, data.pageSize, data.total, 'archives')}
     `;
@@ -1647,7 +1647,7 @@
   async function renderArchiveDetail(id) {
     updateActiveNav('archives');
     await ensureSiteSettings();
-    mainEl.innerHTML = '<div class="loading-box">正在加载存档详情...</div>';
+    mainEl.innerHTML = '<div class="loading-box">正在加载赛事详情...</div>';
 
     const data = await apiFetch(`/api/public/archives/${id}`);
     const a = data.item;
@@ -1735,7 +1735,7 @@
                                 <div class="honor-medal-team" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                                   ${window.SiteFootball.renderJerseyBadge(gb.jersey_number, true)}
                                   <a href="#/players/${gb.player_id}" class="player-name-text">${escapeHtml(gb.player_name)}</a>${window.SiteFootball.renderPlayerRoleBadges({ isSpecial: gb.is_special_athlete })}
-                                  ${gb.team_name ? `<span style="font-size:12px;font-weight:600;">(${gb.team_id ? `<a href="#/teams/${gb.team_id}" class="team-name-text">${escapeHtml(gb.team_name)}</a>` : `<span class="team-name-text">${escapeHtml(gb.team_name)}</span>`})</span>` : ''}
+                                  ${gb.team_name ? `<span style="font-size:12px;font-weight:600;">（${gb.team_id ? `<a href="#/teams/${gb.team_id}" class="team-name-text">${escapeHtml(gb.team_name)}</a>` : `<span class="team-name-text">${escapeHtml(gb.team_name)}</span>`}）</span>` : ''}
                                 </div>
                               </div>`
                             : ''
@@ -1747,7 +1747,7 @@
                                 <div class="honor-medal-team" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                                   ${window.SiteFootball.renderJerseyBadge(fmvp.jersey_number, true)}
                                   <a href="#/players/${fmvp.player_id}" class="player-name-text">${escapeHtml(fmvp.player_name)}</a>${window.SiteFootball.renderPlayerRoleBadges({ isSpecial: fmvp.is_special_athlete })}
-                                  ${fmvp.team_name ? `<span style="font-size:12px;font-weight:600;">(${fmvp.team_id ? `<a href="#/teams/${fmvp.team_id}" class="team-name-text">${escapeHtml(fmvp.team_name)}</a>` : `<span class="team-name-text">${escapeHtml(fmvp.team_name)}</span>`})</span>` : ''}
+                                  ${fmvp.team_name ? `<span style="font-size:12px;font-weight:600;">（${fmvp.team_id ? `<a href="#/teams/${fmvp.team_id}" class="team-name-text">${escapeHtml(fmvp.team_name)}</a>` : `<span class="team-name-text">${escapeHtml(fmvp.team_name)}</span>`}）</span>` : ''}
                                 </div>
                               </div>`
                             : ''
@@ -1761,12 +1761,12 @@
             : ''
         }
 
-        <div class="prose">${a.content_html || '<p>暂无详细图文回顾。</p>'}</div>
+        <div class="prose">${a.content_html || '<p>暂无图文回顾</p>'}</div>
 
         ${
           a.external_media_url
             ? `<div class="archive-ext-media-box">
-                <div class="archive-ext-media-title">${escapeHtml(a.external_media_label || '查看全套高清原图 / 视频集锦（外部链接）')}</div>
+                <div class="archive-ext-media-title">${escapeHtml(a.external_media_label || '查看高清原图 / 视频集锦')}</div>
                 <a href="${escapeHtml(a.external_media_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-green btn-sm">前往查看 →</a>
               </div>`
             : ''
@@ -1828,7 +1828,7 @@
       shareBtn.addEventListener('click', async () => {
         const shareUrl = `${window.location.origin}/share/archives/${id}`;
         const ok = await copyText(shareUrl);
-        showToast(ok ? '已复制分享链接（发到微信/QQ自动显示赛事预览卡片）' : '复制失败，请手动复制地址栏', ok ? 'success' : 'warning');
+        showToast(ok ? '已复制分享链接' : '复制失败，请手动复制地址栏', ok ? 'success' : 'warning');
       });
     }
   }
@@ -1940,13 +1940,13 @@
       <div class="page-banner">
         <div class="container">
           <h1>全站检索结果</h1>
-          <p>${keyword ? `关键词「${escapeHtml(keyword)}」共找到 ${totalCount} 条相关记录` : '请输入关键词搜索新闻、公告、赛事、球队、球员与资料'}</p>
+          <p>${keyword ? `「${escapeHtml(keyword)}」共找到 ${totalCount} 条结果` : '请输入关键词搜索全站内容'}</p>
         </div>
       </div>
 
       <div class="container">
         <form class="filter-toolbar" id="pageGlobalSearchForm">
-          <input type="search" class="form-input" id="pageGlobalSearchInput" value="${escapeHtml(keyword)}" placeholder="输入关键词搜索新闻、公告、赛事、球队、球员与资料..." style="flex:1;min-width:200px;">
+          <input type="search" class="form-input" id="pageGlobalSearchInput" value="${escapeHtml(keyword)}" placeholder="搜索新闻、公告、赛事、球队、球员与资料..." style="flex:1;min-width:200px;">
           <button type="submit" class="btn btn-primary">重新搜索</button>
         </form>
 
@@ -1954,7 +1954,7 @@
           !keyword
             ? '<div class="card empty-state"><div class="empty-state-title">请输入关键词开始搜索</div></div>'
             : totalCount === 0
-            ? '<div class="card empty-state"><div class="empty-state-title">未找到相关内容</div><p style="margin:0;font-size:13px;">建议尝试更简短的关键词，如“交大杯”“书院”“裁判”</p></div>'
+            ? '<div class="card empty-state"><div class="empty-state-title">未找到相关内容</div></div>'
             : `
               ${
                 newsList.length
@@ -2070,7 +2070,7 @@
       const socialUnconf = e.target.closest('[data-social-unconfigured]');
       if (socialUnconf) {
         const plat = socialUnconf.getAttribute('data-social-unconfigured');
-        showToast(`暂未配置${plat}官方账号链接，请管理员在后台「协会与站点设置」中添加`, 'info', 3500);
+        showToast(`暂未配置${plat}主页链接`, 'info', 3500);
       }
     });
   }

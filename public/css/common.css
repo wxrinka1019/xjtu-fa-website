@@ -525,7 +525,7 @@ textarea {
 /* 空状态 */
 .empty-state {
   text-align: center;
-  padding: 48px 20px;
+  padding: 36px 20px;
   color: var(--text-muted);
 }
 .empty-state-icon {
@@ -538,6 +538,9 @@ textarea {
   font-weight: 600;
   color: var(--text-secondary);
   margin: 0 0 6px;
+}
+.empty-state-title:last-child {
+  margin-bottom: 0;
 }
 
 /* 富文本正文统一排版 */
@@ -736,6 +739,10 @@ textarea {
   padding: 20px;
   overflow-y: auto;
   flex: 1;
+}
+
+.modal-body > .form-group:last-child {
+  margin-bottom: 0;
 }
 
 .modal-footer {

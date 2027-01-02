@@ -97,14 +97,14 @@
             ? `<div class="form-group">
                 <label class="checkbox-inline">
                   <input type="checkbox" id="posterShowScorersChk" ${defaultShowScorers ? 'checked' : ''}>
-                  <span>显示进球球员明细（场次较多时建议仅在单日赛果图开启）</span>
+                  <span>显示进球球员明细</span>
                 </label>
               </div>`
             : ''
         }
 
         <div id="posterScopeHint" style="padding:9px 12px;border-radius:var(--radius-sm);background:#f8fbff;border:1px solid #d4e3f8;font-size:13px;color:var(--xjtu-blue-dark);">
-          将生成全部 ${baseList.length} 场${kindLabel}的高清长图（PNG 格式，支持预览与下载）。
+          共 ${baseList.length} 场${kindLabel}，将生成 PNG 长图
         </div>
       `,
       footerHtml: `
@@ -129,12 +129,12 @@
       if (scope === 'day' && dateSel) {
         const picked = dateEntries.find((d) => d.dateStr === dateSel.value);
         const cnt = picked ? picked.count : 0;
-        if (hintEl) hintEl.textContent = `将生成 ${dateSel.value} 当日 ${cnt} 场${kindLabel}的高清 PNG 图片。`;
+        if (hintEl) hintEl.textContent = `${dateSel.value} 共 ${cnt} 场${kindLabel}，将生成 PNG 图片`;
         if (isResults && scorersChk && !scorersChk.dataset.touched) {
           scorersChk.checked = true;
         }
       } else if (hintEl) {
-        hintEl.textContent = `将生成全部 ${baseList.length} 场${kindLabel}的高清长图（PNG 格式，支持预览与下载）。`;
+        hintEl.textContent = `共 ${baseList.length} 场${kindLabel}，将生成 PNG 长图`;
       }
     };
 
@@ -267,7 +267,7 @@
             <label class="form-label" for="asFormat">赛制</label>
             <select class="form-select" id="asFormat">
               <option value="single">单循环</option>
-              <option value="double">双循环（主客对调）</option>
+              <option value="double">双循环</option>
             </select>
           </div>
           <div class="form-group">
@@ -286,7 +286,7 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">比赛场地（每天每块场地 1 场，每支队伍尽量平分各场地）</label>
+          <label class="form-label">比赛场地</label>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
             ${presetVenues
               .map((pv) => `<button type="button" class="btn btn-outline btn-sm" data-as-preset-venue="${escapeHtml(pv)}">+ ${escapeHtml(pv)}</button>`)
@@ -305,7 +305,7 @@
             <input type="date" class="form-input" id="asStartDate" value="${escapeHtml(defaultStartDate)}">
           </div>
           <div class="form-group">
-            <label class="form-label" for="asEndDateAuto">结束日期（自动生成）</label>
+            <label class="form-label" for="asEndDateAuto">结束日期</label>
             <input type="text" class="form-input as-readonly-input" id="asEndDateAuto" readonly value="" placeholder="点击「生成赛程」后自动计算">
           </div>
         </div>
@@ -356,7 +356,7 @@
       const box = document.getElementById('asVenueChips');
       if (!box) return;
       if (!selectedVenues.length) {
-        box.innerHTML = '<span style="font-size:12.5px;color:var(--text-muted);">未添加场地（每日最多排 1 场且场地留空）</span>';
+        box.innerHTML = '<span style="font-size:12.5px;color:var(--text-muted);">未添加场地</span>';
         return;
       }
       box.innerHTML = selectedVenues
@@ -824,13 +824,13 @@
         <div style="padding:14px;background:#f8fbff;border:1px solid #cbdcf5;border-radius:var(--radius-md);margin-bottom:16px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
             <div style="font-weight:800;font-size:14px;color:var(--xjtu-blue-dark);">+ 录入赛况</div>
-            <button type="button" class="btn btn-green btn-sm" id="evToggleBatchBtn" style="padding:3px 10px;font-size:12.5px;">⚡ 批量粘贴赛况</button>
+            <button type="button" class="btn btn-green btn-sm" id="evToggleBatchBtn" style="padding:3px 10px;font-size:12.5px;">批量粘贴赛况</button>
           </div>
 
           <div id="evBatchBox" class="bi-inline-box hidden">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <strong style="font-size:13px;color:var(--xjtu-blue-dark);">足球中国赛况快捷粘贴导入</strong>
-              <button type="button" class="btn btn-outline btn-sm" id="evCopyPromptBtn" style="padding:2px 9px;font-size:12px;">📋 复制 AI 识图提示词</button>
+              <button type="button" class="btn btn-outline btn-sm" id="evCopyPromptBtn" style="padding:2px 9px;font-size:12px;">复制 AI 识图提示词</button>
             </div>
             <textarea class="form-textarea bi-textarea" id="evBatchText" rows="6" placeholder="每行一条事件，例如：&#10;主 24 进 19 # 杨泽&#10;客 14 进 10 # MOHAMED TERENAH SHEK&#10;客 23 黄 官员:主教练 DMITRII ADAMOV&#10;客 42 换 3上 44下 # SOHEIL KESHMIRI / GALSTYAN RUBEN&#10;客 69 双黄 17 # RAKHIMBERDIEV AKBAR"></textarea>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;">
@@ -842,8 +842,8 @@
                 <input type="checkbox" id="evBatchAutoCreate" checked> 自动为未注册球员建档
               </label>
               <div style="margin-left:auto;display:flex;gap:6px;">
-                <button type="button" class="btn btn-outline btn-sm" id="evBatchPreviewBtn">🔍 解析预览</button>
-                <button type="button" class="btn btn-primary btn-sm" id="evBatchCommitBtn" disabled>✅ 确认写入</button>
+                <button type="button" class="btn btn-outline btn-sm" id="evBatchPreviewBtn">解析预览</button>
+                <button type="button" class="btn btn-primary btn-sm" id="evBatchCommitBtn" disabled>确认写入</button>
               </div>
             </div>
             <div id="evBatchPreviewMount" style="margin-top:8px;"></div>
@@ -853,8 +853,8 @@
             <div class="form-group">
               <label class="form-label" for="evTeam">所属球队 *</label>
               <select class="form-select" id="evTeam">
-                <option value="${match.home_team_id}">主队（左）：${escapeHtml(match.home_team_name)}</option>
-                <option value="${match.away_team_id}">客队（右）：${escapeHtml(match.away_team_name)}</option>
+                <option value="${match.home_team_id}">主队：${escapeHtml(match.home_team_name)}</option>
+                <option value="${match.away_team_id}">客队：${escapeHtml(match.away_team_name)}</option>
               </select>
             </div>
             <div class="form-group">
@@ -898,7 +898,7 @@
           </div>
 
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <input type="text" class="form-input" id="evNote" placeholder="备注（如 任意球直接破门）" style="flex:1;min-width:180px;">
+            <input type="text" class="form-input" id="evNote" placeholder="备注" style="flex:1;min-width:180px;">
             <button type="button" class="btn btn-primary btn-sm" id="evSubmitBtn">+ 添加事件</button>
           </div>
         </div>
@@ -1360,12 +1360,12 @@
       bodyHtml: `
         <div class="bi-toolbar">
           <div style="font-size:13px;color:var(--text-secondary);">
-            完美适配 <strong>足球中国 App</strong>「信息页 + 赛况长截图」识图文本，支持一次粘贴多场比赛（用 <code>---</code> 分隔）。
+            支持粘贴 <strong>足球中国 App</strong> 识图文本，多场比赛以 <code>---</code> 分隔。
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" id="biCopyPromptBtn">📋 复制 AI 识图提示词</button>
-            <button type="button" class="btn btn-outline btn-sm" id="biFillTemplateBtn">📄 填入标准模板</button>
-            <button type="button" class="btn btn-outline btn-sm" id="biFillSampleBtn">填入实测示例</button>
+            <button type="button" class="btn btn-primary btn-sm" id="biCopyPromptBtn">复制 AI 识图提示词</button>
+            <button type="button" class="btn btn-outline btn-sm" id="biFillTemplateBtn">填入标准模板</button>
+            <button type="button" class="btn btn-outline btn-sm" id="biFillSampleBtn">填入示例</button>
             <button type="button" class="btn btn-ghost btn-sm" id="biClearBtn">清空</button>
           </div>
         </div>
@@ -1378,7 +1378,7 @@
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" for="biDupMode">已有同场次时</label>
             <select class="form-select" id="biDupMode">
-              <option value="update">更新场次信息（推荐）</option>
+              <option value="update">更新场次信息</option>
               <option value="skip">跳过已存在场次</option>
               <option value="create">始终新增场次</option>
             </select>
@@ -1386,7 +1386,7 @@
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" for="biEvMode">赛况写入策略</label>
             <select class="form-select" id="biEvMode">
-              <option value="replace">替换该场原有赛况（推荐）</option>
+              <option value="replace">替换该场原有赛况</option>
               <option value="append">追加到现有赛况之后</option>
             </select>
           </div>
@@ -1404,8 +1404,8 @@
       `,
       footerHtml: `
         <button type="button" class="btn btn-outline" id="biCancelBtn">取消</button>
-        <button type="button" class="btn btn-outline" id="biPreviewBtn">🔍 解析并预览校验</button>
-        <button type="button" class="btn btn-primary" id="biConfirmBtn" disabled>✅ 确认批量导入</button>
+        <button type="button" class="btn btn-outline" id="biPreviewBtn">解析并预览校验</button>
+        <button type="button" class="btn btn-primary" id="biConfirmBtn" disabled>确认批量导入</button>
       `,
     });
 
@@ -1420,7 +1420,7 @@
     const invalidatePreview = () => {
       previewPassed = false;
       confirmBtn.disabled = true;
-      confirmBtn.textContent = '✅ 确认批量导入';
+      confirmBtn.textContent = '确认批量导入';
     };
 
     rawTextEl.addEventListener('input', invalidatePreview);
@@ -1432,7 +1432,7 @@
     document.getElementById('biCopyPromptBtn').addEventListener('click', async () => {
       const ok = await copyText(ZUQIU_CHINA_AI_PROMPT);
       showToast(
-        ok ? '已复制足球中国 AI 识图提示词！把截图和提示词一起发给 AI 即可生成标准导入文本' : '复制失败，请手动复制',
+        ok ? '已复制 AI 识图提示词' : '复制失败，请手动复制',
         ok ? 'success' : 'warning'
       );
     });
@@ -1440,13 +1440,13 @@
     document.getElementById('biFillTemplateBtn').addEventListener('click', () => {
       rawTextEl.value = ZUQIU_CHINA_TEMPLATE_TEXT;
       invalidatePreview();
-      showToast('已填入最新标准模板（含主教练/领队官员与两黄变一红规范）', 'info');
+      showToast('已填入标准模板', 'info');
     });
 
     document.getElementById('biFillSampleBtn').addEventListener('click', () => {
       rawTextEl.value = ZUQIU_CHINA_SAMPLE_TEXT;
       invalidatePreview();
-      showToast('已填入足球中国实测示例文本，可点击「解析并预览校验」查看识别效果', 'info');
+      showToast('已填入示例文本', 'info');
     });
 
     document.getElementById('biClearBtn').addEventListener('click', () => {
@@ -1482,7 +1482,7 @@
         const newOffsHtml = newOffs.length
           ? `
             <details class="bi-new-players-box" style="border-color:#93c5fd;background:#eff6ff;">
-              <summary style="color:#1e40af;">将自动加入到本届参赛球队的球队官员（${newOffs.length} 名，点击核对）</summary>
+              <summary style="color:#1e40af;">自动加入球队官员（${newOffs.length} 名）</summary>
               <div class="bi-new-players-grid">
                 ${newOffs
                   .map(
@@ -1498,7 +1498,7 @@
         const newPlsHtml = newPls.length
           ? `
             <details class="bi-new-players-box">
-              <summary>将自动建档并加入本届名单的新球员（${newPls.length} 名，点击核对）</summary>
+              <summary>自动建档新球员（${newPls.length} 名）</summary>
               <div class="bi-new-players-grid">
                 ${newPls
                   .map(
@@ -1517,8 +1517,8 @@
             const hasWarn = it.warnings && it.warnings.length > 0;
             const scoreStr =
               it.status === 'completed'
-                ? `${it.home_score ?? 0} : ${it.away_score ?? 0}${it.home_penalty_score !== null && it.away_penalty_score !== null ? ` (点 ${it.home_penalty_score}:${it.away_penalty_score})` : ''}`
-                : 'VS（未开始）';
+                ? `${it.home_score ?? 0} : ${it.away_score ?? 0}${it.home_penalty_score !== null && it.away_penalty_score !== null ? `（点 ${it.home_penalty_score}:${it.away_penalty_score}）` : ''}`
+                : 'VS';
             const checkBadge =
               it.score_check === 'ok'
                 ? '<span class="badge badge-green">进球校验一致</span>'
@@ -1580,7 +1580,7 @@
         previewPassed = res.error_matches === 0 && res.matches_total > 0;
         confirmBtn.disabled = !previewPassed;
         confirmBtn.textContent = previewPassed
-          ? `✅ 确认导入（${res.matches_total} 场 · ${res.events_total} 条赛况）`
+          ? `确认导入（${res.matches_total} 场 · ${res.events_total} 条赛况）`
           : '请先修正标红错误';
       } catch (err) {
         invalidatePreview();
@@ -1609,7 +1609,7 @@
         if (typeof onImported === 'function') onImported();
       } catch (err) {
         confirmBtn.disabled = false;
-        confirmBtn.textContent = '✅ 确认批量导入';
+        confirmBtn.textContent = '确认批量导入';
         showToast(err.message || '批量导入失败', 'error');
       }
     });

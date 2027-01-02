@@ -621,7 +621,7 @@
             <td colspan="5">
               <span class="xcr-rev-badge">${isEn ? 'Seasonal Reversion' : '跨学年换血回归'}</span>
               <span>${escapeHtml(item.from_season)} → ${escapeHtml(item.to_season)}</span>
-              <span class="xcr-rev-note">${isEn ? 'Retain 75% toward 1200' : '保留 75%（向基准分 1200 回归 25%）'}</span>
+              <span class="xcr-rev-note">${isEn ? 'Retain 75% toward 1200' : '跨学年保留 75%'}</span>
             </td>
             <td><span class="xcr-delta-chip ${dCls}">${formatSigned(dNum, 2)}</span></td>
             <td class="standings-pts">${Number(item.rating_after || 1200).toFixed(2)}</td>
@@ -668,7 +668,7 @@
           <td style="white-space:nowrap;">
             <span class="xcr-outcome-pill ${om.cls}">${isEn ? om.en : om.zh}</span>
             <strong style="margin-left:4px;">${escapeHtml(item.score_text)}</strong>
-            ${item.penalty_text ? `<span style="font-size:11.5px;color:var(--text-muted);margin-left:2px;">(${isEn ? 'P ' : '点 '}${escapeHtml(item.penalty_text)})</span>` : ''}
+            ${item.penalty_text ? `<span style="font-size:11.5px;color:var(--text-muted);margin-left:2px;">${isEn ? `(P ${escapeHtml(item.penalty_text)})` : `（点 ${escapeHtml(item.penalty_text)}）`}</span>` : ''}
           </td>
           <td style="white-space:nowrap;font-size:12.5px;">${item.importance_weight} × ${Number(item.gd_multiplier || 1).toFixed(2)}</td>
           <td style="white-space:nowrap;font-size:12.5px;">${(Number(item.expected_score || 0.5) * 100).toFixed(1)}%</td>
@@ -753,7 +753,7 @@
                               </div>`
                             : ''
                         }`
-                      : '<p style="margin:0;color:var(--text-muted);font-size:14px;">该书院队暂无已计分的正式完赛记录（当前保持初始基准分 1200.00）</p>'
+                      : '<p style="margin:0;color:var(--text-muted);font-size:14px;">暂无已计分的完赛记录</p>'
                   }
                 </div>
 

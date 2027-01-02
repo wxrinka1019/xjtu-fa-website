@@ -218,7 +218,7 @@
         </div>
 
         <article class="detail-card" style="margin-bottom:20px;">
-          <h2 style="margin:0 0 14px;font-size:19px;color:var(--xjtu-blue-dark);">历史成绩（共 ${historyResults.length} 届）</h2>
+          <h2 style="margin:0 0 14px;font-size:19px;color:var(--xjtu-blue-dark);">历史成绩（${historyResults.length} 届）</h2>
           ${
             historyResults.length
               ? `<div class="team-history-list">
@@ -313,7 +313,7 @@
         const url = `${global.location.origin}/share/teams/${t.id}`;
         try {
           await navigator.clipboard.writeText(url);
-          showToast('分享链接已复制，可直接发送至微信或 QQ', 'success');
+          showToast('已复制分享链接', 'success');
         } catch (_) {
           window.prompt('复制以下链接分享：', url);
         }
@@ -712,16 +712,16 @@
         </div>
 
         <article class="detail-card" style="margin-bottom:20px;">
-          <h2 style="margin:0 0 14px;font-size:19px;color:var(--xjtu-blue-dark);">荣誉记录（共 ${st.honors_count || 0} 项）</h2>
+          <h2 style="margin:0 0 14px;font-size:19px;color:var(--xjtu-blue-dark);">荣誉记录（${st.honors_count || 0}）</h2>
           ${
             allHonors.length
               ? `<div class="player-honors-split">
                   <div class="player-honor-group">
-                    <div class="player-honor-group-title">团队荣誉（共 ${teamHonors.length} 项）</div>
+                    <div class="player-honor-group-title">团队荣誉（${teamHonors.length}）</div>
                     ${teamHonors.length ? renderHonorPills(teamHonors, 'badge-gold') : '<div class="player-honor-empty">暂无团队荣誉</div>'}
                   </div>
                   <div class="player-honor-group">
-                    <div class="player-honor-group-title">个人荣誉（共 ${personalHonors.length} 项）</div>
+                    <div class="player-honor-group-title">个人荣誉（${personalHonors.length}）</div>
                     ${personalHonors.length ? renderHonorPills(personalHonors, 'badge-blue') : '<div class="player-honor-empty">暂无个人荣誉</div>'}
                   </div>
                 </div>`
@@ -761,7 +761,7 @@
                                 ${gm.match_time ? `<span style="font-size:12px;color:var(--text-muted);">${escapeHtml(gm.match_time)}</span>` : ''}
                               </div>
                               <div class="player-goal-match-right">
-                                <span style="font-size:12px;color:var(--text-muted);">${(gm.goal_details || []).map((d) => `${escapeHtml(d.minute_label)}${d.is_penalty ? '(点)' : ''}`).join('、')}</span>
+                                <span style="font-size:12px;color:var(--text-muted);">${(gm.goal_details || []).map((d) => `${escapeHtml(d.minute_label)}${d.is_penalty ? '（点）' : ''}`).join('、')}</span>
                                 <span class="badge badge-green">${gm.goals_count || 0}/${gm.penalty_count || 0}</span>
                               </div>
                             </a>
@@ -921,7 +921,7 @@
       .join('');
     return (
       groupsHtml ||
-      '<div class="card empty-state"><div class="empty-state-title">该条件下暂无比赛安排</div><p style="margin:0;font-size:13px;">可切换月份、场地或查看「全部月份」</p></div>'
+      '<div class="card empty-state"><div class="empty-state-title">该条件下暂无比赛安排</div></div>'
     );
   }
 
@@ -1389,7 +1389,7 @@
         const url = `${global.location.origin}/share/referees/${r.id}`;
         try {
           await navigator.clipboard.writeText(url);
-          showToast('分享链接已复制，可直接发送至微信或 QQ', 'success');
+          showToast('已复制分享链接', 'success');
         } catch (_) {
           window.prompt('复制以下链接分享：', url);
         }

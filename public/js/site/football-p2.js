@@ -181,7 +181,7 @@
 
   /* ==================== 1. 历史纪录主页（#/records） ==================== */
   async function renderRecordsPage(mainEl, eventType = '全部', activeTab = 'champions') {
-    mainEl.innerHTML = '<div class="loading-box">正在汇总交大足协历史纪录...</div>';
+    mainEl.innerHTML = '<div class="loading-box">正在加载历史纪录...</div>';
     const data = await apiFetch(`/api/public/records?event_type=${encodeURIComponent(eventType || '全部')}`);
     const types = ['全部', ...(Array.isArray(data.event_types) ? data.event_types : [])];
     const tab = ['champions', 'players', 'teams'].includes(activeTab) ? activeTab : 'champions';
@@ -226,7 +226,7 @@
                     )
                     .join('')}
                 </div>`
-              : '<div class="empty-state" style="padding:24px;">暂无历届冠军档案</div>'
+              : '<div class="empty-state" style="padding:24px;">暂无历届冠军记录</div>'
           }
         </div>
       `;

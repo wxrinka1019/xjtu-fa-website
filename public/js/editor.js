@@ -33,7 +33,7 @@
       { label: '居中', action: 'align', val: 'center', title: '段落居中对齐' },
       { label: '右对齐', action: 'align', val: 'right', title: '段落右对齐' },
       { label: '两端对齐', action: 'align', val: 'justify', title: '段落两端对齐' },
-      { label: '首行缩进', action: 'indentFirst', title: '切换选中段落首行缩进 2 字符（可多选段落）' },
+      { label: '首行缩进', action: 'indentFirst', title: '首行缩进 2 字符' },
       { sep: true },
       { label: '无序列表', cmd: 'insertUnorderedList', title: '插入无序列表' },
       { label: '有序列表', cmd: 'insertOrderedList', title: '插入有序列表' },
@@ -41,7 +41,7 @@
       { label: '分割线', cmd: 'insertHorizontalRule', title: '插入水平分割线' },
       { sep: true },
       { label: '插入链接', action: 'link', title: '插入超链接' },
-      { label: '插入图片', action: 'image', title: '上传本地图片（自动压缩节省空间）' },
+      { label: '插入图片', action: 'image', title: '上传并插入图片' },
       { sep: true },
       { label: '清除格式', action: 'clearFormat', title: '清除选中文字的多余格式、对齐与缩进' },
     ];
@@ -194,7 +194,7 @@
       btn.addEventListener('click', () => {
         restoreSelection();
         if (item.action === 'link') {
-          const url = window.prompt('请输入链接地址（需以 https:// 或 http:// 开头）：', 'https://');
+          const url = window.prompt('请输入链接地址：', 'https://');
           if (!url) return;
           const trimmed = url.trim();
           if (!/^https?:\/\//i.test(trimmed)) {

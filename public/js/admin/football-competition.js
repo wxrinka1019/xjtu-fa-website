@@ -142,7 +142,7 @@
           const totalGrpMatches = grouped.groupSections.reduce((sum, g) => sum + g.matches.length, 0);
           matchGroupsHtml += `
             <div style="margin-bottom:20px;">
-              <div style="padding:10px 16px;background:#eef5fc;border-bottom:1px solid var(--border-color);font-size:15px;font-weight:800;color:var(--xjtu-blue-dark);">小组赛（共 ${totalGrpMatches} 场）</div>
+              <div style="padding:10px 16px;background:#eef5fc;border-bottom:1px solid var(--border-color);font-size:15px;font-weight:800;color:var(--xjtu-blue-dark);">小组赛（${totalGrpMatches} 场）</div>
               ${grouped.groupSections
                 .map(
                   (gs) => `
@@ -204,7 +204,7 @@
             <h2 class="panel-title">赛程（${matches.length} 场）</h2>
             <div class="toolbar-inline">
               <button type="button" class="btn btn-outline btn-sm" id="autoScheduleMatchesBtn">自动编排小组赛程</button>
-              <button type="button" class="btn btn-green btn-sm" id="batchImportMatchesBtn">⚡ 批量快捷导入</button>
+              <button type="button" class="btn btn-green btn-sm" id="batchImportMatchesBtn">批量快捷导入</button>
               <button type="button" class="btn btn-primary btn-sm" id="addMatchBtn">+ 新增比赛</button>
             </div>
           </div>
@@ -212,7 +212,7 @@
             <span class="match-tools-label">一键生成 / 导出：</span>
             <button type="button" class="btn btn-outline btn-sm" id="genSchedulePosterBtn" ${matches.length ? '' : 'disabled'}>一键生成赛程图</button>
             <button type="button" class="btn btn-outline btn-sm" id="genResultsPosterBtn" ${completedMatchesCount ? '' : 'disabled'}>一键生成赛果图</button>
-            <button type="button" class="btn btn-green btn-sm" id="exportResultsXlsxBtn" ${completedMatchesCount ? '' : 'disabled'}>一键导出赛果 (.xlsx)</button>
+            <button type="button" class="btn btn-green btn-sm" id="exportResultsXlsxBtn" ${completedMatchesCount ? '' : 'disabled'}>一键导出赛果</button>
           </div>
           ${matchGroupsHtml}
         </div>
@@ -585,7 +585,7 @@
 
       function buildMatchSelectOpts(selectedMatchId) {
         return (
-          '<option value="">— 不绑定比赛（使用下方手动占位/球队）—</option>' +
+          '<option value="">不绑定比赛</option>' +
           koMatchesOrdered
             .map((m) => {
               const isKo = m.stage === '淘汰赛' || /(淘汰|决赛|半决|1\/[248]|季军|三四名|胜者组|败者组)/.test(m.round_name || '');
@@ -625,14 +625,14 @@
             </div>
             <div data-ko-manual="${slot.id}" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;${hasMatch ? 'opacity:0.45;pointer-events:none;' : ''}">
               <select class="form-select" data-ko-home-team="${slot.id}" style="font-size:12px;">
-                ${buildEnrolledTeamOpts(val.home_team_id, '上方球队（可选）')}
+                ${buildEnrolledTeamOpts(val.home_team_id, '上方球队')}
               </select>
               <select class="form-select" data-ko-away-team="${slot.id}" style="font-size:12px;">
-                ${buildEnrolledTeamOpts(val.away_team_id, '下方球队（可选）')}
+                ${buildEnrolledTeamOpts(val.away_team_id, '下方球队')}
               </select>
-              <input type="text" class="form-input" data-ko-home-lbl="${slot.id}" value="${escapeHtml(val.home_label || '')}" placeholder="上方占位文字（如 A组第1）" style="font-size:12px;padding:6px 8px;">
-              <input type="text" class="form-input" data-ko-away-lbl="${slot.id}" value="${escapeHtml(val.away_label || '')}" placeholder="下方占位文字（如 B组第2）" style="font-size:12px;padding:6px 8px;">
-              <input type="text" class="form-input" data-ko-time="${slot.id}" value="${escapeHtml(val.time_label || '')}" placeholder="时间备注（可选，如 05-20 16:00）" style="grid-column:1/-1;font-size:12px;padding:6px 8px;">
+              <input type="text" class="form-input" data-ko-home-lbl="${slot.id}" value="${escapeHtml(val.home_label || '')}" placeholder="上方占位，如 A组第1" style="font-size:12px;padding:6px 8px;">
+              <input type="text" class="form-input" data-ko-away-lbl="${slot.id}" value="${escapeHtml(val.away_label || '')}" placeholder="下方占位，如 B组第2" style="font-size:12px;padding:6px 8px;">
+              <input type="text" class="form-input" data-ko-time="${slot.id}" value="${escapeHtml(val.time_label || '')}" placeholder="时间备注，如 05-20 16:00" style="grid-column:1/-1;font-size:12px;padding:6px 8px;">
             </div>
           </div>
         `;
@@ -1071,7 +1071,7 @@
             <input type="search" class="form-input" id="batchTeamSearch" placeholder="搜索队名..." style="width:170px;">
           </div>
           <label class="checkbox-inline" style="font-size:13.5px;">
-            <input type="checkbox" id="batchTeamSelectAll"> 全选当前显示（可选 ${candidates.length} 队）
+            <input type="checkbox" id="batchTeamSelectAll"> 全选当前显示（${candidates.length}）
           </label>
         </div>
 
@@ -1136,7 +1136,7 @@
                 <strong style="font-size:14px;color:var(--xjtu-blue-dark);">${escapeHtml(t.name)}</strong>
                 <span class="badge ${t.category === '书院足球队' ? 'badge-blue' : 'badge-green'}">${escapeHtml(t.category)}</span>
               </label>
-              <input type="text" class="form-input" data-bt-grp="${tid}" value="${escapeHtml(grpVal)}" placeholder="分组（如 A组）" style="width:130px;padding:5px 8px;font-size:13px;">
+              <input type="text" class="form-input" data-bt-grp="${tid}" value="${escapeHtml(grpVal)}" placeholder="分组，如 A组" style="width:130px;padding:5px 8px;font-size:13px;">
             </div>
           `;
         })
@@ -1269,7 +1269,7 @@
         <div style="padding:10px 12px;background:#f8fbff;border:1px solid #cbdcf5;border-radius:var(--radius-sm);margin-bottom:12px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span style="font-size:13px;font-weight:700;color:var(--xjtu-blue-dark);">统一分配至分组：</span>
-            <input type="text" class="form-input" id="bgTargetGroupInput" placeholder="如 A组 / B组（留空则清空分组）" style="width:190px;padding:5px 9px;">
+            <input type="text" class="form-input" id="bgTargetGroupInput" placeholder="如 A组 / B组，留空清空" style="width:190px;padding:5px 9px;">
             ${['A组', 'B组', 'C组', 'D组', 'E组', 'F组', 'G组', 'H组']
               .map((g) => `<button type="button" class="btn btn-outline btn-sm" data-bg-preset="${g}" style="padding:3px 8px;">${g}</button>`)
               .join('')}
@@ -1456,7 +1456,7 @@
 
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label" for="offContact">联系方式</label>
-          <input type="text" class="form-input" id="offContact" value="${escapeHtml(existing ? existing.contact : '')}" placeholder="手机号 / 微信号（将写入导出秩序册）">
+          <input type="text" class="form-input" id="offContact" value="${escapeHtml(existing ? existing.contact : '')}" placeholder="手机号 / 微信号">
         </div>
       `,
       footerHtml: `
@@ -1522,7 +1522,7 @@
       bodyHtml: `
         <div class="form-group">
           <label class="form-label" for="editTeamGroupInput">小组名称</label>
-          <input type="text" class="form-input" id="editTeamGroupInput" value="${escapeHtml(teamObj.group_name || '')}" placeholder="如：A组、B组（留空表示未分组）">
+          <input type="text" class="form-input" id="editTeamGroupInput" value="${escapeHtml(teamObj.group_name || '')}" placeholder="如：A组、B组，留空未分组">
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
           ${['A组', 'B组', 'C组', 'D组', 'E组', 'F组', 'G组', 'H组']
@@ -1576,7 +1576,7 @@
       bodyHtml: `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
           <label class="checkbox-inline" style="font-size:13.5px;">
-            <input type="checkbox" id="batchSelectAllChk"> 全选当前显示（可添加 ${candidates.length} 名现役球员）
+            <input type="checkbox" id="batchSelectAllChk"> 全选当前显示（${candidates.length}）
           </label>
           <input type="search" class="form-input" id="batchPlayerSearch" placeholder="按姓名/学号/班级筛选..." style="width:210px;">
         </div>
@@ -1988,11 +1988,11 @@
           <div class="form-row-2">
             <div class="form-group">
               <label class="form-label" for="mtHomePen">主队点球大战</label>
-              <input type="number" min="0" class="form-input" id="mtHomePen" value="${existing && existing.home_penalty_score !== null ? existing.home_penalty_score : ''}" placeholder="无点球大战留空">
+              <input type="number" min="0" class="form-input" id="mtHomePen" value="${existing && existing.home_penalty_score !== null ? existing.home_penalty_score : ''}" placeholder="无则留空">
             </div>
             <div class="form-group">
               <label class="form-label" for="mtAwayPen">客队点球大战</label>
-              <input type="number" min="0" class="form-input" id="mtAwayPen" value="${existing && existing.away_penalty_score !== null ? existing.away_penalty_score : ''}" placeholder="无点球大战留空">
+              <input type="number" min="0" class="form-input" id="mtAwayPen" value="${existing && existing.away_penalty_score !== null ? existing.away_penalty_score : ''}" placeholder="无则留空">
             </div>
           </div>
         </div>
@@ -2030,12 +2030,12 @@
 
         <div class="form-group">
           <label class="form-label" for="mtReplayUrl">比赛回放链接</label>
-          <input type="url" class="form-input" id="mtReplayUrl" value="${escapeHtml(existing && existing.replay_url ? existing.replay_url : '')}" placeholder="https://...（可选，已完赛详情页显示观看回放按钮）">
+          <input type="url" class="form-input" id="mtReplayUrl" value="${escapeHtml(existing && existing.replay_url ? existing.replay_url : '')}" placeholder="https://...">
         </div>
 
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label" for="mtNotes">备注</label>
-          <input type="text" class="form-input" id="mtNotes" value="${escapeHtml(existing ? existing.notes : '')}" placeholder="可选">
+          <input type="text" class="form-input" id="mtNotes" value="${escapeHtml(existing ? existing.notes : '')}" placeholder="备注">
         </div>
       `,
       footerHtml: `

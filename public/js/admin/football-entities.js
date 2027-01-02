@@ -311,7 +311,7 @@
 
         <div class="form-group">
           <label class="form-label" for="tmNameEn">球队英文名</label>
-          <input type="text" class="form-input" id="tmNameEn" value="${escapeHtml(existing ? existing.name_en || '' : '')}" placeholder="可选，英文模式下显示，如：Zhongying College FC">
+          <input type="text" class="form-input" id="tmNameEn" value="${escapeHtml(existing ? existing.name_en || '' : '')}" placeholder="如：Zhongying College FC">
         </div>
 
         <div class="form-group">
@@ -738,7 +738,7 @@
 
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label" for="plBio">球员简介</label>
-          <textarea class="form-textarea" id="plBio" style="min-height:60px;" placeholder="可选">${escapeHtml(existing ? existing.bio : '')}</textarea>
+          <textarea class="form-textarea" id="plBio" style="min-height:60px;" placeholder="球员简介">${escapeHtml(existing ? existing.bio : '')}</textarea>
         </div>
       `,
       footerHtml: `
@@ -916,20 +916,20 @@
   function openBatchImportPlayersModal(_teams, onSaved) {
     let parsedRows = [];
     getCtx().openModal({
-      title: '批量导入球员（Excel / CSV）',
+      title: '批量导入球员',
       bodyHtml: `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;margin-bottom:14px;border-radius:var(--radius-sm);background:#f8fbff;border:1px solid #cbdcf5;">
-          <span style="font-size:13px;color:var(--text-secondary);">推荐使用原生 <code>.xlsx</code> 模板（学号已设为文本格式，生涯状态与足球特长生支持下拉选择，照片列支持直接嵌入图片或粘贴链接）。</span>
-          <a href="/api/admin/players/import-template" download="xjtufa-players-template.xlsx" class="btn btn-outline btn-sm">下载 Excel 模板 (.xlsx)</a>
+          <span style="font-size:13px;color:var(--text-secondary);">支持 <code>.xlsx</code> 与 <code>.csv</code> 文件，可下载标准模板填写。</span>
+          <a href="/api/admin/players/import-template" download="xjtufa-players-template.xlsx" class="btn btn-outline btn-sm">下载 Excel 模板</a>
         </div>
 
         <div class="form-row-2">
           <div class="form-group">
-            <label class="form-label" for="biExcelFile">上传 Excel (.xlsx) 或 CSV 文件</label>
+            <label class="form-label" for="biExcelFile">上传文件</label>
             <input type="file" class="form-input" id="biExcelFile" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
           </div>
           <div class="form-group">
-            <label class="form-label" for="biDupMode">重复球员处理策略（按学号或姓名+书院队判定）</label>
+            <label class="form-label" for="biDupMode">重复处理</label>
             <select class="form-select" id="biDupMode">
               <option value="skip" selected>跳过已存在球员</option>
               <option value="update">覆盖更新已存在球员资料</option>
@@ -938,12 +938,12 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="biPasteInput">或直接粘贴表格内容（表头：姓名,球衣号码,学号,班级,照片,生涯状态,足球特长生,书院足球队,老乡杯足球队）</label>
-          <textarea class="form-textarea" id="biPasteInput" style="min-height:110px;font-family:monospace;font-size:12.5px;" placeholder="可直接从 Excel 选中多行 Ctrl+C 复制后粘贴至此（如需导入单元格内嵌照片，请通过上方上传 .xlsx 文件）..."></textarea>
+          <label class="form-label" for="biPasteInput">粘贴表格内容</label>
+          <textarea class="form-textarea" id="biPasteInput" style="min-height:110px;font-family:monospace;font-size:12.5px;" placeholder="支持从 Excel 复制多行粘贴至此（导入内嵌照片请上传 .xlsx 文件）"></textarea>
         </div>
 
         <div id="biPreviewBox" style="max-height:240px;overflow:auto;border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:10px;background:#fafcff;font-size:12.5px;color:var(--text-muted);">
-          尚未解析数据，请上传 .xlsx / .csv 文件或粘贴内容。
+          请上传文件或粘贴表格内容。
         </div>
       `,
       footerHtml: `
@@ -1115,7 +1115,7 @@
                 <th style="text-align:center;">裁判等级</th>
                 <th style="text-align:center;">状态</th>
                 <th style="text-align:center;">学号 / 联系方式</th>
-                <th style="text-align:center;">执裁场次（主裁/边裁/四官）</th>
+                <th style="text-align:center;">执裁场次</th>
                 <th style="text-align:center;">操作</th>
               </tr>
             </thead>

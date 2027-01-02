@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* =========================================================
-   交大足协官网 - 跨平台静态审计与依赖校验脚本 (v2.7.2)
+   交大足协官网 - 跨平台静态审计与依赖校验脚本 (v2.7.3)
    用法: node scripts/audit.js
    ========================================================= */
 const fs = require('fs');
@@ -83,8 +83,8 @@ try {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   if (!/^\d+\.\d+\.\d+$/.test(String(pkg.version || ''))) {
     errors.push(`Invalid SemVer in package.json: ${pkg.version}`);
-  } else if (pkg.version !== '2.7.2') {
-    errors.push(`Expected package.json version 2.7.2, got ${pkg.version}`);
+  } else if (pkg.version !== '2.7.3') {
+    errors.push(`Expected package.json version 2.7.3, got ${pkg.version}`);
   } else {
     console.log(`package.json OK: ${pkg.name} v${pkg.version}`);
   }

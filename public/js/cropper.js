@@ -83,7 +83,7 @@
               <canvas class="cropper-canvas"></canvas>
             </div>
             <div class="cropper-modal-foot">
-              <span class="cropper-hint">拖动框内移动选区，拖动四角或边缘调整裁剪范围</span>
+              <span class="cropper-hint">拖动选区或边角调整范围</span>
               <div class="cropper-actions">
                 <button type="button" class="btn btn-outline btn-sm cropper-cancel-btn">取消</button>
                 <button type="button" class="btn btn-outline btn-sm cropper-skip-btn">直接上传原图</button>

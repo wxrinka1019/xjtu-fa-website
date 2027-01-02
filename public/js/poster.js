@@ -182,7 +182,7 @@
         (ev.event_type !== 'own_goal' && Number(ev.team_id) === Number(matchData.home_team_id));
       const minLabel = ev.minute_label || `${ev.minute || 0}'`;
       const numStr = ev.player_jersey ? `${ev.player_jersey} ` : '';
-      const suffix = ev.event_type === 'penalty_goal' ? ' (点)' : ev.event_type === 'own_goal' ? ' (乌龙)' : '';
+      const suffix = ev.event_type === 'penalty_goal' ? '（点）' : ev.event_type === 'own_goal' ? '（乌龙）' : '';
       const fullText = `${minLabel}  ${numStr}${ev.player_name || '球员'}${suffix}`;
       const wrapped = wrapTextLines(mctx, fullText, GOAL_COL_W);
       if (isHomeCredit) homeGoals.push(wrapped);
@@ -480,7 +480,7 @@
         (ev.event_type === 'own_goal' && Number(ev.team_id) === Number(match.away_team_id)) ||
         (ev.event_type !== 'own_goal' && Number(ev.team_id) === Number(match.home_team_id));
       const minLbl = ev.minute_label || `${ev.minute ?? 0}'`;
-      const suffix = ev.event_type === 'penalty_goal' ? '(点)' : ev.event_type === 'own_goal' ? '(乌龙)' : '';
+      const suffix = ev.event_type === 'penalty_goal' ? '（点）' : ev.event_type === 'own_goal' ? '（乌龙）' : '';
       const txt = `${ev.player_name || '球员'}${suffix} ${minLbl}`;
       if (isHomeCredit) homeItems.push(txt);
       else awayItems.push(txt);

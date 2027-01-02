@@ -176,7 +176,7 @@
 
         <div data-match-panel="events">
           <section class="detail-card match-event-legend-card">
-            <div class="match-event-legend-title">事件标识说明</div>
+            <div class="match-event-legend-title">图例</div>
             <div class="match-event-legend-grid">
               ${eventLegendItems
                 .map(
@@ -187,7 +187,7 @@
           </section>
 
           <section class="detail-card">
-            <h2 style="margin:0 0 14px;font-size:19px;color:var(--xjtu-blue-dark);">赛况${events.length ? `（共 ${events.length} 条）` : ''}</h2>
+            <h2 style="margin:0 0 14px;font-size:19px;color:var(--xjtu-blue-dark);">赛况${events.length ? `（${events.length}）` : ''}</h2>
             ${
               isCompleted
                 ? renderMatchTimelineHtml(m)
@@ -261,7 +261,7 @@
 
           <section class="detail-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-              <h2 style="margin:0;font-size:19px;color:var(--xjtu-blue-dark);">历史交锋记录${h2hTotal ? `（共 ${h2hTotal} 场）` : ''}</h2>
+              <h2 style="margin:0;font-size:19px;color:var(--xjtu-blue-dark);">历史交锋${h2hTotal ? `（${h2hTotal} 场）` : ''}</h2>
             </div>
             ${
               h2hTotal
@@ -333,7 +333,7 @@
       shareMatchBtn.addEventListener('click', async () => {
         const url = `${global.location.origin}/share/matches/${m.id}`;
         const ok = await global.AppApi.copyText(url);
-        global.AppApi.showToast(ok ? '已复制分享链接（微信/QQ自动显示战报卡片）' : '复制失败，请手动复制地址栏', ok ? 'success' : 'warning');
+        global.AppApi.showToast(ok ? '已复制分享链接' : '复制失败，请手动复制地址栏', ok ? 'success' : 'warning');
       });
     }
 
@@ -626,7 +626,7 @@
         .map((m) => {
           const penCnt = (m.details || []).filter((d) => d.is_penalty).length;
           const mins = (m.details || [])
-            .map((d) => `${escapeHtml(d.minute_label)}${d.is_penalty ? '(点)' : ''}`)
+            .map((d) => `${escapeHtml(d.minute_label)}${d.is_penalty ? '（点）' : ''}`)
             .filter(Boolean)
             .join('、');
           return `
@@ -1033,7 +1033,7 @@
     if (teams.length) {
       html += `
         <section class="comp-section">
-          <h3 class="comp-section-title">参赛球队（共 ${teams.length} 支）</h3>
+          <h3 class="comp-section-title">参赛球队（${teams.length} 支）</h3>
           <div class="archive-team-crest-grid">
             ${teams
               .map(
@@ -1112,7 +1112,7 @@
         const totalGrpCount = grouped.groupSections.reduce((s, g) => s + g.matches.length, 0);
         bodyHtml += `
           <article class="detail-card schedule-stage-card" data-stage-section="group" style="margin-bottom:20px;">
-            <h2 style="margin:0 0 16px;font-size:19px;color:var(--xjtu-blue-dark);">小组赛（共 ${totalGrpCount} 场）</h2>
+            <h2 style="margin:0 0 16px;font-size:19px;color:var(--xjtu-blue-dark);">小组赛（${totalGrpCount} 场）</h2>
             ${grouped.groupSections
               .map(
                 (gs) => `
@@ -1152,7 +1152,7 @@
             <span class="badge badge-blue">${escapeHtml(a.academic_year)}</span>
             <span class="badge badge-gray">${escapeHtml(a.title)}</span>
           </div>
-          <h1 class="detail-title" style="margin-bottom:${hasKo && hasGrp ? '14px' : '4px'};">全部赛程（共 ${matches.length} 场）</h1>
+          <h1 class="detail-title" style="margin-bottom:${hasKo && hasGrp ? '14px' : '4px'};">全部赛程（${matches.length} 场）</h1>
           ${
             hasKo && hasGrp
               ? `<div class="filter-pills" id="scheduleStageFilterPills">

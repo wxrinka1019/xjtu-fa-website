@@ -192,9 +192,9 @@
       if (targetName) parts.push(`<div class="confirm-target-box">${escapeHtml(targetName)}</div>`);
       if (impact) parts.push(`<p class="confirm-impact-text">${escapeHtml(impact)}</p>`);
       if (recoverable) {
-        parts.push('<div class="confirm-safe-tip">删除后将保留在「回收站」30 天，期间可随时一键完整恢复。</div>');
+        parts.push('<div class="confirm-safe-tip">移入回收站保留 30 天，期间可随时恢复。</div>');
       } else {
-        parts.push('<div class="confirm-danger-tip">警告：此操作不可撤销，数据与关联文件将被永久删除。</div>');
+        parts.push('<div class="confirm-danger-tip">此操作不可撤销，数据与关联文件将被永久删除。</div>');
       }
       if (needCheck) {
         const chkText =
@@ -571,12 +571,12 @@
       closable: false,
       bodyHtml: `
         <div style="padding:10px 12px;margin-bottom:14px;border-radius:var(--radius-sm);background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:13px;line-height:1.6;">
-          <strong>重要提示：</strong>唯一 ID 与当前账号 <strong>${escapeHtml(user.username)}</strong> 永久一一绑定，后续更改用户名不会改变唯一 ID 及操作日志归属；<strong>一经填写永久不可更改</strong>，请仔细核对后再提交。
+          唯一 ID 与账号 <strong>${escapeHtml(user.username)}</strong> 永久绑定，提交后不可更改。
         </div>
         <form id="bindUidForm">
           <div class="form-group" style="margin-bottom:0;">
-            <label class="form-label" for="bindAccountUidInput">您的唯一 ID *</label>
-            <input type="text" class="form-input" id="bindAccountUidInput" maxlength="32" autocomplete="off" placeholder="2~32位字母、数字、下划线、短横线或点号" required>
+            <label class="form-label" for="bindAccountUidInput">唯一 ID *</label>
+            <input type="text" class="form-input" id="bindAccountUidInput" maxlength="32" autocomplete="off" placeholder="2~32 位字母、数字、_、- 或 ." required>
           </div>
         </form>
       `,
@@ -724,8 +724,8 @@
             <input type="password" class="form-input" id="cpCurrent" required autocomplete="current-password">
           </div>
           <div class="form-group">
-            <label class="form-label" for="cpNew">新密码（至少 6 位）</label>
-            <input type="password" class="form-input" id="cpNew" required minlength="6" maxlength="64" autocomplete="new-password">
+            <label class="form-label" for="cpNew">新密码</label>
+            <input type="password" class="form-input" id="cpNew" required minlength="6" maxlength="64" autocomplete="new-password" placeholder="至少 6 位">
           </div>
           <div class="form-group">
             <label class="form-label" for="cpConfirm">确认新密码</label>
@@ -1457,7 +1457,7 @@
       bodyHtml: `
         <div class="form-group">
           <label class="form-label" for="nwTitle">新闻标题 *</label>
-          <input type="text" class="form-input" id="nwTitle" value="${escapeHtml(existing ? existing.title : '')}" placeholder="例如：2026年「交大杯」校园足球联赛精彩落幕" required>
+          <input type="text" class="form-input" id="nwTitle" value="${escapeHtml(existing ? existing.title : '')}" placeholder="请输入新闻标题" required>
         </div>
 
         <div class="form-row-3">
@@ -1499,7 +1499,7 @@
             </div>
           </div>
           <div id="nwScheduleWrap" class="${initMode === 'scheduled' ? '' : 'hidden'}">
-            <label class="form-label" for="nwScheduleAt">预约发布时间（北京时间 UTC+8）*</label>
+            <label class="form-label" for="nwScheduleAt">预约发布时间 *</label>
             <input type="datetime-local" class="form-input" id="nwScheduleAt" value="${escapeHtml(initScheduleVal)}" style="max-width:260px;">
           </div>
         </div>
@@ -1570,7 +1570,7 @@
       const curUrl = document.getElementById('nwCoverUrl').value.trim();
       picker.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-          <span style="font-size:12.5px;font-weight:700;color:var(--xjtu-blue-dark);">点击选择正文图片作为封面（共 ${imgs.length} 张）</span>
+          <span style="font-size:12.5px;font-weight:700;color:var(--xjtu-blue-dark);">从正文选择封面（${imgs.length}）</span>
           <button type="button" class="btn btn-ghost btn-sm" id="nwCloseBodyPickerBtn" style="padding:2px 8px;">收起</button>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;">
@@ -1809,11 +1809,11 @@
     };
 
     openModal({
-      title: isEdit ? '编辑通知公告' : '发布新通知公告',
+      title: isEdit ? '编辑通知公告' : '发布通知公告',
       bodyHtml: `
         <div class="form-group">
           <label class="form-label" for="ntTitle">公告标题 *</label>
-          <input type="text" class="form-input" id="ntTitle" value="${escapeHtml(existing ? existing.title : '')}" placeholder="例如：关于2026年春季「交大杯」足球联赛报名的通知" required>
+          <input type="text" class="form-input" id="ntTitle" value="${escapeHtml(existing ? existing.title : '')}" placeholder="请输入公告标题" required>
         </div>
 
         <div class="form-row-3">
@@ -1857,7 +1857,7 @@
             </div>
           </div>
           <div id="ntScheduleWrap" class="${initMode === 'scheduled' ? '' : 'hidden'}">
-            <label class="form-label" for="ntScheduleAt">预约发布时间（北京时间 UTC+8）*</label>
+            <label class="form-label" for="ntScheduleAt">预约发布时间 *</label>
             <input type="datetime-local" class="form-input" id="ntScheduleAt" value="${escapeHtml(initScheduleVal)}" style="max-width:260px;">
           </div>
         </div>
@@ -2010,7 +2010,7 @@
       <div class="panel-card">
         <div class="panel-header">
           <div class="toolbar-inline">
-            <h2 class="panel-title">资料下载库（${state.resources.length}）</h2>
+            <h2 class="panel-title">资料下载（${state.resources.length}）</h2>
             <select class="form-select" id="adminResCatFilter" style="width:140px;">
               ${allCats
                 .map((c) => `<option value="${escapeHtml(c)}" ${c === category ? 'selected' : ''}>${c === '全部' ? '全部分类' : escapeHtml(c)}</option>`)
@@ -2129,7 +2129,7 @@
       bodyHtml: `
         <div class="form-group">
           <label class="form-label" for="rsTitle">资料名称 *</label>
-          <input type="text" class="form-input" id="rsTitle" value="${escapeHtml(existing ? existing.title : '')}" placeholder="例如：2026年「交大杯」足球联赛球队报名表" required>
+          <input type="text" class="form-input" id="rsTitle" value="${escapeHtml(existing ? existing.title : '')}" placeholder="请输入资料名称" required>
         </div>
 
         <div class="form-row-3">
@@ -2153,18 +2153,17 @@
           <div class="form-group">
             <label class="form-label" for="rsStorageType">存储方式</label>
             <select class="form-select" id="rsStorageType">
-              <option value="local" ${initialMode === 'local' ? 'selected' : ''}>本地上传（≤25MB）</option>
-              <option value="external" ${initialMode === 'external' ? 'selected' : ''}>外部链接（网盘等）</option>
+              <option value="local" ${initialMode === 'local' ? 'selected' : ''}>本地上传</option>
+              <option value="external" ${initialMode === 'external' ? 'selected' : ''}>外部链接</option>
             </select>
           </div>
         </div>
 
         <div class="form-group">
           <label class="form-label" for="rsDesc">简介</label>
-          <textarea class="form-textarea" id="rsDesc" style="min-height:68px;" placeholder="简要说明文件用途或版本">${escapeHtml(existing ? existing.description : '')}</textarea>
+          <textarea class="form-textarea" id="rsDesc" style="min-height:68px;" placeholder="文件简介">${escapeHtml(existing ? existing.description : '')}</textarea>
         </div>
 
-        <!-- 本地上传区 -->
         <div id="rsLocalBox" class="${initialMode === 'local' ? '' : 'hidden'}">
           <div class="form-group">
             <label class="form-label">本地文件</label>
@@ -2195,7 +2194,7 @@
             </div>
             <div class="form-group">
               <label class="form-label" for="rsExternalCode">提取码</label>
-              <input type="text" class="form-input" id="rsExternalCode" value="${escapeHtml(existing ? existing.external_code : '')}" placeholder="无提取码可留空">
+              <input type="text" class="form-input" id="rsExternalCode" value="${escapeHtml(existing ? existing.external_code : '')}" placeholder="提取码">
             </div>
           </div>
         </div>
@@ -2510,7 +2509,7 @@
         <div class="form-row-2">
           <div class="form-group">
             <label class="form-label" for="arTitle">赛事名称 *</label>
-            <input type="text" class="form-input" id="arTitle" value="${escapeHtml(existing ? existing.title : '')}" placeholder="例如：2026年西安交通大学「交大杯」足球联赛" required>
+            <input type="text" class="form-input" id="arTitle" value="${escapeHtml(existing ? existing.title : '')}" placeholder="请输入赛事名称" required>
           </div>
           <div class="form-group">
             <label class="form-label">学年 *</label>
@@ -2529,7 +2528,7 @@
 
         <div class="form-group">
           <label class="form-label" for="arTitleEn">赛事英文名</label>
-          <input type="text" class="form-input" id="arTitleEn" value="${escapeHtml(existing ? existing.title_en || '' : '')}" placeholder="可选，英文模式下显示，如：2026 XJTU Cup Football League">
+          <input type="text" class="form-input" id="arTitleEn" value="${escapeHtml(existing ? existing.title_en || '' : '')}" placeholder="英文模式下显示，如 2026 XJTU Cup">
         </div>
 
         <div class="form-row-3">
@@ -2560,8 +2559,8 @@
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label" for="arHalfTime">半场时间（分钟）</label>
-            <input type="number" min="5" max="90" class="form-input" id="arHalfTime" value="${existing && existing.half_time_minutes !== undefined ? Number(existing.half_time_minutes) : 45}" placeholder="默认 45">
+            <label class="form-label" for="arHalfTime">半场时长</label>
+            <input type="number" min="5" max="90" class="form-input" id="arHalfTime" value="${existing && existing.half_time_minutes !== undefined ? Number(existing.half_time_minutes) : 45}" placeholder="默认 45 分钟">
           </div>
         </div>
 
@@ -2599,21 +2598,21 @@
           <div style="font-size:13.5px;font-weight:800;color:var(--xjtu-blue-dark);margin-bottom:10px;">个人奖项</div>
           <div class="form-row-2" style="margin-bottom:10px;">
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="arGbTeamId">🥇 金靴奖 · 所属球队</label>
+              <label class="form-label" for="arGbTeamId">金靴奖 · 所属球队</label>
               <select class="form-select" id="arGbTeamId">${buildTeamOptions(existing ? existing.golden_boot_team_id : 0, '请选择球队...')}</select>
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="arGbPlayerId">🥇 金靴奖 · 获奖球员</label>
+              <label class="form-label" for="arGbPlayerId">金靴奖 · 获奖球员</label>
               <select class="form-select" id="arGbPlayerId"><option value="">请先选择球队</option></select>
             </div>
           </div>
           <div class="form-row-2">
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="arFmvpTeamId">🌟 FMVP · 所属球队</label>
+              <label class="form-label" for="arFmvpTeamId">FMVP · 所属球队</label>
               <select class="form-select" id="arFmvpTeamId">${buildTeamOptions(existing ? existing.fmvp_team_id : 0, '请选择球队...')}</select>
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="arFmvpPlayerId">🌟 FMVP · 获奖球员</label>
+              <label class="form-label" for="arFmvpPlayerId">FMVP · 获奖球员</label>
               <select class="form-select" id="arFmvpPlayerId"><option value="">请先选择球队</option></select>
             </div>
           </div>
@@ -2763,7 +2762,7 @@
         <div class="gallery-edit-item">
           <img src="${escapeHtml(g.url)}" alt="图集预览">
           <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;">
-            <input type="text" class="form-input" data-gal-caption="${idx}" value="${escapeHtml(g.caption || '')}" placeholder="照片说明（可选）" style="padding:5px 8px;font-size:12.5px;">
+            <input type="text" class="form-input" data-gal-caption="${idx}" value="${escapeHtml(g.caption || '')}" placeholder="照片说明" style="padding:5px 8px;font-size:12.5px;">
             <div>
               <button type="button" class="btn btn-danger-outline btn-sm" data-gal-del="${idx}" style="padding:3px 8px;font-size:12px;">移除</button>
             </div>
@@ -2943,9 +2942,6 @@
                   <button type="button" class="btn btn-ghost btn-sm" id="stNameImgReset">恢复默认</button>
                 </div>
               </div>
-              <div style="margin-top:6px;font-size:12px;color:var(--text-muted);">
-                建议上传黑色文字图片
-              </div>
             </div>
           </div>
 
@@ -2954,7 +2950,6 @@
             <input type="text" class="form-input" id="stSubtitle" value="${escapeHtml(s.site_subtitle || '')}">
           </div>
 
-          <!-- 页首会徽横栏背景与右对齐其他标识设置 -->
           <div style="margin:18px 0;padding:16px;border:1px solid var(--border-color);border-radius:var(--radius-md);background:#fafcff;">
             <div style="font-size:14.5px;font-weight:800;color:var(--xjtu-blue-dark);margin-bottom:12px;">页首品牌横栏设置</div>
             <div class="form-row-2">
@@ -2963,7 +2958,7 @@
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                   <input type="color" id="stHeaderBgColor" value="${escapeHtml(headerBgColor)}" style="width:46px;height:38px;padding:2px;border:1px solid var(--border-strong);border-radius:6px;background:#fff;cursor:pointer;">
                   <input type="text" class="form-input" id="stHeaderBgColorText" value="${escapeHtml(headerBgColor)}" placeholder="#ffffff" style="width:120px;">
-                  <span class="badge ${detectedHeaderBgDark ? 'badge-blue' : 'badge-gray'}" id="stHeaderBgModeBadge">${detectedHeaderBgDark ? '深色背景 · 名称图自动反白' : '浅色背景 · 名称图保持原色'}</span>
+                  <span class="badge ${detectedHeaderBgDark ? 'badge-blue' : 'badge-gray'}" id="stHeaderBgModeBadge">${detectedHeaderBgDark ? '深色背景 · 自动反白' : '浅色背景 · 保持原色'}</span>
                 </div>
               </div>
               <div class="form-group">
@@ -3142,7 +3137,7 @@
             </div>
             <div class="form-group">
               <label class="form-label" for="stExtra">补充联系信息</label>
-              <input type="text" class="form-input" id="stExtra" value="${escapeHtml(s.contact_extra || '')}" placeholder="如 QQ 群号等">
+              <input type="text" class="form-input" id="stExtra" value="${escapeHtml(s.contact_extra || '')}" placeholder="其他联系方式">
             </div>
           </div>
 
@@ -3186,7 +3181,7 @@
       detectedHeaderBgDark = Boolean(isDark);
       if (!bgModeBadge) return;
       bgModeBadge.className = `badge ${detectedHeaderBgDark ? 'badge-blue' : 'badge-gray'}`;
-      bgModeBadge.textContent = detectedHeaderBgDark ? '深色背景 · 名称图自动反白' : '浅色背景 · 名称图保持原色';
+      bgModeBadge.textContent = detectedHeaderBgDark ? '深色背景 · 自动反白' : '浅色背景 · 保持原色';
     };
     const refreshHeaderBgDetection = () => {
       const curColor = (bgColorText.value || '').trim() || '#ffffff';
@@ -3274,7 +3269,7 @@
           <img src="${escapeHtml(b.image_url)}" alt="标识" class="identity-edit-thumb">
           <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0;">
             <input type="text" class="form-input" data-hl-field="title" data-idx="${idx}" value="${escapeHtml(b.title || '')}" placeholder="标识名称/提示">
-            <input type="url" class="form-input" data-hl-field="link_url" data-idx="${idx}" value="${escapeHtml(b.link_url || '')}" placeholder="点击跳转链接（可选）">
+            <input type="url" class="form-input" data-hl-field="link_url" data-idx="${idx}" value="${escapeHtml(b.link_url || '')}" placeholder="跳转链接">
           </div>
           <div class="reorder-actions">
             <button type="button" class="btn btn-outline btn-sm" data-hl-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="上移（Shift+点击置顶）" style="padding:4px 8px;">↑</button>
@@ -3362,7 +3357,7 @@
           (d, idx) => `
         <div style="border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:12px;background:#fafcff;">
           <div class="form-row-2" style="margin-bottom:8px;">
-            <input type="text" class="form-input" data-dept-field="name" data-idx="${idx}" value="${escapeHtml(d.name || '')}" placeholder="部门名称（如 竞赛部）">
+            <input type="text" class="form-input" data-dept-field="name" data-idx="${idx}" value="${escapeHtml(d.name || '')}" placeholder="部门名称">
             <input type="text" class="form-input" data-dept-field="duty" data-idx="${idx}" value="${escapeHtml(d.duty || '')}" placeholder="核心职责">
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
@@ -3531,8 +3526,8 @@
     const isPresidiumRole = (role) => {
       const r = String(role || '').trim();
       if (!r) return false;
-      if (/副?部长|主任|干事|编辑|摄影|美工/.test(r) && !/(会长|主席|团长|秘书长|书记)/.test(r)) return false;
-      return /(会长|主席|团长|秘书长|书记|顾问)/.test(r);
+      if (/副?部长|主任|干事|编辑|摄影|美工/.test(r) && !/(社长|会长|主席|团长|秘书长|书记)/.test(r)) return false;
+      return /(社长|会长|主席|团长|秘书长|书记|顾问)/.test(r);
     };
     const normalizeAdminTerm = (t) => {
       if (Array.isArray(t.presidium) || Array.isArray(t.ministers)) {
@@ -3597,8 +3592,8 @@
                         </div>
                       </div>
                       <div class="admin-leader-fields">
-                        <input type="text" class="form-input" data-lfield="name" data-tidx="${tIdx}" data-lgrp="${grpKey}" data-midx="${mIdx}" value="${escapeHtml(m.name)}" placeholder="姓名（前台加粗显示）" style="font-weight:700;">
-                        <input type="text" class="form-input" data-lfield="role" data-tidx="${tIdx}" data-lgrp="${grpKey}" data-midx="${mIdx}" value="${escapeHtml(m.role)}" placeholder="职务（如：${grpKey === 'presidium' ? '会长 / 副会长 / 秘书长' : '竞赛部部长 / 宣传部部长'}）">
+                        <input type="text" class="form-input" data-lfield="name" data-tidx="${tIdx}" data-lgrp="${grpKey}" data-midx="${mIdx}" value="${escapeHtml(m.name)}" placeholder="姓名" style="font-weight:700;">
+                        <input type="text" class="form-input" data-lfield="role" data-tidx="${tIdx}" data-lgrp="${grpKey}" data-midx="${mIdx}" value="${escapeHtml(m.role)}" placeholder="职务">
                       </div>
                       <div class="reorder-actions admin-leader-actions">
                         <button type="button" class="btn btn-outline btn-sm" data-lm-up="${tIdx}:${grpKey}:${mIdx}" ${mIdx === 0 ? 'disabled' : ''} title="上移（Shift+点击置顶）" style="padding:4px 7px;">↑</button>
@@ -3621,7 +3616,7 @@
       const templateOptionsHtml = terms
         .map(
           (t, idx) =>
-            `<option value="${idx}">使用模板：${escapeHtml(t.term || `第${idx + 1}届`)}（主席团 ${t.presidium.length} / 部长团 ${t.ministers.length}）</option>`
+            `<option value="${idx}">模板：${escapeHtml(t.term || `第${idx + 1}届`)}</option>`
         )
         .join('');
 
@@ -3695,7 +3690,7 @@
                       </div>
                       <div class="form-group">
                         <label class="form-label">备注</label>
-                        <input type="text" class="form-input" data-term-field="note" data-tidx="${tIdx}" value="${escapeHtml(t.note)}" placeholder="可选">
+                        <input type="text" class="form-input" data-term-field="note" data-tidx="${tIdx}" value="${escapeHtml(t.note)}" placeholder="备注">
                       </div>
                     </div>
 
@@ -3720,7 +3715,7 @@
               `;
                 })
                 .join('')
-            : '<div class="panel-card"><div class="panel-body"><div class="empty-state"><div class="empty-state-title">暂无届次记录</div><p style="margin:0;font-size:13px;">点击右上角「+ 新增届次」开始录入</p></div></div></div>'
+            : '<div class="panel-card"><div class="panel-body"><div class="empty-state"><div class="empty-state-title">暂无届次记录</div></div></div></div>'
         }
       `;
 
@@ -3788,7 +3783,7 @@
           const ok = await confirmDanger({
             title: '套用职务模板',
             targetName: terms[srcIdx].term,
-            message: `确定将「${terms[srcIdx].term}」的主席团与部长团职务结构套用到「${terms[targetIdx].term || '当前届次'}」吗？（现有姓名与照片将置空）`,
+            message: `确定将「${terms[srcIdx].term}」的职务结构套用到「${terms[targetIdx].term || '当前届次'}」吗？现有姓名与照片将置空。`,
             recoverable: true,
             tone: 'warn',
             confirmText: '确认套用',
@@ -3855,7 +3850,7 @@
           try {
             const uploaded = await uploadImageWithCompress(file, 800, {
               aspect: 3 / 4,
-              title: '裁剪成员照片（3:4）',
+              title: '裁剪成员照片',
             });
             if (!uploaded || !uploaded.url) return;
             terms[ti][grp][mi].photo_url = uploaded.url;
@@ -3863,7 +3858,7 @@
             if (imgEl) imgEl.src = uploaded.url;
             const clrBtn = adminContent.querySelector(`[data-lphoto-clear="${key}"]`);
             if (clrBtn) clrBtn.classList.remove('hidden');
-            showToast('照片已上传（记得点击「保存全部」生效）', 'success');
+            showToast('照片已上传，请点击「保存全部」生效', 'success');
           } catch (err) {
             showToast(err.message || '照片上传失败', 'error');
           }
@@ -3904,7 +3899,7 @@
           const ok = await confirmDanger({
             title: '移除届次草稿',
             targetName: terms[i].term || '该届',
-            message: '确定要移除这一届主席团部长团记录吗？（点击页面右上角「保存全部」前刷新可撤销）',
+            message: '确定移除该届记录吗？保存前刷新可撤销。',
             recoverable: true,
             confirmText: '确认移除',
             tone: 'warn',
@@ -4110,7 +4105,7 @@
       adminContent.innerHTML = `
         <div class="sticky-action-bar">
           <div class="sticky-bar-group">
-            <strong style="font-size:14.5px;color:var(--xjtu-blue-dark);">协会标识（共 ${cfg.anniversaries.length + 2} 个子模块）</strong>
+            <strong style="font-size:14.5px;color:var(--xjtu-blue-dark);">协会标识</strong>
             <button type="button" class="btn btn-outline btn-sm" id="expandAllIdentityBtn">全部展开</button>
             <button type="button" class="btn btn-outline btn-sm" id="collapseAllIdentityBtn">全部收起</button>
           </div>
@@ -4119,7 +4114,6 @@
           </div>
         </div>
 
-        <!-- 子模块 1：会徽 -->
         <div class="admin-accordion ${openEmblem ? 'is-open' : ''}" data-fixed-acc="emblem">
           <div class="admin-accordion-head" data-fixed-toggle="emblem">
             <div class="admin-accordion-title-area">
@@ -4147,7 +4141,6 @@
           </div>
         </div>
 
-        <!-- 子模块 2：会徽组合规范 -->
         <div class="admin-accordion ${openCombo ? 'is-open' : ''}" data-fixed-acc="combo">
           <div class="admin-accordion-head" data-fixed-toggle="combo">
             <div class="admin-accordion-title-area">
@@ -4175,7 +4168,6 @@
           </div>
         </div>
 
-        <!-- 子模块 3：其他标识（可展开子列表） -->
         <div class="panel-card" style="margin-top:16px;">
           <div class="panel-header">
             <div class="toolbar-inline">
@@ -4224,7 +4216,7 @@
                         </div>
                         <div class="form-group">
                           <label class="form-label">短标注</label>
-                          <input type="text" class="form-input" data-ann-field="label" data-aidx="${aIdx}" value="${escapeHtml(ann.label)}" placeholder="可选，如：30周年">
+                          <input type="text" class="form-input" data-ann-field="label" data-aidx="${aIdx}" value="${escapeHtml(ann.label)}" placeholder="如：30周年">
                         </div>
                       </div>
 
@@ -4381,7 +4373,7 @@
           const ok = await confirmDanger({
             title: '移除标识项目',
             targetName: cfg.anniversaries[i].title || cfg.anniversaries[i].label || '该项目',
-            message: '确定要移除这项其他标识配置吗？（保存前刷新页面可撤销）',
+            message: '确定移除该标识项目吗？保存前刷新可撤销。',
             recoverable: true,
             confirmText: '确认移除',
             tone: 'warn',
@@ -4646,12 +4638,12 @@
         ${
           isEdit
             ? `<div class="form-group">
-                <label class="form-label">唯一 ID（永久不可更改）</label>
+                <label class="form-label">唯一 ID</label>
                 <div style="padding:8px 12px;border:1px solid var(--border-color);border-radius:var(--radius-sm);background:#f8fafc;font-size:13.5px;color:var(--text-secondary);">
                   ${
                     existing.account_uid
                       ? `<strong style="font-family:monospace;color:var(--text-primary);">${escapeHtml(existing.account_uid)}</strong>`
-                      : '<span style="color:var(--text-muted);">尚未设置（首次登录后台时由本人填写）</span>'
+                      : '<span style="color:var(--text-muted);">未设置</span>'
                   }
                 </div>
               </div>`
@@ -4659,11 +4651,11 @@
         }
         <div class="form-group">
           <label class="form-label" for="uUsername">用户名 *</label>
-          <input type="text" class="form-input" id="uUsername" value="${escapeHtml(existing ? existing.username : '')}" placeholder="3~32位英文/数字/下划线">
+          <input type="text" class="form-input" id="uUsername" value="${escapeHtml(existing ? existing.username : '')}" placeholder="3~32 位字母、数字或下划线">
         </div>
         <div class="form-group">
           <label class="form-label" for="uOwnerName">所有人</label>
-          <input type="text" class="form-input" id="uOwnerName" maxlength="40" value="${escapeHtml(existing ? existing.owner_name || '' : '')}" placeholder="可输入中文姓名，用于实名管理">
+          <input type="text" class="form-input" id="uOwnerName" maxlength="40" value="${escapeHtml(existing ? existing.owner_name || '' : '')}" placeholder="真实姓名">
         </div>
         <div class="form-group">
           <label class="form-label" for="uDept">所属部门</label>
@@ -4688,7 +4680,7 @@
         }
         <div class="form-group">
           <label class="form-label" for="uPassword">${isEdit ? '重置密码' : '初始密码 *'}</label>
-          <input type="password" class="form-input" id="uPassword" placeholder="${isEdit ? '留空表示不修改' : '请设置至少 6 位初始密码'}">
+          <input type="password" class="form-input" id="uPassword" placeholder="${isEdit ? '留空则不修改' : '至少 6 位'}">
         </div>
       `,
       footerHtml: `
@@ -4757,17 +4749,17 @@
     adminContent.innerHTML = `
       <div class="backup-grid">
         <div class="backup-box">
-          <h2 style="margin:0 0 8px;font-size:18px;color:var(--xjtu-blue-dark);">导出整站备份 (.zip)</h2>
+          <h2 style="margin:0 0 8px;font-size:18px;color:var(--xjtu-blue-dark);">导出整站备份</h2>
           <p style="margin:0 0 18px;font-size:13.5px;color:var(--text-secondary);line-height:1.7;">
-            打包下载完整数据库与全部上传文件。
+            打包下载数据库与全部上传文件。
           </p>
-          <a href="/api/admin/system/backup" class="btn btn-primary btn-lg" id="exportBackupBtn">下载整站备份 (.zip)</a>
+          <a href="/api/admin/system/backup" class="btn btn-primary btn-lg" id="exportBackupBtn">下载整站备份</a>
         </div>
 
         <div class="backup-box danger-box">
           <h2 style="margin:0 0 8px;font-size:18px;color:#991b1b;">导入恢复备份</h2>
           <p style="margin:0 0 16px;font-size:13.5px;color:var(--text-secondary);line-height:1.7;">
-            上传 <code>.zip</code> 备份包覆盖还原当前数据（恢复前自动快照）。
+            上传 <code>.zip</code> 备份包还原数据，恢复前自动快照。
           </p>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
             <input type="file" id="restoreZipInput" accept=".zip" class="form-input" style="max-width:280px;">
@@ -4899,7 +4891,7 @@
           <h2 class="panel-title">媒体文件统计</h2>
           <div class="toolbar-inline">
             <button type="button" class="btn btn-outline btn-sm" id="rescanMediaBtn">重新扫描</button>
-            <button type="button" class="btn btn-danger-outline btn-sm" id="cleanAllOrphanMediaBtn" ${mediaReport.orphanCount > 0 ? '' : 'disabled'}>一键清理全部未引用文件（${mediaReport.orphanCount}）</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="cleanAllOrphanMediaBtn" ${mediaReport.orphanCount > 0 ? '' : 'disabled'}>清理全部未引用（${mediaReport.orphanCount}）</button>
           </div>
         </div>
         <div class="panel-body">
@@ -5166,7 +5158,7 @@
                   ? `<img src="${escapeHtml(f.url)}" alt="${escapeHtml(f.filename || '')}" id="orphanDetailImg">`
                   : `<div style="padding:36px 20px;text-align:center;">
                       <div class="badge badge-blue" style="font-size:15px;padding:6px 14px;margin-bottom:10px;">${escapeHtml(ext)} 附件</div>
-                      <div style="font-size:13.5px;color:var(--text-secondary);">非图片文件暂不支持直接预览，可点击下方在新窗口打开或下载查看</div>
+                      <div style="font-size:13.5px;color:var(--text-secondary);">该文件不支持在线预览，请打开或下载查看</div>
                     </div>`
               }
             </div>
@@ -5193,7 +5185,7 @@
               </div>
               <div class="orphan-meta-item">
                 <div class="orphan-meta-label">引用状态</div>
-                <div class="orphan-meta-val" style="color:#b91c1c;font-weight:700;">未引用（可安全清理）</div>
+                <div class="orphan-meta-val" style="color:#b91c1c;font-weight:700;">未引用</div>
               </div>
               <div class="orphan-meta-item" style="grid-column:1/-1;">
                 <div class="orphan-meta-label">相对访问路径</div>
@@ -5306,7 +5298,7 @@
       if (!file) {
         return showToast('请先选择 .zip 备份包', 'warning');
       }
-      if (!window.confirm('警告：恢复将用备份包替换当前全站数据与上传文件（系统会先自动快照当前状态）。确认继续吗？')) {
+      if (!window.confirm('恢复将用备份包替换当前全站数据与上传文件，系统会先自动快照。确认继续吗？')) {
         return;
       }
 
@@ -5352,7 +5344,7 @@
       <div class="panel-card">
         <div class="panel-header">
           <div class="toolbar-inline">
-            <h2 class="panel-title">操作日志（共 ${total} 条）</h2>
+            <h2 class="panel-title">操作日志（${total}）</h2>
             <select class="form-select" id="adminLogUserFilter" style="width:220px;">
               <option value="全部" ${account === '全部' ? 'selected' : ''}>全部账号</option>
               ${accounts
@@ -5608,7 +5600,7 @@
     adminContent.innerHTML = `
       <div class="trash-banner">
         <div>
-          <strong>回收站防误删保护已开启：</strong>删除的内容及关联记录将保留 <strong>${retentionDays} 天</strong>（到期自动清理），期间可随时一键完整恢复；关联图片与附件也会自动受到保护，不会被误清理。
+          删除记录保留 <strong>${retentionDays} 天</strong>，到期自动清理，期间支持一键恢复。
         </div>
         <span class="badge badge-blue" style="font-size:12.5px;">共 ${totalAll} 项可恢复</span>
       </div>
@@ -5617,8 +5609,8 @@
         <div class="panel-header">
           <h2 class="panel-title">回收站（${items.length}）</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-green btn-sm hidden" id="trashBatchRestoreBtn">恢复选中 (0)</button>
-            ${canPurge ? '<button type="button" class="btn btn-danger btn-sm hidden" id="trashBatchPurgeBtn">彻底删除选中 (0)</button>' : ''}
+            <button type="button" class="btn btn-green btn-sm hidden" id="trashBatchRestoreBtn">恢复选中（0）</button>
+            ${canPurge ? '<button type="button" class="btn btn-danger btn-sm hidden" id="trashBatchPurgeBtn">彻底删除选中（0）</button>' : ''}
             ${canPurge && totalAll > 0 ? '<button type="button" class="btn btn-outline btn-sm" id="trashEmptyBtn" style="color:var(--danger);border-color:#fca5a5;">清空回收站</button>' : ''}
             <button type="button" class="btn btn-outline btn-sm" id="trashRefreshBtn">刷新</button>
           </div>
@@ -5710,11 +5702,11 @@
     function syncBatchBtns() {
       const n = getCheckedIds().length;
       if (batchRestoreBtn) {
-        batchRestoreBtn.textContent = `恢复选中 (${n})`;
+        batchRestoreBtn.textContent = `恢复选中（${n}）`;
         batchRestoreBtn.classList.toggle('hidden', n === 0);
       }
       if (batchPurgeBtn) {
-        batchPurgeBtn.textContent = `彻底删除选中 (${n})`;
+        batchPurgeBtn.textContent = `彻底删除选中（${n}）`;
         batchPurgeBtn.classList.toggle('hidden', n === 0);
       }
     }
