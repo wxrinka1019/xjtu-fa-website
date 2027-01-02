@@ -173,14 +173,8 @@
       <a href="${href}" class="p2-section-card p2-board-card-link">
         <div class="p2-board-head-row">
           <h2 class="p2-card-title">${escapeHtml(def.title)}</h2>
-          ${allRows.length ? `<span class="p2-board-more-cue">查看全部（${allRows.length}）→</span>` : ''}
         </div>
         ${renderBoardTableHtml(def, previewRows, false)}
-        ${
-          allRows.length > PREVIEW_LIMIT
-            ? `<div class="p2-board-footer-cue">查看全部 ${allRows.length} 条记录 →</div>`
-            : ''
-        }
       </a>
     `;
   }

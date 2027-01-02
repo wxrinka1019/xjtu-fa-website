@@ -1963,7 +1963,7 @@ async function run() {
     const noDayRes = await reqRaw('GET', `/api/admin/archives/${archId}/results.xlsx?date=2099-01-01`, null, cookie);
     assert.strictEqual(noDayRes.status, 400, '无完赛场次的日期筛选应返回 400');
 
-    console.log('14. 验证 v3.0.0：协会领导主席团/部长团拆分、照片字段、旧数据无损兼容与媒体清理保护...');
+    console.log('14. 验证 v2.7.0：协会领导主席团/部长团拆分、照片字段、旧数据无损兼容与媒体清理保护...');
     {
       const putRes = await reqRaw(
         'PUT',
@@ -2038,7 +2038,7 @@ async function run() {
       assert.ok(!orphanNames.some((n) => String(n).includes('test-leader-pres.jpg')), '协会领导照片必须受保护，不得被识别为孤儿文件');
     }
 
-    console.log('15. 验证 v3.0.1：历史纪录 API（含单场进球最多、移除奖杯榜/助攻榜、严格隐私隔离）与已删除对比/试算器接口返回 404...');
+    console.log('15. 验证 v2.7.1：历史纪录 API（含单场进球最多、移除奖杯榜/助攻榜、严格隐私隔离）与已删除对比/试算器接口返回 404...');
     {
       const assertNoPrivateFields = (obj, label) => {
         const s = JSON.stringify(obj);
@@ -2091,7 +2091,7 @@ async function run() {
       assert.strictEqual(rmSim.status, 404, '/api/public/teams/rankings/simulate 应已移除');
     }
 
-    console.log('16. 验证 v3.0.0：PWA 动态 Manifest 与只读静态壳 Service Worker...');
+    console.log('16. 验证 v2.7.0：PWA 动态 Manifest 与只读静态壳 Service Worker...');
     {
       const mf = await reqRaw('GET', '/manifest.webmanifest');
       assert.strictEqual(mf.status, 200, '/manifest.webmanifest 应返回 200');
@@ -2106,7 +2106,7 @@ async function run() {
       assert.ok(sw.raw.includes('/api/') && sw.raw.includes('/admin'), '/sw.js 应绕过 /api/ 与 /admin');
     }
 
-    console.log('=== ALL v3.0.0 E2E ASSERTIONS PASSED! ===');
+    console.log('=== ALL v2.7.2 E2E ASSERTIONS PASSED! ===');
   } finally {
     await stopServer(server);
     fs.rmSync(SCRATCH_DATA, { recursive: true, force: true });

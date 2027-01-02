@@ -1,4 +1,4 @@
-/* ================= v3.0.1 协会领导（主席团/部长团照片卡片） ================= */
+/* ================= v2.7.1 协会领导（主席团/部长团照片卡片） ================= */
 .leadership-sections-wrap {
   display: flex;
   flex-direction: column;
@@ -84,7 +84,7 @@
   word-break: break-word;
 }
 
-/* ================= v3.0.1 历史纪录（历届冠军墙 / 球员纪录 / 书院纪录） ================= */
+/* ================= v2.7.1 历史纪录（历届冠军墙 / 球员纪录 / 书院纪录） ================= */
 .p2-toolbar {
   display: flex;
   align-items: center;
@@ -158,23 +158,6 @@
 
 .p2-board-head-row .p2-card-title {
   margin: 0;
-}
-
-.p2-board-more-cue {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--xjtu-blue);
-  white-space: nowrap;
-}
-
-.p2-board-footer-cue {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--border-color);
-  text-align: center;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--xjtu-blue);
 }
 
 .p2-card-title {
@@ -373,11 +356,6 @@
 
 [data-theme="dark"] .p2-board-card-link:hover {
   border-color: #60a5fa;
-}
-
-[data-theme="dark"] .p2-board-more-cue,
-[data-theme="dark"] .p2-board-footer-cue {
-  color: #93c5fd;
 }
 
 [data-theme="dark"] .leader-group-title,

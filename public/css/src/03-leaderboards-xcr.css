@@ -544,21 +544,6 @@ a.player-team-chip.is-link:hover {
   flex-shrink: 0;
 }
 
-.lb-footer-link {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border-color);
-  text-align: center;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--xjtu-blue);
-  display: block;
-}
-
-.lb-footer-link:hover {
-  color: var(--xjtu-blue-dark);
-}
-
 .lb-full-table {
   width: 100%;
   border-collapse: collapse;

@@ -3,7 +3,7 @@ const { getTeamOutcome, normalizeMatchTimeSortKey, parseHometownTeamIds } = requ
 const { getAllTeamStatsMap } = require('./xcr');
 const { getAllPlayerStatsMap } = require('./entities');
 
-/* ==================== 历史纪录统计引擎（v3.0.1） ==================== */
+/* ==================== 历史纪录统计引擎（v2.7.1） ==================== */
 // 严守全站隐私隔离：绝不输出 student_id、class_name、contact 等任何隐私字段
 
 function getRecordsCenterData({ eventType = '全部' } = {}) {

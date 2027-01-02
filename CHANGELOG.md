@@ -9,7 +9,16 @@
 
 ---
 
-## [v3.0.1] - 2027-01-02 · 修改与优化
+## [v2.7.2] - 2027-01-02 · 修改与优化
+
+### 移除全部榜单卡片上的「查看全部」「查看全部记录」提示
+- **历史纪录榜单卡片（[football-p2.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site/football-p2.js)、[06-leadership-p2.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/src/06-leadership-p2.css)）**：删除右上角 `查看全部（N）→` 与底部 `查看全部 N 条记录 →` 文字提示及对应 CSS 规则，保留整卡点击跳转二级完整榜单交互。
+- **赛事详情数据榜卡片（[football-archives.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site/football-archives.js)、[03-leaderboards-xcr.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/src/03-leaderboards-xcr.css)、[site-i18n.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site-i18n.js)）**：删除射手榜、助攻榜、球员红黄牌榜、球队红黄牌榜底部的 `.lb-footer-link`（`查看全部 ... →`）文字提示、CSS 及对应英文词条，保留整卡点击跳转完整榜单页交互。
+- 静态资源缓存版本号统一更新为 `?v=20270102c`。
+
+---
+
+## [v2.7.1] - 2027-01-02 · 修改与优化
 
 ### 精简冗余互动模块并重构「历史纪录」页面与榜单排版
 - **移除冗余功能与相关元素**：
@@ -25,7 +34,7 @@
 
 ---
 
-## [v3.0.0] - 2027-01-02 · 重要新功能
+## [v2.7.0] - 2027-01-02 · 新增功能
 
 ### 协会领导照片墙改版、P2 互动文化生态（纪录中心/对比/试算器/海报/PWA）与 P3 工程化架构全面升级
 - **协会领导排版全面升级（[leadership.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/leadership.js)、[site.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site.js)、[admin.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin.js)、[06-leadership-p2.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/src/06-leadership-p2.css)）**：

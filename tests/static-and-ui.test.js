@@ -695,7 +695,7 @@ assert.ok(providedCtxProps.has('modalBody') && providedCtxProps.has('modalFooter
   assert.strictEqual(posterCalls[2].opts.matches.length, 1, '赛果图应仅包含已完赛场次');
   assert.strictEqual(posterCalls[2].opts.showScorers, true, '场次 <= 12 时默认勾选进球明细');
 
-  // === v3.0.1 静态与 UI 专项验证 ===
+  // === v2.7.1 静态与 UI 专项验证 ===
   // 1) 协会领导：主席团/部长团拆分 + 照片 3:4 裁剪 + 粗体姓名 / 非粗体职务
   assert.ok(siteJsCode.includes('主席团') && siteJsCode.includes('部长团'), '前台协会领导应拆分展示主席团与部长团');
   assert.ok(siteJsCode.includes('leader-card-name') && siteJsCode.includes('leader-card-role'), '前台协会领导应使用照片卡片姓名与职务类');
@@ -778,7 +778,10 @@ assert.ok(providedCtxProps.has('modalBody') && providedCtxProps.has('modalFooter
     assert.ok(fs.existsSync(path.join(ROOT, modFile)), '缺少模块化文件: ' + modFile);
   }
 
-  console.log('=== ALL v3.0.1 STATIC & UI ASSERTIONS PASSED! ===');
+  // 6) v2.7.2 所有榜单卡片移除「查看全部」「查看全部记录」提示
+  assert.ok(!p2Code.includes('查看全部') && !sfCode.includes('lb-footer-link') && !cssCode.includes('.p2-board-more-cue') && !cssCode.includes('.p2-board-footer-cue'), '所有榜单应已移除「查看全部」「查看全部记录」提示');
+
+  console.log('=== ALL v2.7.2 STATIC & UI ASSERTIONS PASSED! ===');
 })().catch((err) => {
   console.error('verify_v550 FAILED:', err);
   process.exit(1);

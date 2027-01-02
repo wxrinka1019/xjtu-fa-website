@@ -919,7 +919,6 @@
           `
             )
             .join('')}
-          ${topScorers.length > LEADERBOARD_PREVIEW_LIMIT ? `<div class="lb-footer-link">查看全部 ${topScorers.length} 人射手榜 →</div>` : ''}
         </a>
       `);
     }
@@ -949,7 +948,6 @@
           `
             )
             .join('')}
-          ${topAssisters.length > LEADERBOARD_PREVIEW_LIMIT ? `<div class="lb-footer-link">查看全部 ${topAssisters.length} 人助攻榜 →</div>` : ''}
         </a>
       `);
     }
@@ -985,7 +983,6 @@
           `
             )
             .join('')}
-          ${playerCards.length > LEADERBOARD_PREVIEW_LIMIT ? `<div class="lb-footer-link">查看全部 ${playerCards.length} 人红黄牌榜 →</div>` : ''}
         </a>
       `);
     }
@@ -1019,7 +1016,6 @@
           `
             )
             .join('')}
-          ${teamCards.length > LEADERBOARD_PREVIEW_LIMIT ? `<div class="lb-footer-link">查看全部 ${teamCards.length} 支球队红黄牌榜 →</div>` : ''}
         </a>
       `);
     }

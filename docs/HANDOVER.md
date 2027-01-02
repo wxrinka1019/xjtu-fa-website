@@ -1,6 +1,6 @@
 # 西安交通大学学生足球协会官方网站（XJTUFA）换届交接与运维手册
 
-> 适用版本：**`v3.0.1`**  
+> 适用版本：**`v2.7.2`**  
 > 官方全称：西安交通大学学生足球协会（中文简称：交大足协 / 西交足协；英文简称：XJTUFA）  
 > 正式域名：`https://xjtufa.org`
 
@@ -8,7 +8,7 @@
 
 ## 1. 站点架构与目录说明
 
-本项目采用 **零构建工具依赖的原生 Node.js + Express + SQLite (`sql.js`) + 原生 HTML/CSS/JS** 架构，专为低内存免费 Node.js 托管环境（如 Altare）优化，并已在 `v3.0.0` 完成全量模块化拆分：
+本项目采用 **零构建工具依赖的原生 Node.js + Express + SQLite (`sql.js`) + 原生 HTML/CSS/JS** 架构，专为低内存免费 Node.js 托管环境（如 Altare）优化，并已在 `v2.7.0` 完成全量模块化拆分：
 
 ```text
 xjtu-fa-website/
@@ -48,7 +48,7 @@ xjtu-fa-website/
 ├── tests/
 │   ├── run-all.js                     # 一键运行全部测试套件
 │   ├── static-and-ui.test.js          # 静态与 VM 弹窗交互回归
-│   ├── e2e-full.test.js               # 全量 API / 隐私 / 备份 / v3.0.0 E2E 测试
+│   ├── e2e-full.test.js               # 全量 API / 隐私 / 备份 / v2.7.x E2E 测试
 │   └── e2e-upgrade.test.js            # 旧库升级无损迁移测试
 └── .github/workflows/ci.yml           # GitHub Actions 自动审计、测试与 Release 打包
 ```
