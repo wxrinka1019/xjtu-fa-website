@@ -67,6 +67,13 @@
     return 'badge-cat-other';
   }
 
+  function getNoticeBadgeClass(cat) {
+    if (cat === '赛事通知') return 'badge-green';
+    if (cat === '招新公告') return 'badge-gold';
+    if (cat === '训练安排') return 'badge-blue';
+    return 'badge-gray';
+  }
+
   function reorderArray(list, idx, direction, toExtreme = false) {
     if (!Array.isArray(list) || idx < 0 || idx >= list.length) return false;
     if (direction === 'up') {
@@ -1716,7 +1723,7 @@
                         ${n.is_pinned ? '<span class="badge badge-gold" style="margin-right:4px;">置顶</span>' : ''}
                         <strong>${escapeHtml(n.title)}</strong>
                       </td>
-                      <td style="text-align:center;"><span class="badge badge-blue">${escapeHtml(n.category)}</span></td>
+                      <td style="text-align:center;"><span class="badge ${getNoticeBadgeClass(n.category)}">${escapeHtml(n.category)}</span></td>
                       <td style="text-align:center;">${renderPublishStatusBadge(n)}</td>
                       <td style="text-align:center;">${escapeHtml(n.author_name)}</td>
                       <td style="white-space:nowrap;text-align:center;">${formatDate(n.published_at)}</td>
@@ -2021,7 +2028,7 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-outline btn-sm" id="resManagePubBtn">发布部门管理</button>
-            <button type="button" class="btn btn-green" id="addResBtn">+ 上传 / 新增资料</button>
+            <button type="button" class="btn btn-green" id="addResBtn">+ 新增资料</button>
           </div>
         </div>
 
@@ -2125,7 +2132,7 @@
     const publishers = await window.AdminFootball.fetchPublishers();
 
     openModal({
-      title: isEdit ? '编辑资料文件' : '上传 / 新增资料文件',
+      title: isEdit ? '编辑资料' : '新增资料',
       bodyHtml: `
         <div class="form-group">
           <label class="form-label" for="rsTitle">资料名称 *</label>
@@ -4133,7 +4140,7 @@
                 <label class="form-label" style="margin:0;">文件列表（${cfg.emblem_files.length}）</label>
                 <div>
                   <input type="file" id="idEmblemUploadInput" multiple class="hidden">
-                  <button type="button" class="btn btn-outline btn-sm" id="idEmblemUploadBtn">+ 批量上传文件</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="idEmblemUploadBtn">+ 上传文件</button>
                 </div>
               </div>
               ${renderFileListHtml(cfg.emblem_files, 'emblem')}
@@ -4160,7 +4167,7 @@
                 <label class="form-label" style="margin:0;">文件列表（${cfg.combo_files.length}）</label>
                 <div>
                   <input type="file" id="idComboUploadInput" multiple class="hidden">
-                  <button type="button" class="btn btn-outline btn-sm" id="idComboUploadBtn">+ 批量上传文件</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="idComboUploadBtn">+ 上传文件</button>
                 </div>
               </div>
               ${renderFileListHtml(cfg.combo_files, 'combo')}
@@ -4230,7 +4237,7 @@
                           <label class="form-label" style="margin:0;">标识文件（${ann.files.length}）</label>
                           <div>
                             <input type="file" data-ann-upload-input="${aIdx}" multiple class="hidden">
-                            <button type="button" class="btn btn-outline btn-sm" data-ann-upload-btn="${aIdx}">+ 批量上传文件</button>
+                            <button type="button" class="btn btn-outline btn-sm" data-ann-upload-btn="${aIdx}">+ 上传文件</button>
                           </div>
                         </div>
                         ${renderFileListHtml(ann.files, `ann-${aIdx}`)}

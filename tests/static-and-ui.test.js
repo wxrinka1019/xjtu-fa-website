@@ -784,13 +784,60 @@ assert.ok(providedCtxProps.has('modalBody') && providedCtxProps.has('modalFooter
   // 7) v2.7.3 文案梳理、格式统一、冗余清理回归断言
   const adminHtml = readWs('public/admin.html');
   const ftToolsCode = readWs('public/js/admin/football-tools.js');
+  const ftCompCode = readWs('public/js/admin/football-competition.js');
+  const ftEntCode = readWs('public/js/admin/football-entities.js');
+  const siteXcrCode = readWs('public/js/site/football-xcr.js');
   assert.ok(!siteJsCode.includes('存档详情') && !siteJsCode.includes('（外部链接）') && !siteJsCode.includes('（发到微信/QQ自动显示'), 'site.js 应已清理旧词「存档详情」与冗余括号提示');
   assert.ok(!adminHtml.includes('协会与系统（高级管理员）'), 'admin.html 侧边栏分组不应再带冗余「（高级管理员）」');
   assert.ok(!adminJs.includes('恢复选中 (0)') && !adminJs.includes('彻底删除选中 (0)') && !adminJs.includes('建议上传黑色文字图片'), 'admin.js 应已统一全角括号并删除多余提示');
   assert.ok(siteJsCode.includes('社长|会长|主席') && adminJs.includes('社长|会长|主席'), '前后台 isPresidiumRole 均应包含「社长」');
   assert.ok(!ftToolsCode.includes('比赛场地（每天每块场地') && !ftToolsCode.includes('结束日期（自动生成）') && !ftToolsCode.includes('双循环（主客对调）'), 'football-tools.js 应已精简自动编排冗余括号');
 
-  console.log('=== ALL v2.7.3 STATIC & UI ASSERTIONS PASSED! ===');
+  // 8) v2.7.4 后台公告分类底色统一、按钮文案精简与 XCR 每月 1 日 / 9 月 1 日自动衰减回归断言
+  assert.ok(
+    adminJs.includes('function getNoticeBadgeClass(cat)') &&
+      adminJs.includes('getNoticeBadgeClass(n.category)') &&
+      adminJs.includes("if (cat === '赛事通知') return 'badge-green';") &&
+      adminJs.includes("if (cat === '招新公告') return 'badge-gold';") &&
+      adminJs.includes("if (cat === '训练安排') return 'badge-blue';"),
+    '后台通知公告分类底色应与前台保持一致'
+  );
+  assert.ok(adminJs.includes('+ 新增资料'), '资料按钮文案应为「+ 新增资料」');
+  const adminAllUi = adminJs + '\n' + ftCompCode + '\n' + ftEntCode + '\n' + ftToolsCode;
+  const adminBtnMatches = Array.from(adminAllUi.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)).map((m) => m[1]).join('\n');
+  for (const removedLabel of [
+    '📄 一键导出秩序册',
+    '+ 上传 / 新增资料',
+    '+ 批量上传文件',
+    '+ 一键批量添加球员',
+    '+ 批量添加参赛球队',
+    '批量更改参赛球队分组',
+    '一键生成赛程图',
+    '一键生成赛果图',
+    '一键导出赛果',
+    '批量快捷导入',
+    '批量导入 Excel/CSV',
+    '批量粘贴赛况',
+    '确认批量导入',
+    '确认批量添加',
+  ]) {
+    assert.ok(!adminBtnMatches.includes(removedLabel), '后台按钮文案不应再残留: ' + removedLabel);
+  }
+  assert.ok(!adminAllUi.includes("'确认批量导入'") && !adminAllUi.includes("'确认批量添加"), '动态按钮文案不应再残留「确认批量导入/添加」');
+  assert.ok(!siteXcrCode.includes('-15'), 'football-xcr.js 不应再残留 -15 默认更新日期');
+  assert.strictEqual(dateCtx.formatTooltipFullDate('2026-09-01', false), '2026.09.01 星期二');
+  assert.strictEqual(dateCtx.formatTooltipFullDate('2026-09-01', true), 'Tuesday 1 September 2026');
+
+  const xcrMod = require(path.join(ROOT, 'src/utils/stats/xcr.js'));
+  assert.strictEqual(xcrMod.getLatestPublishedReleaseMonthKey(new Date('2026-08-31T15:59:00Z')), '2026-08', '北京时间 2026-08-31 23:59 最新更新月应为 2026-08');
+  assert.strictEqual(xcrMod.getLatestPublishedReleaseMonthKey(new Date('2026-08-31T16:00:00Z')), '2026-09', '北京时间 2026-09-01 00:00 最新更新月应切换为 2026-09');
+  assert.strictEqual(xcrMod.getXjtufaReleaseMonthKey('2026-04-30 23:59'), '2026-05', '4 月 30 日比赛计入 2026-05-01 榜单');
+  assert.strictEqual(xcrMod.getXjtufaReleaseMonthKey('2026-05-01 00:00'), '2026-06', '5 月 1 日 00:00 比赛计入次月 2026-06-01 榜单');
+  assert.strictEqual(xcrMod.getXjtufaReleaseMonthKey('2026-05-01 16:00'), '2026-06', '5 月 1 日比赛计入次月 2026-06-01 榜单');
+  assert.strictEqual(xcrMod.getXjtufaReleaseMonthKey('2026-12-31 23:59'), '2027-01', '12 月 31 日比赛计入次年 2027-01-01 榜单');
+  assert.strictEqual(xcrMod.getXjtufaReleaseMonthKey('2027-01-01 12:00'), '2027-02', '1 月 1 日比赛计入 2027-02-01 榜单');
+
+  console.log('=== ALL v2.7.4 STATIC & UI ASSERTIONS PASSED! ===');
 })().catch((err) => {
   console.error('verify_v550 FAILED:', err);
   process.exit(1);

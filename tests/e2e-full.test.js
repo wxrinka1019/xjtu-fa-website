@@ -577,13 +577,29 @@ async function run() {
     assert.strictEqual(searchByEn.status, 200);
     assert.ok(searchByEn.body.teams.some((t) => t.id === tHome.body.id && t.name_en === 'Pengkang College FC'), '全站搜索应支持球队英文名检索');
 
-    console.log('4.8. 验证交大足协书院排名（XCR）与 XJTUFA-SUM 精确数学规则（基准1200、4球封顶G、PSO、淘汰赛保护、新生杯50%与跨学年25%回归）...');
-    // 验证当前 2 场春季联赛小组赛后的精确积分：
+    console.log('4.8. 验证交大足协书院排名（XCR）与 XJTUFA-SUM 精确数学规则（基准1200、4球封顶G、PSO、淘汰赛保护、新生杯50%、每月1日更新与每年9月1日自动衰减）...');
+    // 验证当前 2 场春季联赛小组赛后的精确积分（M1: 2026-04-10, M2: 2026-04-12）：
     // M1: 彭康 2:1 仲英 (I=30, G=1.0, We=0.5) => 彭康 1215.00, 仲英 1185.00
     // M2: 仲英 1:1 彭康 (I=30, G=1.0, dr=-30 => We_away=0.4569335) => 仲英 +1.292 => 1186.29, 彭康 1213.71
+    // 由于当前时钟（2027-01-02）已过 2026-09-01，即使尚未录入 2026-2027 学年比赛，也应自动结算 25% 回归衰减：
+    // 1200 + 0.75 * (1213.708 - 1200) = 1210.28
     assert.strictEqual(pubTeamDetail.body.item.ranking_algorithm, 'XJTUFA-SUM');
     assert.strictEqual(pubTeamDetail.body.item.ranking_system, 'XCR');
-    assert.strictEqual(pubTeamDetail.body.item.stats.ranking_points, 1213.71, '2 场小组赛后彭康 XCR 积分应为 1213.71');
+    const preRevM2 = pubTeamDetail.body.item.ranking_ledger.find((e) => e.type === 'match' && e.seq === 2);
+    assert.ok(preRevM2, '应存在第 2 场小组赛流水');
+    assert.strictEqual(preRevM2.rating_after, 1213.71, '2 场小组赛赛后彭康 XCR 积分应为 1213.71');
+    const autoRevInit = pubTeamDetail.body.item.ranking_ledger.find((e) => e.type === 'reversion');
+    const nowBjInit = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    const passed2026Sep1 = nowBjInit.getUTCFullYear() > 2026 || (nowBjInit.getUTCFullYear() === 2026 && nowBjInit.getUTCMonth() + 1 >= 9);
+    if (passed2026Sep1) {
+      assert.ok(autoRevInit, '超过 2026-09-01 后即使无新学年比赛也应自动触发衰减记录');
+      assert.strictEqual(autoRevInit.reversion_date, '2026-09-01');
+      assert.strictEqual(autoRevInit.from_season, '2025-2026学年');
+      assert.strictEqual(autoRevInit.to_season, '2026-2027学年');
+      assert.strictEqual(pubTeamDetail.body.item.stats.ranking_points, 1210.28, '2026-09-01 自动衰减后实时积分应为 1210.28');
+    } else {
+      assert.strictEqual(pubTeamDetail.body.item.stats.ranking_points, 1213.71);
+    }
     assert.strictEqual(pubTeamDetail.body.item.stats.category_rank, 1);
     assert.strictEqual(pubTeamDetail.body.item.stats.rated_matches_count, 2);
 
@@ -715,8 +731,8 @@ async function run() {
 
     const homeAfterNext = await reqRaw('GET', `/api/public/teams/${tHome.body.id}`);
     const ledgerHome = homeAfterNext.body.item.ranking_ledger;
-    const revEntry = ledgerHome.find((e) => e.type === 'reversion');
-    assert.ok(revEntry, '跨入 2026-2027 学年必须触发跨学年 25% 换血回归记录');
+    const revEntry = ledgerHome.find((e) => e.type === 'reversion' && e.reversion_date === '2026-09-01');
+    assert.ok(revEntry, '跨入 2026-2027 学年必须触发 2026-09-01 跨学年 25% 换血回归记录');
     assert.strictEqual(revEntry.from_season, '2025-2026学年');
     assert.strictEqual(revEntry.to_season, '2026-2027学年');
     assert.strictEqual(revEntry.retention, 0.75);
@@ -761,33 +777,59 @@ async function run() {
     assert.strictEqual(fullRankings.body.teams[0].highest_rank, 1, '彭康最高排名应为第 1 名');
     assert.strictEqual(fullRankings.body.teams[0].lowest_rank, 1, '彭康最低排名应为第 1 名');
     assert.strictEqual(fullRankings.body.teams[0].average_rank, 1, '彭康平均排名应为 1.0');
-    assert.strictEqual(fullRankings.body.teams[0].monthly_ranks.length, 7, '每个球队应自带完整单队月度排名历史数组');
+    const nowBj = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    const capY = nowBj.getUTCFullYear();
+    const capMo = nowBj.getUTCMonth() + 1;
+    const latestAllowedYm = `${capY}-${String(capMo).padStart(2, '0')}`;
+    let futureY = capY;
+    let futureMo = capMo + 1;
+    if (futureMo > 12) {
+      futureMo = 1;
+      futureY += 1;
+    }
+    const forbiddenFutureYm = `${futureY}-${String(futureMo).padStart(2, '0')}`;
+
+    const mh = fullRankings.body.monthly_history;
+    assert.ok(fullRankings.body.teams[0].monthly_ranks.length === mh.months.length, '每个球队应自带完整单队月度排名历史数组');
     assert.strictEqual(homeAfterNext.body.item.stats.highest_rank, 1, '球队详情接口应返回 highest_rank');
     assert.strictEqual(homeAfterNext.body.item.stats.lowest_rank, 1, '球队详情接口应返回 lowest_rank');
     assert.strictEqual(homeAfterNext.body.item.stats.average_rank, 1, '球队详情接口应返回 average_rank');
 
-    const mh = fullRankings.body.monthly_history;
-    assert.deepStrictEqual(
-      mh.months,
-      ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'],
-      '月度折线图时间轴必须按自然月连续生成（2026-04 至 2026-10 共 7 个统一更新月度点）'
-    );
-    assert.deepStrictEqual(
-      mh.dates,
-      ['2026-04-15', '2026-05-15', '2026-06-15', '2026-07-15', '2026-08-15', '2026-09-15', '2026-10-15'],
-      '月度折线图默认每月 15 日统一更新日期数组必须精确为 YYYY-MM-15'
+    assert.strictEqual(mh.months[0], '2026-05', '2026-04-10 比赛应在 2026-05-01 首次上榜');
+    assert.strictEqual(mh.months[mh.months.length - 1], latestAllowedYm, `月度折线图应连续延伸至当前已到达的 ${latestAllowedYm}`);
+    assert.ok(
+      mh.dates.every((d) => /^\d{4}-\d{2}-01$/.test(d)),
+      '月度折线图每月 1 日统一更新日期数组必须全部精确为 YYYY-MM-01'
     );
     assert.strictEqual(mh.series.length, 2);
     const homeSeries = mh.series.find((s) => s.team_id === tHome.body.id);
     const awaySeries = mh.series.find((s) => s.team_id === tAway.body.id);
-    assert.strictEqual(
-      homeSeries.points[0],
-      1213.71,
-      '2026-04-15 快照应仅包含 4 月 15 日及之前的 M1/M2（1213.71），不得提前纳入 4 月 25 日的 M4'
+    const idxMay = mh.dates.indexOf('2026-05-01');
+    const idxJun = mh.dates.indexOf('2026-06-01');
+    const idxSep = mh.dates.indexOf('2026-09-01');
+    const idxOct = mh.dates.indexOf('2026-10-01');
+    const idxNov = mh.dates.indexOf('2026-11-01');
+    assert.ok(idxMay >= 0 && idxJun > idxMay && idxSep > idxJun && idxOct > idxSep && idxNov > idxOct, '时间轴应包含 2026-05-01 / 06-01 / 09-01 / 10-01 / 11-01');
+    assert.ok(
+      homeSeries.points[idxMay] > 1213.71,
+      '2026-05-01 快照应包含 2026-04-10/12/25 全部 4 月比赛'
     );
     assert.ok(
-      homeSeries.points[1] > 1213.71,
-      '4 月 25 日（M4）与 5 月 1 日（M5）赛果应计入 2026-05-15 更新节点'
+      homeSeries.points[idxJun] > homeSeries.points[idxMay],
+      '2026-05-01 当天的总决赛 M5 应归入 2026-06-01 快照（不计入 2026-05-01）'
+    );
+    assert.ok(
+      Math.abs(homeSeries.points[idxSep] - (1200 + 0.75 * (homeSeries.points[idxJun] - 1200))) <= 0.1,
+      '2026-09-01 快照应基于 2026-06-01 积分自动完成 25% 学年回归衰减'
+    );
+    assert.strictEqual(
+      homeSeries.points[idxOct],
+      homeSeries.points[idxSep],
+      '2026-10-01 快照不应提前纳入 2026-10-12 的新生杯比赛'
+    );
+    assert.ok(
+      homeSeries.points[idxNov] > homeSeries.points[idxOct],
+      '2026-11-01 快照应纳入 2026-10-12 的新生杯比赛'
     );
     assert.strictEqual(homeSeries.ranks[homeSeries.ranks.length - 1], 1);
     assert.strictEqual(awaySeries.ranks[awaySeries.ranks.length - 1], 2);
@@ -797,33 +839,15 @@ async function run() {
       '最新月份统一快照积分必须与实时榜单精确一致'
     );
 
-    // 验证当月 16 日及之后完赛的比赛不会在折线图中提前生成未到达的未来月份（如未到 2027-01 时不得出现 2027-01）
-    const nowBj = new Date(Date.now() + 8 * 60 * 60 * 1000);
-    let capY = nowBj.getUTCFullYear();
-    let capMo = nowBj.getUTCMonth() + 1;
-    if (nowBj.getUTCDate() < 15) {
-      capMo -= 1;
-      if (capMo < 1) {
-        capMo = 12;
-        capY -= 1;
-      }
-    }
-    const latestAllowedYm = `${capY}-${String(capMo).padStart(2, '0')}`;
-    let futureY = capY;
-    let futureMo = capMo + 1;
-    if (futureMo > 12) {
-      futureMo = 1;
-      futureY += 1;
-    }
-    const forbiddenFutureYm = `${futureY}-${String(futureMo).padStart(2, '0')}`;
-    const post15Match = await reqRaw(
+    // 验证当月 1 日及之后完赛的比赛不会在折线图中提前生成未到达的未来月份，也不计入当月快照
+    const post1Match = await reqRaw(
       'POST',
       `/api/admin/archives/${archNext.body.id}/matches`,
       {
         match_no: '99',
         stage: '小组赛',
         round_name: 'A组第2轮',
-        match_time: `${latestAllowedYm}-20 14:00`,
+        match_time: `${latestAllowedYm}-01 14:00`,
         venue: '兴庆校区-东南足球场',
         home_team_id: tHome.body.id,
         away_team_id: tAway.body.id,
@@ -833,26 +857,32 @@ async function run() {
       },
       cookie
     );
-    assert.strictEqual(post15Match.status, 201);
-    const rankingsWithPost15 = await reqRaw('GET', '/api/public/teams/rankings');
-    assert.strictEqual(rankingsWithPost15.status, 200);
-    const monthsAfterPost15 = rankingsWithPost15.body.monthly_history.months;
+    assert.strictEqual(post1Match.status, 201);
+    const rankingsWithPost1 = await reqRaw('GET', '/api/public/teams/rankings');
+    assert.strictEqual(rankingsWithPost1.status, 200);
+    const monthsAfterPost1 = rankingsWithPost1.body.monthly_history.months;
     assert.ok(
-      !monthsAfterPost15.includes(forbiddenFutureYm),
-      `未到 ${forbiddenFutureYm}-15 时折线图严禁提前出现未来月份 ${forbiddenFutureYm}（实际：${monthsAfterPost15.join(',')}）`
+      !monthsAfterPost1.includes(forbiddenFutureYm),
+      `未到 ${forbiddenFutureYm}-01 时折线图严禁提前出现未来月份 ${forbiddenFutureYm}（实际：${monthsAfterPost1.join(',')}）`
     );
     assert.strictEqual(
-      monthsAfterPost15[monthsAfterPost15.length - 1],
+      monthsAfterPost1[monthsAfterPost1.length - 1],
       latestAllowedYm,
       `折线图最晚月份应封顶于当前已到达的 ${latestAllowedYm}`
     );
+    const homeSeriesAfterPost1 = rankingsWithPost1.body.monthly_history.series.find((s) => s.team_id === tHome.body.id);
+    assert.strictEqual(
+      homeSeriesAfterPost1.points[homeSeriesAfterPost1.points.length - 1],
+      homeSeries.points[homeSeries.points.length - 1],
+      '当月 1 日完赛的场次不得计入当月 1 日快照（须留到下月 1 日结算）'
+    );
     assert.ok(
-      rankingsWithPost15.body.teams[0].ranking_points > fullRankings.body.teams[0].ranking_points,
-      '当月 15 日后已完赛的场次仍应实时计入当前积分'
+      rankingsWithPost1.body.teams[0].ranking_points > fullRankings.body.teams[0].ranking_points,
+      '当月 1 日已完赛的场次仍应实时计入当前积分'
     );
     // 清理临时测试比赛以免影响后续日历/计数断言
-    const delPost15 = await reqRaw('DELETE', `/api/admin/matches/${post15Match.body.id}`, null, cookie);
-    assert.strictEqual(delPost15.status, 200);
+    const delPost1 = await reqRaw('DELETE', `/api/admin/matches/${post1Match.body.id}`, null, cookie);
+    assert.strictEqual(delPost1.status, 200);
 
     console.log('5. 验证跨赛事比赛日历 API 与 .ics 日历文件导出...');
     const calAll = await reqRaw('GET', '/api/public/calendar?month=2026-04');
@@ -2106,7 +2136,7 @@ async function run() {
       assert.ok(sw.raw.includes('/api/') && sw.raw.includes('/admin'), '/sw.js 应绕过 /api/ 与 /admin');
     }
 
-    console.log('=== ALL v2.7.2 E2E ASSERTIONS PASSED! ===');
+    console.log('=== ALL v2.7.4 E2E ASSERTIONS PASSED! ===');
   } finally {
     await stopServer(server);
     fs.rmSync(SCRATCH_DATA, { recursive: true, force: true });

@@ -63,7 +63,7 @@
     const defaultShowScorers = isResults && baseList.length <= 12;
 
     getCtx().openModal({
-      title: `一键生成${kindLabel}图`,
+      title: `生成${kindLabel}图`,
       size: 'sm',
       bodyHtml: `
         <div class="form-group">
@@ -824,7 +824,7 @@
         <div style="padding:14px;background:#f8fbff;border:1px solid #cbdcf5;border-radius:var(--radius-md);margin-bottom:16px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
             <div style="font-weight:800;font-size:14px;color:var(--xjtu-blue-dark);">+ 录入赛况</div>
-            <button type="button" class="btn btn-green btn-sm" id="evToggleBatchBtn" style="padding:3px 10px;font-size:12.5px;">批量粘贴赛况</button>
+            <button type="button" class="btn btn-green btn-sm" id="evToggleBatchBtn" style="padding:3px 10px;font-size:12.5px;">粘贴赛况</button>
           </div>
 
           <div id="evBatchBox" class="bi-inline-box hidden">
@@ -1405,7 +1405,7 @@
       footerHtml: `
         <button type="button" class="btn btn-outline" id="biCancelBtn">取消</button>
         <button type="button" class="btn btn-outline" id="biPreviewBtn">解析并预览校验</button>
-        <button type="button" class="btn btn-primary" id="biConfirmBtn" disabled>确认批量导入</button>
+        <button type="button" class="btn btn-primary" id="biConfirmBtn" disabled>确认导入</button>
       `,
     });
 
@@ -1420,7 +1420,7 @@
     const invalidatePreview = () => {
       previewPassed = false;
       confirmBtn.disabled = true;
-      confirmBtn.textContent = '确认批量导入';
+      confirmBtn.textContent = '确认导入';
     };
 
     rawTextEl.addEventListener('input', invalidatePreview);
@@ -1609,7 +1609,7 @@
         if (typeof onImported === 'function') onImported();
       } catch (err) {
         confirmBtn.disabled = false;
-        confirmBtn.textContent = '确认批量导入';
+        confirmBtn.textContent = '确认导入';
         showToast(err.message || '批量导入失败', 'error');
       }
     });

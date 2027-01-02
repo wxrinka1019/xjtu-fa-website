@@ -9,6 +9,21 @@
 
 ---
 
+## [v2.7.4] - 2027-01-02 · 修改与优化
+
+### 后台公告分类底色统一、按钮文案精简与 XCR 每月 1 日更新 / 每年 9 月 1 日自动衰减结算
+- **后台通知公告分类底色与前台统一（[admin.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin.js)）**：新增 `getNoticeBadgeClass`，将 `赛事通知`（绿）、`招新公告`（金）、`训练安排`（蓝）、`常规通知`及其他（灰）与前台 `getCategoryBadgeClass` 保持完全一致。
+- **后台按钮文案精简（[admin.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin.js)、[football-competition.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin/football-competition.js)、[football-entities.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin/football-entities.js)、[football-tools.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin/football-tools.js)）**：
+  - `📄 一键导出秩序册` 去掉 Emoji 与「一键」→ `导出秩序册`；
+  - `+ 上传 / 新增资料` → `+ 新增资料`，弹窗标题同步改为 `新增资料` / `编辑资料`；
+  - 删除各按钮上多余的「一键」与「批量」（如 `生成赛程图`、`生成赛果图`、`导出赛果`、`快捷导入`、`+ 添加球员`、`+ 添加参赛球队`、`更改参赛球队分组`、`导入 Excel/CSV`、`粘贴赛况`、`+ 上传文件`、`确认添加`、`确认导入`）。
+- **XCR 积分更新日期与学年衰减结算调整（[xcr.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/stats/xcr.js)、[football-xcr.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site/football-xcr.js)）**：
+  - XCR 月度榜单更新日期由每月 15 日改为 **每月 1 日**（仅统计截止上个月底的比赛，本月 1 日起全部比赛归入次月 1 日结算），折线图与提示卡片默认日期同步为 `YYYY-MM-01`；
+  - 学年跨年度 25% 回归衰减由“新学年首场比赛被动触发”改为 **每年 9 月 1 日自动结算**（即使尚未录入新学年比赛也按日历时间自动生成 `YYYY-09-01` 回归记录并体现在积分与月度折线图中，且严格早于同日比赛），流水行显示衰减日期。
+- 静态资源缓存版本号统一更新为 `?v=20270102e`。
+
+---
+
 ## [v2.7.3] - 2027-01-02 · 修改与优化
 
 ### 全站前后台文案梳理、格式统一、冗余清理与版面优化

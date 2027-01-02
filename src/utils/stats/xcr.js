@@ -36,7 +36,7 @@ function parseAcademicSeasonInfo(academicYear, fallbackDateStr) {
   if (mDate) {
     const y = parseInt(mDate[1], 10);
     const mo = parseInt(mDate[2], 10);
-    const startY = mo >= 8 ? y : y - 1;
+    const startY = mo >= 9 ? y : y - 1;
     return { year: startY, label: `${startY}-${startY + 1}学年` };
   }
   const mYear = (ay || ds).match(/(\d{4})/);
@@ -95,18 +95,10 @@ function getXjtufaSumGdMultiplier(absGoalDiff, isPso) {
 }
 
 function getLatestPublishedReleaseMonthKey(nowDate = new Date()) {
-  // 按北京时间（UTC+8）判定当前已经到达的最新一次「每月 15 日」榜单更新月份，避免提前出现未来月份
+  // 按北京时间（UTC+8）判定当前已经到达的最新一次「每月 1 日」榜单更新月份，避免提前出现未来月份
   const bj = new Date(nowDate.getTime() + 8 * 60 * 60 * 1000);
-  let y = bj.getUTCFullYear();
-  let mo = bj.getUTCMonth() + 1;
-  const day = bj.getUTCDate();
-  if (day < 15) {
-    mo -= 1;
-    if (mo < 1) {
-      mo = 12;
-      y -= 1;
-    }
-  }
+  const y = bj.getUTCFullYear();
+  const mo = bj.getUTCMonth() + 1;
   return `${y}-${String(mo).padStart(2, '0')}`;
 }
 
@@ -114,15 +106,11 @@ function getXjtufaReleaseMonthKey(timeKey) {
   const m = String(timeKey || '').match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/);
   if (!m || m[1] === '9999') return '';
   let y = parseInt(m[1], 10);
-  let mo = parseInt(m[2], 10);
-  const day = m[3] ? parseInt(m[3], 10) : 15;
-  // 每月 15 日统一更新：15 日及之前的比赛计入当月 15 日榜单，16 日及之后的比赛计入次月 15 日榜单
-  if (day > 15) {
-    mo += 1;
-    if (mo > 12) {
-      mo = 1;
-      y += 1;
-    }
+  let mo = parseInt(m[2], 10) + 1;
+  // 每月 1 日仅统计截止上个月底的比赛：当月 1 日及之后的全部比赛一律归入次月 1 日榜单
+  if (mo > 12) {
+    mo = 1;
+    y += 1;
   }
   return `${y}-${String(mo).padStart(2, '0')}`;
 }
@@ -155,7 +143,7 @@ function buildConsecutiveMonths(startYm, endYm) {
   return out;
 }
 
-function computeAllTeamStatsBundle() {
+function computeAllTeamStatsBundle(nowDate = new Date()) {
   const teams = db.all('SELECT id, name, name_en, category, logo_url, base_honors, honors_json FROM teams');
   const map = new Map();
 
@@ -476,57 +464,117 @@ function computeAllTeamStatsBundle() {
       if (!cfg) continue;
 
       const seasonInfo = parseAcademicSeasonInfo(arch.academic_year, m.match_time || arch.event_date);
-      const timeKey = normalizeMatchTimeSortKey(m.match_time) || normalizeMatchTimeSortKey(arch.event_date) || '9999-99-99 00:00';
-      const monthKey = getXjtufaReleaseMonthKey(timeKey);
+      const rawTimeKey = normalizeMatchTimeSortKey(m.match_time) || normalizeMatchTimeSortKey(arch.event_date) || '9999-99-99 00:00';
+      const hasRealDate = rawTimeKey && !rawTimeKey.startsWith('9999-');
+      const effectiveTimeKey = hasRealDate
+        ? rawTimeKey
+        : seasonInfo.year > 0
+        ? `${seasonInfo.year}-10-01 00:00`
+        : '9999-99-99 00:00';
+      const effectiveDateMatch = effectiveTimeKey.match(/^(\d{4})-(\d{2})/);
+      const effectiveSeasonYear =
+        effectiveDateMatch && effectiveDateMatch[1] !== '9999'
+          ? parseInt(effectiveDateMatch[2], 10) >= 9
+            ? parseInt(effectiveDateMatch[1], 10)
+            : parseInt(effectiveDateMatch[1], 10) - 1
+          : seasonInfo.year;
+      const effectiveSeasonLabel =
+        effectiveSeasonYear > 0 ? `${effectiveSeasonYear}-${effectiveSeasonYear + 1}学年` : seasonInfo.label;
+      const monthKey = getXjtufaReleaseMonthKey(effectiveTimeKey);
       const matchNoNum = (() => {
         const mm = String(m.match_no || '').match(/\d+/);
         return mm ? parseInt(mm[0], 10) : 999999;
       })();
 
       eligibleMatches.push({
+        eventKind: 'match',
+        priority: 1,
         match: m,
         arch,
         cfg,
-        seasonYear: seasonInfo.year,
-        seasonLabel: seasonInfo.label,
-        timeKey,
+        seasonYear: effectiveSeasonYear,
+        seasonLabel: effectiveSeasonLabel,
+        timeKey: rawTimeKey,
+        effectiveTimeKey,
         monthKey,
         matchNoNum,
       });
     }
   }
 
-  eligibleMatches.sort((a, b) => {
-    if (a.seasonYear !== b.seasonYear) return a.seasonYear - b.seasonYear;
-    if (a.timeKey !== b.timeKey) return a.timeKey.localeCompare(b.timeKey);
-    if (a.match.archive_id === b.match.archive_id && a.matchNoNum !== b.matchNoNum) {
-      return a.matchNoNum - b.matchNoNum;
+  // 生成统一按月（每月 1 日）时间轴与每年 9 月 1 日自动结算学年衰减事件
+  const bjNow = new Date(nowDate.getTime() + 8 * 60 * 60 * 1000);
+  const nowY = bjNow.getUTCFullYear();
+  const nowMo = bjNow.getUTCMonth() + 1;
+  const latestPublishedYm = getLatestPublishedReleaseMonthKey(nowDate);
+  const nowRevYear = nowMo >= 9 ? nowY : nowY - 1;
+
+  const datedMatches = eligibleMatches
+    .filter((e) => !e.effectiveTimeKey.startsWith('9999-'))
+    .sort((a, b) => a.effectiveTimeKey.localeCompare(b.effectiveTimeKey));
+
+  const reversionEvents = [];
+  if (datedMatches.length > 0) {
+    const firstM = datedMatches[0].effectiveTimeKey.match(/^(\d{4})-(\d{2})/);
+    const lastM = datedMatches[datedMatches.length - 1].effectiveTimeKey.match(/^(\d{4})-(\d{2})/);
+    if (firstM && lastM) {
+      const firstY = parseInt(firstM[1], 10);
+      const firstMo = parseInt(firstM[2], 10);
+      const lastY = parseInt(lastM[1], 10);
+      const lastMo = parseInt(lastM[2], 10);
+      const firstRevYear = firstMo >= 9 ? firstY + 1 : firstY;
+      const matchRevYear = lastMo >= 9 ? lastY : lastY - 1;
+      const lastRevYear = Math.max(nowRevYear, matchRevYear);
+      for (let Y = firstRevYear; Y <= lastRevYear; Y++) {
+        reversionEvents.push({
+          eventKind: 'reversion',
+          priority: 0,
+          year: Y,
+          fromYear: Y - 1,
+          toYear: Y,
+          reversionDate: `${Y}-09-01`,
+          effectiveTimeKey: `${Y}-09-01 00:00`,
+          monthKey: `${Y}-09`,
+        });
+      }
     }
-    return a.match.id - b.match.id;
+  }
+
+  const timelineEvents = [...eligibleMatches, ...reversionEvents].sort((a, b) => {
+    if (a.effectiveTimeKey !== b.effectiveTimeKey) {
+      return a.effectiveTimeKey.localeCompare(b.effectiveTimeKey);
+    }
+    if (a.priority !== b.priority) return a.priority - b.priority;
+    if (a.eventKind === 'match' && b.eventKind === 'match') {
+      if (a.match.archive_id === b.match.archive_id && a.matchNoNum !== b.matchNoNum) {
+        return a.matchNoNum - b.matchNoNum;
+      }
+      return a.match.id - b.match.id;
+    }
+    return 0;
   });
 
-  // 生成统一按月（每月 15 日）时间轴：仅生成截至当前已到达的最新 15 日更新月，严禁提前展示未来月份（如未到 27 年 1 月时不展示 2027-01）
-  const latestPublishedYm = getLatestPublishedReleaseMonthKey();
-  const validMonthKeys = eligibleMatches.map((e) => e.monthKey).filter(Boolean).sort();
-  const publishedMonthKeys = validMonthKeys.filter((ym) => ym <= latestPublishedYm);
+  // 严禁提前展示未来月份（仅生成截至当前已到达的最新 1 日更新月，且自然延伸至 latestPublishedYm 以体现每年 9 月 1 日衰减）
+  const publishedMonthKeys = timelineEvents
+    .map((e) => e.monthKey)
+    .filter((ym) => ym && ym <= latestPublishedYm)
+    .sort();
   let timelineMonths = [];
   if (publishedMonthKeys.length > 0) {
     const firstMonth = publishedMonthKeys[0];
-    const rawMaxMonth = validMonthKeys[validMonthKeys.length - 1];
-    const endMonth = rawMaxMonth <= latestPublishedYm ? rawMaxMonth : latestPublishedYm;
-    timelineMonths = buildConsecutiveMonths(firstMonth, endMonth);
+    timelineMonths = buildConsecutiveMonths(firstMonth, latestPublishedYm);
   }
-  const timelineDates = timelineMonths.map((ym) => `${ym}-15`);
+  const timelineDates = timelineMonths.map((ym) => `${ym}-01`);
   const monthlySnapshots = new Map(); // ym -> Map(teamId -> { rank, points })
 
   const h2hBySeason = new Map();
-  let prevSeasonYear = null;
   let latestSeasonYear = null;
   let latestSeasonLabel = '';
 
-  const applySingleYearReversion = (fromY, toY) => {
+  const applySingleYearReversion = (fromY, toY, reversionDate) => {
     const fromLabel = `${fromY}-${fromY + 1}学年`;
     const toLabel = `${toY}-${toY + 1}学年`;
+    const revDateStr = reversionDate || `${toY}-09-01`;
     for (const cState of collegeStates.values()) {
       if (!cState.hasEntered) continue;
       const before = cState.rating;
@@ -535,6 +583,7 @@ function computeAllTeamStatsBundle() {
       cState.rating = after;
       cState.ledger.push({
         type: 'reversion',
+        reversion_date: revDateStr,
         from_season: fromLabel,
         to_season: toLabel,
         retention: XJTUFA_SUM_RETENTION,
@@ -542,6 +591,10 @@ function computeAllTeamStatsBundle() {
         delta: roundRating2(delta),
         rating_after: roundRating2(after),
       });
+    }
+    if (latestSeasonYear === null || toY > latestSeasonYear) {
+      latestSeasonYear = toY;
+      latestSeasonLabel = toLabel;
     }
   };
 
@@ -580,13 +633,7 @@ function computeAllTeamStatsBundle() {
   const processEligibleMatch = (item) => {
     const { match: m, arch, cfg, seasonYear, seasonLabel } = item;
 
-    if (prevSeasonYear !== null && seasonYear > prevSeasonYear && prevSeasonYear > 0) {
-      for (let y = prevSeasonYear; y < seasonYear; y++) {
-        applySingleYearReversion(y, y + 1);
-      }
-    }
-    if (seasonYear > 0) {
-      prevSeasonYear = seasonYear;
+    if (seasonYear > 0 && (latestSeasonYear === null || seasonYear >= latestSeasonYear)) {
       latestSeasonYear = seasonYear;
       latestSeasonLabel = seasonLabel;
     }
@@ -806,34 +853,42 @@ function computeAllTeamStatsBundle() {
     );
   };
 
+  const replayTimelineEvent = (ev) => {
+    if (ev.eventKind === 'reversion') {
+      applySingleYearReversion(ev.fromYear, ev.toYear, ev.reversionDate);
+    } else {
+      processEligibleMatch(ev);
+    }
+  };
+
   if (timelineMonths.length > 0) {
     const firstMonth = timelineMonths[0];
     const endMonth = timelineMonths[timelineMonths.length - 1];
-    const matchesByMonth = new Map();
-    const pendingMatches = [];
-    for (const item of eligibleMatches) {
-      // 当月 15 日之后的已完赛场次归入待发布的下一期 15 日快照，但仍实时计入当前积分与榜单
-      if (item.monthKey && item.monthKey > endMonth) {
-        pendingMatches.push(item);
+    const eventsByMonth = new Map();
+    const pendingEvents = [];
+    for (const ev of timelineEvents) {
+      // 当月 1 日及之后的已完赛场次归入待发布的下一期 1 日快照，但仍实时计入当前积分与榜单
+      if (ev.monthKey && ev.monthKey > endMonth) {
+        pendingEvents.push(ev);
         continue;
       }
-      const bucket = item.monthKey && item.monthKey >= firstMonth ? item.monthKey : firstMonth;
-      if (!matchesByMonth.has(bucket)) matchesByMonth.set(bucket, []);
-      matchesByMonth.get(bucket).push(item);
+      const bucket = ev.monthKey && ev.monthKey >= firstMonth ? ev.monthKey : firstMonth;
+      if (!eventsByMonth.has(bucket)) eventsByMonth.set(bucket, []);
+      eventsByMonth.get(bucket).push(ev);
     }
     for (const ym of timelineMonths) {
-      const bucketMatches = matchesByMonth.get(ym) || [];
-      for (const item of bucketMatches) {
-        processEligibleMatch(item);
+      const bucketEvents = eventsByMonth.get(ym) || [];
+      for (const ev of bucketEvents) {
+        replayTimelineEvent(ev);
       }
       captureMonthlySnapshot(ym);
     }
-    for (const item of pendingMatches) {
-      processEligibleMatch(item);
+    for (const ev of pendingEvents) {
+      replayTimelineEvent(ev);
     }
   } else {
-    for (const item of eligibleMatches) {
-      processEligibleMatch(item);
+    for (const ev of timelineEvents) {
+      replayTimelineEvent(ev);
     }
   }
 

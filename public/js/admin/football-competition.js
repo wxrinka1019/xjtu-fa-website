@@ -204,15 +204,15 @@
             <h2 class="panel-title">赛程（${matches.length} 场）</h2>
             <div class="toolbar-inline">
               <button type="button" class="btn btn-outline btn-sm" id="autoScheduleMatchesBtn">自动编排小组赛程</button>
-              <button type="button" class="btn btn-green btn-sm" id="batchImportMatchesBtn">批量快捷导入</button>
+              <button type="button" class="btn btn-green btn-sm" id="batchImportMatchesBtn">快捷导入</button>
               <button type="button" class="btn btn-primary btn-sm" id="addMatchBtn">+ 新增比赛</button>
             </div>
           </div>
           <div class="match-tools-bar">
-            <span class="match-tools-label">一键生成 / 导出：</span>
-            <button type="button" class="btn btn-outline btn-sm" id="genSchedulePosterBtn" ${matches.length ? '' : 'disabled'}>一键生成赛程图</button>
-            <button type="button" class="btn btn-outline btn-sm" id="genResultsPosterBtn" ${completedMatchesCount ? '' : 'disabled'}>一键生成赛果图</button>
-            <button type="button" class="btn btn-green btn-sm" id="exportResultsXlsxBtn" ${completedMatchesCount ? '' : 'disabled'}>一键导出赛果</button>
+            <span class="match-tools-label">生成 / 导出：</span>
+            <button type="button" class="btn btn-outline btn-sm" id="genSchedulePosterBtn" ${matches.length ? '' : 'disabled'}>生成赛程图</button>
+            <button type="button" class="btn btn-outline btn-sm" id="genResultsPosterBtn" ${completedMatchesCount ? '' : 'disabled'}>生成赛果图</button>
+            <button type="button" class="btn btn-green btn-sm" id="exportResultsXlsxBtn" ${completedMatchesCount ? '' : 'disabled'}>导出赛果</button>
           </div>
           ${matchGroupsHtml}
         </div>
@@ -281,7 +281,7 @@
                         </div>
                         <div class="admin-accordion-actions">
                           <button type="button" class="btn btn-outline btn-sm" data-edit-team-group="${t.team_id}" style="padding:4px 9px;">更改分组</button>
-                          <button type="button" class="btn btn-green btn-sm" data-batch-add-players="${t.team_id}" style="padding:4px 9px;">+ 一键批量添加球员</button>
+                          <button type="button" class="btn btn-green btn-sm" data-batch-add-players="${t.team_id}" style="padding:4px 9px;">+ 添加球员</button>
                           <button type="button" class="btn btn-danger-outline btn-sm" data-rm-enrolled="${t.team_id}" style="padding:4px 8px;">移除</button>
                         </div>
                       </div>
@@ -413,9 +413,9 @@
               }
             </div>
             <div class="toolbar-inline">
-              <button type="button" class="btn btn-primary btn-sm" id="batchAddTeamsBtn">+ 批量添加参赛球队</button>
-              <button type="button" class="btn btn-outline btn-sm" id="batchEditTeamGroupsBtn" ${enrolledTeams.length ? '' : 'disabled'}>批量更改参赛球队分组</button>
-              <button type="button" class="btn btn-green btn-sm" id="exportOrderBookBtn" ${enrolledTeams.length ? '' : 'disabled'}>📄 一键导出秩序册</button>
+              <button type="button" class="btn btn-primary btn-sm" id="batchAddTeamsBtn">+ 添加参赛球队</button>
+              <button type="button" class="btn btn-outline btn-sm" id="batchEditTeamGroupsBtn" ${enrolledTeams.length ? '' : 'disabled'}>更改参赛球队分组</button>
+              <button type="button" class="btn btn-green btn-sm" id="exportOrderBookBtn" ${enrolledTeams.length ? '' : 'disabled'}>导出秩序册</button>
             </div>
           </div>
           <div class="panel-body">
@@ -1089,7 +1089,7 @@
       `,
       footerHtml: `
         <button type="button" class="btn btn-outline" id="batchTeamCancelBtn">取消</button>
-        <button type="button" class="btn btn-primary" id="batchTeamConfirmBtn">确认批量添加（0 队）</button>
+        <button type="button" class="btn btn-primary" id="batchTeamConfirmBtn">确认添加（0 队）</button>
       `,
     });
 
@@ -1100,7 +1100,7 @@
 
     function updateConfirmBtn() {
       const btn = document.getElementById('batchTeamConfirmBtn');
-      if (btn) btn.textContent = `确认批量添加（${selectedGroups.size} 队）`;
+      if (btn) btn.textContent = `确认添加（${selectedGroups.size} 队）`;
     }
 
     function getFilteredCandidates() {
@@ -1584,13 +1584,13 @@
       `,
       footerHtml: `
         <button type="button" class="btn btn-outline" id="batchCancelBtn">取消</button>
-        <button type="button" class="btn btn-primary" id="batchConfirmBtn">确认批量添加（0 人）</button>
+        <button type="button" class="btn btn-primary" id="batchConfirmBtn">确认添加（0 人）</button>
       `,
     });
 
     function updateConfirmText() {
       const btn = document.getElementById('batchConfirmBtn');
-      if (btn) btn.textContent = `确认批量添加（${selectedSet.size} 人）`;
+      if (btn) btn.textContent = `确认添加（${selectedSet.size} 人）`;
     }
 
     function renderCandidateList(kw = '') {

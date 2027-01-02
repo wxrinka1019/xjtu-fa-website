@@ -56,7 +56,7 @@
     const dates =
       Array.isArray(monthly.dates) && monthly.dates.length === months.length
         ? monthly.dates
-        : months.map((ym) => `${ym}-15`);
+        : months.map((ym) => `${ym}-01`);
     const backHref = (returnInfo && returnInfo.href) || '#/teams';
     const backLabel = (returnInfo && returnInfo.label) || '← 返回球队列表';
     const isEnNow = () => Boolean(global.SiteI18n && global.SiteI18n.getLang() === 'en');
@@ -153,7 +153,7 @@
       if (!m) return raw;
       const y = parseInt(m[1], 10);
       const mo = parseInt(m[2], 10);
-      const d = m[3] ? parseInt(m[3], 10) : 15;
+      const d = m[3] ? parseInt(m[3], 10) : 1;
       const dow = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
       if (enMode) {
         return `${EN_WEEKDAYS[dow]} ${d} ${EN_MONTH_FULL[mo - 1] || m[2]} ${y}`;
@@ -259,7 +259,7 @@
             rk,
             pts: ptsArr[i],
             ym: winMonths[i],
-            dateStr: winDates[i] || `${winMonths[i]}-15`,
+            dateStr: winDates[i] || `${winMonths[i]}-01`,
           };
           curSeg.push(pt);
           dots.push(pt);
@@ -545,7 +545,7 @@
       const idx = hit.getAttribute('data-team-month-idx');
       const cx = hit.getAttribute('data-tip-cx');
       const ym = hit.getAttribute('data-tip-ym');
-      const dateStr = hit.getAttribute('data-tip-date') || (ym ? `${ym}-15` : '');
+      const dateStr = hit.getAttribute('data-tip-date') || (ym ? `${ym}-01` : '');
       const rk = hit.getAttribute('data-tip-rank');
       const pts = hit.getAttribute('data-tip-pts');
       const enMode = isEnNow();
@@ -620,6 +620,7 @@
           <tr class="xcr-reversion-row">
             <td colspan="5">
               <span class="xcr-rev-badge">${isEn ? 'Seasonal Reversion' : '跨学年换血回归'}</span>
+              ${item.reversion_date ? `<span style="font-size:12px;color:var(--text-muted);">${escapeHtml(item.reversion_date)}</span>` : ''}
               <span>${escapeHtml(item.from_season)} → ${escapeHtml(item.to_season)}</span>
               <span class="xcr-rev-note">${isEn ? 'Retain 75% toward 1200' : '跨学年保留 75%'}</span>
             </td>

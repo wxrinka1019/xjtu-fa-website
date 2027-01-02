@@ -503,7 +503,7 @@
             <button type="button" class="btn btn-outline btn-sm" id="adminPlayerSearchBtn">筛选</button>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-outline btn-sm" id="batchImportPlayersBtn">批量导入 Excel/CSV</button>
+            <button type="button" class="btn btn-outline btn-sm" id="batchImportPlayersBtn">导入 Excel/CSV</button>
             <button type="button" class="btn btn-primary" id="addPlayerBtn">+ 新增球员</button>
           </div>
         </div>
