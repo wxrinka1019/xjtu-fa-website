@@ -9,6 +9,13 @@ const {
   normalizeMatchTimeSortKey,
 } = require('./common');
 const { computeArchiveFinalStandings } = require('./standings');
+const {
+  ACADEMIC_YEAR_START_MONTH,
+  getAcademicYearStartYearFromDate,
+  formatAcademicYearLabel,
+  getAcademicYearFromDate,
+  parseAcademicYear,
+} = require('../academic-year');
 
 // ==================== XJTUFA-SUM 书院足球实力积分引擎（XCR：交大足协书院排名） ====================
 const XJTUFA_SUM_BASE_RATING = 1200;
@@ -24,27 +31,8 @@ function roundRating2(v) {
 }
 
 function parseAcademicSeasonInfo(academicYear, fallbackDateStr) {
-  const ay = String(academicYear || '').trim();
-  const mRange = ay.match(/(\d{4})\s*[-–~]\s*(\d{4})/);
-  if (mRange) {
-    const y1 = parseInt(mRange[1], 10);
-    const y2 = parseInt(mRange[2], 10);
-    return { year: y1, label: `${y1}-${y2}学年` };
-  }
-  const ds = String(fallbackDateStr || '').trim();
-  const mDate = ds.match(/(\d{4})[-/.年](\d{1,2})/);
-  if (mDate) {
-    const y = parseInt(mDate[1], 10);
-    const mo = parseInt(mDate[2], 10);
-    const startY = mo >= 9 ? y : y - 1;
-    return { year: startY, label: `${startY}-${startY + 1}学年` };
-  }
-  const mYear = (ay || ds).match(/(\d{4})/);
-  if (mYear) {
-    const y = parseInt(mYear[1], 10);
-    return { year: y, label: `${y}-${y + 1}学年` };
-  }
-  return { year: 0, label: ay || '常规学年' };
+  const info = parseAcademicYear(academicYear, fallbackDateStr);
+  return { year: info.year, label: info.label };
 }
 
 function getXjtufaSumMatchConfig(arch, match, koSlotId) {
@@ -271,7 +259,7 @@ function computeAllTeamStatsBundle(nowDate = new Date()) {
      ORDER BY academic_year DESC, event_date DESC`
   );
   for (const a of podiumArchives) {
-    const yr = a.academic_year || (a.event_date || '').slice(0, 4);
+    const yr = a.academic_year || (getAcademicYearFromDate(a.event_date) || {}).label || (a.event_date || '').slice(0, 4);
     const pushHonor = (tid, rank) => {
       if (!tid) return;
       const st = map.get(Number(tid));
@@ -469,17 +457,12 @@ function computeAllTeamStatsBundle(nowDate = new Date()) {
       const effectiveTimeKey = hasRealDate
         ? rawTimeKey
         : seasonInfo.year > 0
-        ? `${seasonInfo.year}-10-01 00:00`
+        ? `${seasonInfo.year}-09-01 00:00`
         : '9999-99-99 00:00';
-      const effectiveDateMatch = effectiveTimeKey.match(/^(\d{4})-(\d{2})/);
       const effectiveSeasonYear =
-        effectiveDateMatch && effectiveDateMatch[1] !== '9999'
-          ? parseInt(effectiveDateMatch[2], 10) >= 9
-            ? parseInt(effectiveDateMatch[1], 10)
-            : parseInt(effectiveDateMatch[1], 10) - 1
-          : seasonInfo.year;
+        getAcademicYearStartYearFromDate(effectiveTimeKey) || seasonInfo.year;
       const effectiveSeasonLabel =
-        effectiveSeasonYear > 0 ? `${effectiveSeasonYear}-${effectiveSeasonYear + 1}学年` : seasonInfo.label;
+        effectiveSeasonYear > 0 ? formatAcademicYearLabel(effectiveSeasonYear) : seasonInfo.label;
       const monthKey = getXjtufaReleaseMonthKey(effectiveTimeKey);
       const matchNoNum = (() => {
         const mm = String(m.match_no || '').match(/\d+/);
@@ -502,12 +485,12 @@ function computeAllTeamStatsBundle(nowDate = new Date()) {
     }
   }
 
-  // 生成统一按月（每月 1 日）时间轴与每年 9 月 1 日自动结算学年衰减事件
+  // 生成统一按月（每月 1 日）时间轴与每年 8 月 1 日自动结算学年衰减事件（AAAA-AAAB学年：AAAA年8月1日–AAAB年7月31日）
   const bjNow = new Date(nowDate.getTime() + 8 * 60 * 60 * 1000);
   const nowY = bjNow.getUTCFullYear();
   const nowMo = bjNow.getUTCMonth() + 1;
   const latestPublishedYm = getLatestPublishedReleaseMonthKey(nowDate);
-  const nowRevYear = nowMo >= 9 ? nowY : nowY - 1;
+  const nowRevYear = nowMo >= ACADEMIC_YEAR_START_MONTH ? nowY : nowY - 1;
 
   const datedMatches = eligibleMatches
     .filter((e) => !e.effectiveTimeKey.startsWith('9999-'))
@@ -522,8 +505,8 @@ function computeAllTeamStatsBundle(nowDate = new Date()) {
       const firstMo = parseInt(firstM[2], 10);
       const lastY = parseInt(lastM[1], 10);
       const lastMo = parseInt(lastM[2], 10);
-      const firstRevYear = firstMo >= 9 ? firstY + 1 : firstY;
-      const matchRevYear = lastMo >= 9 ? lastY : lastY - 1;
+      const firstRevYear = firstMo >= ACADEMIC_YEAR_START_MONTH ? firstY + 1 : firstY;
+      const matchRevYear = lastMo >= ACADEMIC_YEAR_START_MONTH ? lastY : lastY - 1;
       const lastRevYear = Math.max(nowRevYear, matchRevYear);
       for (let Y = firstRevYear; Y <= lastRevYear; Y++) {
         reversionEvents.push({
@@ -532,9 +515,9 @@ function computeAllTeamStatsBundle(nowDate = new Date()) {
           year: Y,
           fromYear: Y - 1,
           toYear: Y,
-          reversionDate: `${Y}-09-01`,
-          effectiveTimeKey: `${Y}-09-01 00:00`,
-          monthKey: `${Y}-09`,
+          reversionDate: `${Y}-08-01`,
+          effectiveTimeKey: `${Y}-08-01 00:00`,
+          monthKey: `${Y}-08`,
         });
       }
     }
@@ -554,7 +537,7 @@ function computeAllTeamStatsBundle(nowDate = new Date()) {
     return 0;
   });
 
-  // 严禁提前展示未来月份（仅生成截至当前已到达的最新 1 日更新月，且自然延伸至 latestPublishedYm 以体现每年 9 月 1 日衰减）
+  // 严禁提前展示未来月份（仅生成截至当前已到达的最新 1 日更新月，且自然延伸至 latestPublishedYm 以体现每年 8 月 1 日衰减）
   const publishedMonthKeys = timelineEvents
     .map((e) => e.monthKey)
     .filter((ym) => ym && ym <= latestPublishedYm)
@@ -572,9 +555,9 @@ function computeAllTeamStatsBundle(nowDate = new Date()) {
   let latestSeasonLabel = '';
 
   const applySingleYearReversion = (fromY, toY, reversionDate) => {
-    const fromLabel = `${fromY}-${fromY + 1}学年`;
-    const toLabel = `${toY}-${toY + 1}学年`;
-    const revDateStr = reversionDate || `${toY}-09-01`;
+    const fromLabel = formatAcademicYearLabel(fromY);
+    const toLabel = formatAcademicYearLabel(toY);
+    const revDateStr = reversionDate || `${toY}-08-01`;
     for (const cState of collegeStates.values()) {
       if (!cState.hasEntered) continue;
       const before = cState.rating;

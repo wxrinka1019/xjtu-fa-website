@@ -14,12 +14,38 @@
     return _ctx;
   }
 
+  function getAcademicYearStartFromDate(dateInput) {
+    if (!dateInput) return 0;
+    if (dateInput instanceof Date) {
+      if (Number.isNaN(dateInput.getTime())) return 0;
+      const bj = new Date(dateInput.getTime() + 8 * 60 * 60 * 1000);
+      const y = bj.getUTCFullYear();
+      const mo = bj.getUTCMonth() + 1;
+      return mo >= 8 ? y : y - 1;
+    }
+    const m = String(dateInput).trim().match(/^(\d{4})[-/.年](\d{1,2})/);
+    if (!m) return 0;
+    const y = parseInt(m[1], 10);
+    const mo = parseInt(m[2], 10);
+    if (!Number.isFinite(y) || mo < 1 || mo > 12) return 0;
+    return mo >= 8 ? y : y - 1;
+  }
+
+  function formatAcademicYearLabel(startYear) {
+    const y = parseInt(startYear, 10);
+    if (!Number.isFinite(y) || y < 1900 || y > 2200) return '';
+    return `${y}-${y + 1}学年`;
+  }
+
   function buildAcademicYearOptions(selectedVal) {
     const list = [];
-    for (let y = 2032; y >= 2012; y--) {
-      list.push(`${y}-${y + 1}学年`);
+    const maxStartY = Math.max(2035, (getAcademicYearStartFromDate(new Date()) || 2026) + 5);
+    for (let y = maxStartY; y >= 2012; y--) {
+      list.push(formatAcademicYearLabel(y));
     }
-    const cur = String(selectedVal || '').trim();
+    const curRaw = String(selectedVal || '').trim();
+    const curMatch = curRaw.match(/(\d{4})\s*[-—–~]\s*(\d{4})/);
+    const cur = curMatch ? formatAcademicYearLabel(parseInt(curMatch[1], 10)) : curRaw;
     if (cur && !list.includes(cur)) list.unshift(cur);
     return (
       '<option value="">选择学年</option>' +
@@ -443,6 +469,8 @@
   global._AdminFootballShared = {
     setCtx,
     getCtx,
+    getAcademicYearStartFromDate,
+    formatAcademicYearLabel,
     buildAcademicYearOptions,
     buildYearOptions,
     renderTelstarBallSvg,

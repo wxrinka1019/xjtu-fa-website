@@ -2475,27 +2475,49 @@
       // 忽略静默拉取异常
     }
 
-    // 解析学年 XXXX-XXXX学年
-    const curYear = new Date().getFullYear();
-    let initYearStart = curYear;
-    let initYearEnd = curYear + 1;
-    if (existing && existing.academic_year) {
-      const ym = String(existing.academic_year).match(/(\d{4})\s*[-—–]\s*(\d{4})/);
-      if (ym) {
-        initYearStart = parseInt(ym[1], 10);
-        initYearEnd = parseInt(ym[2], 10);
+    const getBeijingTodayStr = () => {
+      const bj = new Date(Date.now() + 8 * 60 * 60 * 1000);
+      return bj.toISOString().slice(0, 10);
+    };
+    const getAcademicYearStartFromDate = (dateInput) => {
+      if (!dateInput) return 0;
+      if (dateInput instanceof Date) {
+        if (Number.isNaN(dateInput.getTime())) return 0;
+        const bj = new Date(dateInput.getTime() + 8 * 60 * 60 * 1000);
+        const y = bj.getUTCFullYear();
+        const mo = bj.getUTCMonth() + 1;
+        return mo >= 8 ? y : y - 1;
       }
-    }
-    const yearOpts = [];
-    for (let y = 2012; y <= 2036; y++) yearOpts.push(y);
+      const m = String(dateInput).trim().match(/^(\d{4})[-/.年](\d{1,2})/);
+      if (!m) return 0;
+      const y = parseInt(m[1], 10);
+      const mo = parseInt(m[2], 10);
+      if (!Number.isFinite(y) || mo < 1 || mo > 12) return 0;
+      return mo >= 8 ? y : y - 1;
+    };
 
     const toDateInputVal = (val) => {
       const m = String(val || '').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
       if (!m) return '';
       return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
     };
-    const initStartDate = existing ? toDateInputVal(existing.event_date) : new Date().toISOString().slice(0, 10);
+    const initStartDate = existing ? toDateInputVal(existing.event_date) : getBeijingTodayStr();
     const initEndDate = existing ? toDateInputVal(existing.end_date) : '';
+
+    // 解析学年 AAAA-AAAB学年（起止时间 AAAA年8月1日–AAAB年7月31日，B = A + 1）
+    const defaultStartYear = getAcademicYearStartFromDate(initStartDate) || getAcademicYearStartFromDate(new Date());
+    let initYearStart = defaultStartYear;
+    if (existing && existing.academic_year) {
+      const ym = String(existing.academic_year).match(/(\d{4})\s*[-—–~]\s*(\d{4})/);
+      if (ym) {
+        initYearStart = parseInt(ym[1], 10);
+      }
+    }
+    const initYearEnd = initYearStart + 1;
+    const yearOpts = [];
+    for (let y = 2012; y <= 2036; y++) yearOpts.push(y);
+    const yearEndOpts = [];
+    for (let y = 2013; y <= 2037; y++) yearEndOpts.push(y);
 
     const buildTeamOptions = (selectedId, emptyText = '未选择') =>
       `<option value="">${escapeHtml(emptyText)}</option>` +
@@ -2526,7 +2548,7 @@
               </select>
               <span style="font-weight:700;color:var(--text-muted);">-</span>
               <select class="form-select" id="arYearEnd" style="flex:1;">
-                ${yearOpts.map((y) => `<option value="${y}" ${y === initYearEnd ? 'selected' : ''}>${y}</option>`).join('')}
+                ${yearEndOpts.map((y) => `<option value="${y}" ${y === initYearEnd ? 'selected' : ''}>${y}</option>`).join('')}
               </select>
               <span style="font-size:13.5px;font-weight:600;color:var(--text-secondary);white-space:nowrap;">学年</span>
             </div>
@@ -2682,12 +2704,32 @@
 
     const yearStartSel = document.getElementById('arYearStart');
     const yearEndSel = document.getElementById('arYearEnd');
-    yearStartSel.addEventListener('change', () => {
-      const nextEnd = String(parseInt(yearStartSel.value, 10) + 1);
-      if (Array.from(yearEndSel.options).some((o) => o.value === nextEnd)) {
-        yearEndSel.value = nextEnd;
+    const arDateInp = document.getElementById('arDate');
+    const syncAcademicYearByStart = (startY) => {
+      const y = parseInt(startY, 10);
+      if (!Number.isFinite(y)) return;
+      const startStr = String(y);
+      const endStr = String(y + 1);
+      if (Array.from(yearStartSel.options).some((o) => o.value === startStr)) {
+        yearStartSel.value = startStr;
       }
+      if (Array.from(yearEndSel.options).some((o) => o.value === endStr)) {
+        yearEndSel.value = endStr;
+      }
+    };
+    yearStartSel.addEventListener('change', () => {
+      syncAcademicYearByStart(yearStartSel.value);
     });
+    yearEndSel.addEventListener('change', () => {
+      const endY = parseInt(yearEndSel.value, 10);
+      if (Number.isFinite(endY)) syncAcademicYearByStart(endY - 1);
+    });
+    if (arDateInp) {
+      arDateInp.addEventListener('change', () => {
+        const y = getAcademicYearStartFromDate(arDateInp.value);
+        if (y) syncAcademicYearByStart(y);
+      });
+    }
 
     function populateTeamPlayersSelect(teamSelId, playerSelId, initialPlayerId) {
       const tSel = document.getElementById(teamSelId);
@@ -2819,8 +2861,9 @@
     document.getElementById('arCancelBtn').addEventListener('click', closeModal);
     document.getElementById('arSaveBtn').addEventListener('click', async () => {
       const btn = document.getElementById('arSaveBtn');
+      const arStartYear = parseInt(document.getElementById('arYearStart').value, 10);
       const payload = {
-        academic_year: `${document.getElementById('arYearStart').value}-${document.getElementById('arYearEnd').value}学年`,
+        academic_year: `${arStartYear}-${arStartYear + 1}学年`,
         event_type: document.getElementById('arType').value,
         event_status: document.getElementById('arStatus').value,
         half_time_minutes: Math.max(5, Math.min(90, parseInt(document.getElementById('arHalfTime').value || '45', 10) || 45)),
@@ -3536,11 +3579,20 @@
       if (/副?部长|主任|干事|编辑|摄影|美工/.test(r) && !/(社长|会长|主席|团长|秘书长|书记)/.test(r)) return false;
       return /(社长|会长|主席|团长|秘书长|书记|顾问)/.test(r);
     };
+    const normalizeTermYearRange = (raw) => {
+      const s = String(raw || '').trim();
+      const m = s.match(/(\d{4})\s*[-—–~]\s*(\d{4})/);
+      if (m) {
+        const y1 = parseInt(m[1], 10);
+        return `${y1}-${y1 + 1}学年`;
+      }
+      return s;
+    };
     const normalizeAdminTerm = (t) => {
       if (Array.isArray(t.presidium) || Array.isArray(t.ministers)) {
         return {
           term: t.term || '',
-          year_range: t.year_range || '',
+          year_range: normalizeTermYearRange(t.year_range),
           note: t.note || '',
           presidium: (Array.isArray(t.presidium) ? t.presidium : []).map(normalizeAdminMember),
           ministers: (Array.isArray(t.ministers) ? t.ministers : []).map(normalizeAdminMember),
@@ -3560,7 +3612,7 @@
           names.forEach((nm, idx) => bucket.push({ name: nm, role: m.role || '', photo_url: idx === 0 ? m.photo_url || '' : '' }));
         }
       });
-      return { term: t.term || '', year_range: t.year_range || '', note: t.note || '', presidium, ministers };
+      return { term: t.term || '', year_range: normalizeTermYearRange(t.year_range), note: t.note || '', presidium, ministers };
     };
 
     let terms = Array.isArray(data.terms) ? data.terms.map(normalizeAdminTerm) : [];
@@ -3687,7 +3739,10 @@
                           <option value="">不填写</option>
                           ${(() => {
                             const opts = [];
-                            for (let y = 2035; y >= 2000; y--) opts.push(`${y}-${y + 1}学年`);
+                            const bjCur = new Date(Date.now() + 8 * 60 * 60 * 1000);
+                            const curAyStart = (bjCur.getUTCMonth() + 1) >= 8 ? bjCur.getUTCFullYear() : bjCur.getUTCFullYear() - 1;
+                            const maxStartY = Math.max(2035, curAyStart + 5);
+                            for (let y = maxStartY; y >= 2000; y--) opts.push(`${y}-${y + 1}学年`);
                             if (t.year_range && !opts.includes(t.year_range)) opts.unshift(t.year_range);
                             return opts
                               .map((v) => `<option value="${escapeHtml(v)}" ${v === t.year_range ? 'selected' : ''}>${escapeHtml(v)}</option>`)

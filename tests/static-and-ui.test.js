@@ -502,7 +502,7 @@ assert.ok(providedCtxProps.has('modalBody') && providedCtxProps.has('modalFooter
         }
         if (url === '/api/admin/archives/99/competition') {
           return {
-            archive: { id: 99, title: '测试杯', academic_year: '2026-2027学年', event_date: '2026-06-01' },
+            archive: { id: 99, title: '测试杯', academic_year: '2025-2026学年', event_date: '2026-06-01' },
             teams: [
               { team_id: 1, team_name: '甲队', group_name: 'A组', players: [], officials: [] },
               { team_id: 2, team_name: '乙队', group_name: 'A组', players: [], officials: [] },
@@ -829,6 +829,8 @@ assert.ok(providedCtxProps.has('modalBody') && providedCtxProps.has('modalFooter
   assert.strictEqual(dateCtx.formatTooltipFullDate('2026-09-01', true), 'Tuesday 1 September 2026');
 
   const xcrMod = require(path.join(ROOT, 'src/utils/stats/xcr.js'));
+  assert.strictEqual(xcrMod.getLatestPublishedReleaseMonthKey(new Date('2026-07-31T15:59:00Z')), '2026-07', '北京时间 2026-07-31 23:59 最新更新月应为 2026-07');
+  assert.strictEqual(xcrMod.getLatestPublishedReleaseMonthKey(new Date('2026-07-31T16:00:00Z')), '2026-08', '北京时间 2026-08-01 00:00 最新更新月应切换为 2026-08');
   assert.strictEqual(xcrMod.getLatestPublishedReleaseMonthKey(new Date('2026-08-31T15:59:00Z')), '2026-08', '北京时间 2026-08-31 23:59 最新更新月应为 2026-08');
   assert.strictEqual(xcrMod.getLatestPublishedReleaseMonthKey(new Date('2026-08-31T16:00:00Z')), '2026-09', '北京时间 2026-09-01 00:00 最新更新月应切换为 2026-09');
   assert.strictEqual(xcrMod.getXjtufaReleaseMonthKey('2026-04-30 23:59'), '2026-05', '4 月 30 日比赛计入 2026-05-01 榜单');
@@ -837,7 +839,20 @@ assert.ok(providedCtxProps.has('modalBody') && providedCtxProps.has('modalFooter
   assert.strictEqual(xcrMod.getXjtufaReleaseMonthKey('2026-12-31 23:59'), '2027-01', '12 月 31 日比赛计入次年 2027-01-01 榜单');
   assert.strictEqual(xcrMod.getXjtufaReleaseMonthKey('2027-01-01 12:00'), '2027-02', '1 月 1 日比赛计入 2027-02-01 榜单');
 
-  console.log('=== ALL v2.7.4 STATIC & UI ASSERTIONS PASSED! ===');
+  // 9) v2.7.5 全站统一学年逻辑（AAAA年8月1日–AAAB年7月31日，B = A + 1）
+  const ayMod = require(path.join(ROOT, 'src/utils/academic-year.js'));
+  assert.strictEqual(ayMod.getAcademicYearFromDate('2026-07-31').label, '2025-2026学年', '7 月 31 日属于上一学年');
+  assert.strictEqual(ayMod.getAcademicYearFromDate('2026-08-01').label, '2026-2027学年', '8 月 1 日进入新学年');
+  assert.strictEqual(ayMod.getAcademicYearFromDate('2027-01-02').label, '2026-2027学年', '1 月 2 日属于上年 8 月起算的学年');
+  assert.strictEqual(ayMod.getAcademicYearFromDate(new Date('2026-07-31T15:59:00Z')).label, '2025-2026学年', '北京时间 2026-07-31 23:59 属于 2025-2026学年');
+  assert.strictEqual(ayMod.getAcademicYearFromDate(new Date('2026-07-31T16:00:00Z')).label, '2026-2027学年', '北京时间 2026-08-01 00:00 进入 2026-2027学年');
+  assert.strictEqual(ayMod.validateAndNormalizeAcademicYear('2025-2027学年').ok, false, '不满足 B=A+1 的学年应被拒绝');
+  assert.strictEqual(ayMod.validateAndNormalizeAcademicYear('2025-2026').label, '2025-2026学年', '合法学年应规范化后缀');
+  assert.strictEqual(ayMod.validateAndNormalizeAcademicYear('', '2026-07-31').label, '2025-2026学年', '空学年应按开始日期自动推导');
+  assert.strictEqual(ayMod.validateAndNormalizeAcademicYear('', '2026-08-01').label, '2026-2027学年', '空学年按 8 月 1 日自动推导为新学年');
+  assert.ok(adminJs.includes('getAcademicYearStartFromDate') && adminJs.includes('syncAcademicYearByStart') && adminJs.includes("arDateInp.addEventListener('change'"), '后台赛事弹窗应支持日期联动与 B=A+1 双向锁定');
+
+  console.log('=== ALL v2.7.5 STATIC & UI ASSERTIONS PASSED! ===');
 })().catch((err) => {
   console.error('verify_v550 FAILED:', err);
   process.exit(1);

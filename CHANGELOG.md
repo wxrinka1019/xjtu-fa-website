@@ -9,6 +9,22 @@
 
 ---
 
+## [v2.7.5] - 2027-01-02 · 修改与优化
+
+### 全站统一学年逻辑（AAAA-AAAB学年 = AAAA年8月1日–AAAB年7月31日，B = A + 1）与 XCR 8月1日年度衰减重构
+- **新增统一学年工具模块（[academic-year.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/academic-year.js)）**：集中封装 `AAAA年8月1日` 至 `AAAB年7月31日`（`B = A + 1`）的解析、格式化、日期推导与严格校验逻辑。
+- **XCR 跨学年回归衰减同步改为每年 8 月 1 日自动结算（[xcr.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/stats/xcr.js)）**：
+  - 每年 `YYYY-08-01 00:00`（`priority: 0`）自动结算 `(YYYY-1)-YYYY学年 → YYYY-(YYYY+1)学年` 25% 回归衰减并写入 `YYYY-08-01` 快照；
+  - 7 月底及之前的旧学年比赛先于衰减结算并进入 `YYYY-08-01` 快照，8 月 1 日起的新学年比赛严格在衰减后结算并进入 `YYYY-09-01` 快照。
+- **赛事 API 与协会领导归一化校验（[admin-content.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/routes/admin-content.js)、[leadership.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/leadership.js)）**：
+  - `POST /archives`、`PUT /archives/:id` 强制校验 `B = A + 1`，未传 `academic_year` 时按 `event_date` 与 8 月 1 日分界自动推导；协会领导 `year_range` 自动规范为 `AAAA-(AAAA+1)学年`。
+- **前后台学年选择器与回退逻辑统一（[admin.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin.js)、[football-shared.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin/football-shared.js)、[football-roster.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site/football-roster.js)）**：
+  - 新增赛事默认日期采用北京时间今日，默认学年按 8 月 1 日规则推导；修改开始日期自动联动更新学年；起止下拉双向强锁定 `B = A + 1`（`#arYearEnd` 扩展至 `2037`）；
+  - 协会领导与球队荣誉学年下拉动态扩展上限并规范历史值；前台球队历史成绩日期回退按 8 月 1 日规则输出 `AAAA-AAAB学年`。
+- 静态资源缓存版本号统一更新为 `?v=20270102f`。
+
+---
+
 ## [v2.7.4] - 2027-01-02 · 修改与优化
 
 ### 后台公告分类底色统一、按钮文案精简与 XCR 每月 1 日更新 / 每年 9 月 1 日自动衰减结算

@@ -237,10 +237,18 @@
                         resultBadge = '<span class="badge badge-green">进行中</span>';
                       }
                       const recordText = hr.played > 0 ? `${hr.wins}胜 ${hr.draws}平 ${hr.losses}负` : '';
+                      const fallbackYearLabel = (() => {
+                        const dm = String(hr.event_date || '').trim().match(/^(\d{4})[-/.年](\d{1,2})/);
+                        if (!dm) return '';
+                        const y = parseInt(dm[1], 10);
+                        const mo = parseInt(dm[2], 10);
+                        const sy = mo >= 8 ? y : y - 1;
+                        return `${sy}-${sy + 1}学年`;
+                      })();
                       return `
                         <a href="#/archives/${hr.archive_id}" class="team-history-row">
                           <div class="team-history-left">
-                            <span class="badge badge-blue">${escapeHtml(hr.academic_year || (hr.event_date || '').slice(0, 4) || '历届')}</span>
+                            <span class="badge badge-blue">${escapeHtml(hr.academic_year || fallbackYearLabel || '历届')}</span>
                             <span class="team-history-title">${escapeHtml(hr.title)}</span>
                             <span class="badge badge-gray" style="font-size:11px;">${escapeHtml(hr.event_type)}</span>
                           </div>

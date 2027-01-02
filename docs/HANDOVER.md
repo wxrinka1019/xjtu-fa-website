@@ -1,6 +1,6 @@
 # 西安交通大学学生足球协会官方网站（XJTUFA）换届交接与运维手册
 
-> 适用版本：**`v2.7.4`**  
+> 适用版本：**`v2.7.5`**  
 > 官方全称：西安交通大学学生足球协会（中文简称：交大足协 / 西交足协；英文简称：XJTUFA）  
 > 正式域名：`https://xjtufa.org`
 
@@ -22,6 +22,7 @@ xjtu-fa-website/
 │   │   └── admin-football/            # 拆分子模块: helpers, publishers-teams, players-referees, archives-matches
 │   └── utils/
 │       ├── leadership.js              # 协会领导主席团/部长团归一化与旧数据无损兼容
+│       ├── academic-year.js           # 全站统一学年规则工具（AAAA年8月1日–AAAB年7月31日，B=A+1）
 │       ├── football-stats.js          # 统计引擎门面
 │       ├── stats/                     # 拆分子模块: common, standings, xcr, entities, records
 │       ├── match-scheduler.js         # 贝格尔小组赛自动编排与跨赛事冲突检测

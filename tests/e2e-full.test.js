@@ -577,11 +577,11 @@ async function run() {
     assert.strictEqual(searchByEn.status, 200);
     assert.ok(searchByEn.body.teams.some((t) => t.id === tHome.body.id && t.name_en === 'Pengkang College FC'), '全站搜索应支持球队英文名检索');
 
-    console.log('4.8. 验证交大足协书院排名（XCR）与 XJTUFA-SUM 精确数学规则（基准1200、4球封顶G、PSO、淘汰赛保护、新生杯50%、每月1日更新与每年9月1日自动衰减）...');
+    console.log('4.8. 验证交大足协书院排名（XCR）与 XJTUFA-SUM 精确数学规则（基准1200、4球封顶G、PSO、淘汰赛保护、新生杯50%、每月1日更新与每年8月1日自动衰减）...');
     // 验证当前 2 场春季联赛小组赛后的精确积分（M1: 2026-04-10, M2: 2026-04-12）：
     // M1: 彭康 2:1 仲英 (I=30, G=1.0, We=0.5) => 彭康 1215.00, 仲英 1185.00
     // M2: 仲英 1:1 彭康 (I=30, G=1.0, dr=-30 => We_away=0.4569335) => 仲英 +1.292 => 1186.29, 彭康 1213.71
-    // 由于当前时钟（2027-01-02）已过 2026-09-01，即使尚未录入 2026-2027 学年比赛，也应自动结算 25% 回归衰减：
+    // 由于当前时钟（2027-01-02）已过 2026-08-01，即使尚未录入 2026-2027 学年比赛，也应自动结算 25% 回归衰减：
     // 1200 + 0.75 * (1213.708 - 1200) = 1210.28
     assert.strictEqual(pubTeamDetail.body.item.ranking_algorithm, 'XJTUFA-SUM');
     assert.strictEqual(pubTeamDetail.body.item.ranking_system, 'XCR');
@@ -590,13 +590,13 @@ async function run() {
     assert.strictEqual(preRevM2.rating_after, 1213.71, '2 场小组赛赛后彭康 XCR 积分应为 1213.71');
     const autoRevInit = pubTeamDetail.body.item.ranking_ledger.find((e) => e.type === 'reversion');
     const nowBjInit = new Date(Date.now() + 8 * 60 * 60 * 1000);
-    const passed2026Sep1 = nowBjInit.getUTCFullYear() > 2026 || (nowBjInit.getUTCFullYear() === 2026 && nowBjInit.getUTCMonth() + 1 >= 9);
-    if (passed2026Sep1) {
-      assert.ok(autoRevInit, '超过 2026-09-01 后即使无新学年比赛也应自动触发衰减记录');
-      assert.strictEqual(autoRevInit.reversion_date, '2026-09-01');
+    const passed2026Aug1 = nowBjInit.getUTCFullYear() > 2026 || (nowBjInit.getUTCFullYear() === 2026 && nowBjInit.getUTCMonth() + 1 >= 8);
+    if (passed2026Aug1) {
+      assert.ok(autoRevInit, '超过 2026-08-01 后即使无新学年比赛也应自动触发衰减记录');
+      assert.strictEqual(autoRevInit.reversion_date, '2026-08-01');
       assert.strictEqual(autoRevInit.from_season, '2025-2026学年');
       assert.strictEqual(autoRevInit.to_season, '2026-2027学年');
-      assert.strictEqual(pubTeamDetail.body.item.stats.ranking_points, 1210.28, '2026-09-01 自动衰减后实时积分应为 1210.28');
+      assert.strictEqual(pubTeamDetail.body.item.stats.ranking_points, 1210.28, '2026-08-01 自动衰减后实时积分应为 1210.28');
     } else {
       assert.strictEqual(pubTeamDetail.body.item.stats.ranking_points, 1213.71);
     }
@@ -731,8 +731,8 @@ async function run() {
 
     const homeAfterNext = await reqRaw('GET', `/api/public/teams/${tHome.body.id}`);
     const ledgerHome = homeAfterNext.body.item.ranking_ledger;
-    const revEntry = ledgerHome.find((e) => e.type === 'reversion' && e.reversion_date === '2026-09-01');
-    assert.ok(revEntry, '跨入 2026-2027 学年必须触发 2026-09-01 跨学年 25% 换血回归记录');
+    const revEntry = ledgerHome.find((e) => e.type === 'reversion' && e.reversion_date === '2026-08-01');
+    assert.ok(revEntry, '跨入 2026-2027 学年必须触发 2026-08-01 跨学年 25% 换血回归记录');
     assert.strictEqual(revEntry.from_season, '2025-2026学年');
     assert.strictEqual(revEntry.to_season, '2026-2027学年');
     assert.strictEqual(revEntry.retention, 0.75);
@@ -806,10 +806,11 @@ async function run() {
     const awaySeries = mh.series.find((s) => s.team_id === tAway.body.id);
     const idxMay = mh.dates.indexOf('2026-05-01');
     const idxJun = mh.dates.indexOf('2026-06-01');
-    const idxSep = mh.dates.indexOf('2026-09-01');
+    const idxJul = mh.dates.indexOf('2026-07-01');
+    const idxAug = mh.dates.indexOf('2026-08-01');
     const idxOct = mh.dates.indexOf('2026-10-01');
     const idxNov = mh.dates.indexOf('2026-11-01');
-    assert.ok(idxMay >= 0 && idxJun > idxMay && idxSep > idxJun && idxOct > idxSep && idxNov > idxOct, '时间轴应包含 2026-05-01 / 06-01 / 09-01 / 10-01 / 11-01');
+    assert.ok(idxMay >= 0 && idxJun > idxMay && idxJul > idxJun && idxAug > idxJul && idxOct > idxAug && idxNov > idxOct, '时间轴应包含 2026-05-01 / 06-01 / 07-01 / 08-01 / 10-01 / 11-01');
     assert.ok(
       homeSeries.points[idxMay] > 1213.71,
       '2026-05-01 快照应包含 2026-04-10/12/25 全部 4 月比赛'
@@ -818,13 +819,18 @@ async function run() {
       homeSeries.points[idxJun] > homeSeries.points[idxMay],
       '2026-05-01 当天的总决赛 M5 应归入 2026-06-01 快照（不计入 2026-05-01）'
     );
+    assert.strictEqual(
+      homeSeries.points[idxJul],
+      homeSeries.points[idxJun],
+      '2026-07-01 快照应仍属 2025-2026 学年（尚未衰减）'
+    );
     assert.ok(
-      Math.abs(homeSeries.points[idxSep] - (1200 + 0.75 * (homeSeries.points[idxJun] - 1200))) <= 0.1,
-      '2026-09-01 快照应基于 2026-06-01 积分自动完成 25% 学年回归衰减'
+      Math.abs(homeSeries.points[idxAug] - (1200 + 0.75 * (homeSeries.points[idxJun] - 1200))) <= 0.1,
+      '2026-08-01 快照应基于 2026-06-01 积分自动完成 25% 学年回归衰减'
     );
     assert.strictEqual(
       homeSeries.points[idxOct],
-      homeSeries.points[idxSep],
+      homeSeries.points[idxAug],
       '2026-10-01 快照不应提前纳入 2026-10-12 的新生杯比赛'
     );
     assert.ok(
@@ -1751,7 +1757,7 @@ async function run() {
     const schedArch = await reqRaw(
       'POST',
       '/api/admin/archives',
-      { academic_year: '2026-2027学年', event_type: '秋季联赛', event_status: '进行中', title: '2026自动编排测试杯', event_date: '2026-06-01', end_date: '2026-06-30' },
+      { academic_year: '2025-2026学年', event_type: '秋季联赛', event_status: '进行中', title: '2026自动编排测试杯', event_date: '2026-06-01', end_date: '2026-06-30' },
       cookie
     );
     assert.strictEqual(schedArch.status, 201);
@@ -2136,7 +2142,40 @@ async function run() {
       assert.ok(sw.raw.includes('/api/') && sw.raw.includes('/admin'), '/sw.js 应绕过 /api/ 与 /admin');
     }
 
-    console.log('=== ALL v2.7.4 E2E ASSERTIONS PASSED! ===');
+    console.log('17. 验证 v2.7.5：全站统一学年校验（B = A + 1）与 8 月 1 日自动推导...');
+    {
+      const badAy = await reqRaw(
+        'POST',
+        '/api/admin/archives',
+        { academic_year: '2025-2027学年', event_type: '其他赛事', event_status: '进行中', title: '非法学年测试', event_date: '2026-06-01' },
+        cookie
+      );
+      assert.strictEqual(badAy.status, 400, '不满足 B=A+1 的学年应返回 400');
+
+      const autoJul = await reqRaw(
+        'POST',
+        '/api/admin/archives',
+        { academic_year: '', event_type: '其他赛事', event_status: '进行中', title: '7月31日自动学年测试', event_date: '2026-07-31' },
+        cookie
+      );
+      assert.strictEqual(autoJul.status, 201);
+      const julDetail = await reqRaw('GET', `/api/public/archives/${autoJul.body.id}`);
+      assert.strictEqual(julDetail.body.item.academic_year, '2025-2026学年', '2026-07-31 应自动归入 2025-2026学年');
+      await reqRaw('DELETE', `/api/admin/archives/${autoJul.body.id}`, null, cookie);
+
+      const autoAug = await reqRaw(
+        'POST',
+        '/api/admin/archives',
+        { academic_year: '', event_type: '其他赛事', event_status: '进行中', title: '8月1日自动学年测试', event_date: '2026-08-01' },
+        cookie
+      );
+      assert.strictEqual(autoAug.status, 201);
+      const augDetail = await reqRaw('GET', `/api/public/archives/${autoAug.body.id}`);
+      assert.strictEqual(augDetail.body.item.academic_year, '2026-2027学年', '2026-08-01 应自动归入 2026-2027学年');
+      await reqRaw('DELETE', `/api/admin/archives/${autoAug.body.id}`, null, cookie);
+    }
+
+    console.log('=== ALL v2.7.5 E2E ASSERTIONS PASSED! ===');
   } finally {
     await stopServer(server);
     fs.rmSync(SCRATCH_DATA, { recursive: true, force: true });

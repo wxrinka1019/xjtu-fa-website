@@ -1,4 +1,5 @@
 const { sanitizeUrl } = require('./sanitize');
+const { formatAcademicYearLabel } = require('./academic-year');
 
 function isPresidiumRole(role) {
   const r = String(role || '').trim();
@@ -35,7 +36,9 @@ function normalizeLeadershipTerm(t) {
   if (!t || typeof t !== 'object') return null;
   const term = String(t.term || '').trim().slice(0, 40);
   if (!term) return null;
-  const yearRange = String(t.year_range || '').trim().slice(0, 40);
+  const rawYearRange = String(t.year_range || '').trim().slice(0, 40);
+  const yrMatch = rawYearRange.match(/(\d{4})\s*[-—–~]\s*(\d{4})/);
+  const yearRange = yrMatch ? formatAcademicYearLabel(parseInt(yrMatch[1], 10)) : rawYearRange;
   const note = String(t.note || '').trim().slice(0, 300);
 
   let presidium = [];

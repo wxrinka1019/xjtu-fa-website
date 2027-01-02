@@ -9,6 +9,7 @@ const { sanitizeRichHtml, sanitizeUrl, stripHtmlToText } = require('../utils/san
 const { collectReferencedUploadUrls } = require('../utils/media-cleanup');
 const { pushTrashRecord, countTrashForRole } = require('../utils/trash-bin');
 const { publishDueScheduledContent, parseScheduledPublishAt } = require('../utils/scheduled-publish');
+const { validateAndNormalizeAcademicYear } = require('../utils/academic-year');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -987,7 +988,9 @@ router.post('/archives', (req, res) => {
   const isFeatured = body.is_featured ? 1 : 0;
   const now = db.nowIso();
 
-  if (!academicYear) return res.status(400).json({ error: '请选择学年（如 2025-2026学年）' });
+  const ayCheck = validateAndNormalizeAcademicYear(body.academic_year, eventDate);
+  if (!ayCheck.ok) return res.status(400).json({ error: ayCheck.error });
+  const normalizedAcademicYear = ayCheck.label;
   if (!title) return res.status(400).json({ error: '赛事名称不能为空' });
 
   const result = db.run(
@@ -1000,7 +1003,7 @@ router.post('/archives', (req, res) => {
       is_featured, author_id, author_name, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
-      academicYear.slice(0, 30),
+      normalizedAcademicYear.slice(0, 30),
       eventType.slice(0, 30),
       eventStatus,
       groupAdvanceCount,
@@ -1074,7 +1077,9 @@ router.put('/archives/:id', (req, res) => {
   const isFeatured = body.is_featured ? 1 : 0;
   const now = db.nowIso();
 
-  if (!academicYear) return res.status(400).json({ error: '请选择学年（如 2025-2026学年）' });
+  const ayCheck = validateAndNormalizeAcademicYear(body.academic_year, eventDate);
+  if (!ayCheck.ok) return res.status(400).json({ error: ayCheck.error });
+  const normalizedAcademicYear = ayCheck.label;
   if (!title) return res.status(400).json({ error: '赛事名称不能为空' });
 
   db.run(
@@ -1087,7 +1092,7 @@ router.put('/archives/:id', (req, res) => {
          is_featured = ?, author_id = NULL, author_name = '', updated_at = ''
      WHERE id = ?`,
     [
-      academicYear.slice(0, 30),
+      normalizedAcademicYear.slice(0, 30),
       eventType.slice(0, 30),
       eventStatus,
       groupAdvanceCount,
