@@ -802,34 +802,80 @@
       .filter(Boolean);
   }
 
-  function renderLeaderMembersGrid(members) {
-    const list = Array.isArray(members) ? members : [];
-    if (!list.length) {
-      return '<p style="color:var(--text-muted);font-size:14px;margin:8px 0 0;">暂未录入该届成员名单。</p>';
+  function isPresidiumRoleName(role) {
+    const r = String(role || '').trim();
+    if (!r) return false;
+    if (/副?部长|主任|干事|编辑|摄影|美工/.test(r) && !/(会长|主席|团长|秘书长|书记)/.test(r)) {
+      return false;
     }
+    return /(会长|主席|团长|秘书长|书记|顾问)/.test(r);
+  }
+
+  function normalizeLeadershipTermClient(t) {
+    if (!t || typeof t !== 'object') return { term: '', year_range: '', note: '', presidium: [], ministers: [] };
+    if (Array.isArray(t.presidium) || Array.isArray(t.ministers)) {
+      return {
+        term: t.term || '',
+        year_range: t.year_range || '',
+        note: t.note || '',
+        presidium: Array.isArray(t.presidium) ? t.presidium : [],
+        ministers: Array.isArray(t.ministers) ? t.ministers : [],
+      };
+    }
+    const presidium = [];
+    const ministers = [];
+    (Array.isArray(t.members) ? t.members : []).forEach((m) => {
+      const names = splitLeaderNames(m.name);
+      const bucket = isPresidiumRoleName(m.role) ? presidium : ministers;
+      if (!names.length) {
+        if (m.role) bucket.push({ name: '', role: m.role, photo_url: m.photo_url || '' });
+      } else {
+        names.forEach((nm, idx) => bucket.push({ name: nm, role: m.role || '', photo_url: idx === 0 ? m.photo_url || '' : '' }));
+      }
+    });
+    return { term: t.term || '', year_range: t.year_range || '', note: t.note || '', presidium, ministers };
+  }
+
+  function renderLeaderSectionBlock(title, list, previewBucket) {
+    if (!Array.isArray(list) || !list.length) return '';
     return `
-      <div class="leadership-table-wrap">
-        <div class="leadership-list">
+      <div class="leader-group-block">
+        <h3 class="leader-group-title">${escapeHtml(title)}</h3>
+        <div class="leader-photo-grid">
           ${list
             .map((m) => {
-              const names = splitLeaderNames(m.name);
+              const rawPhoto = String(m.photo_url || '').trim();
+              const hasRealPhoto = Boolean(rawPhoto);
+              let lbIdx = -1;
+              if (hasRealPhoto && Array.isArray(previewBucket)) {
+                lbIdx = previewBucket.length;
+                previewBucket.push({ url: rawPhoto, caption: [m.name, m.role].filter(Boolean).join(' · ') });
+              }
               return `
-                <div class="leader-row">
-                  <div class="leader-role-col">
-                    <span class="leader-role">${escapeHtml(m.role || '成员')}</span>
+                <div class="leader-person-card">
+                  <div class="leader-photo-box${lbIdx >= 0 ? ' is-clickable' : ''}"${lbIdx >= 0 ? ` data-lightbox-idx="${lbIdx}" title="点击查看大图"` : ''}>
+                    <img src="${escapeHtml(rawPhoto || '/assets/player-default.svg')}" alt="${escapeHtml(m.name || m.role || '成员')}" loading="lazy">
                   </div>
-                  <div class="leader-names-col">
-                    ${
-                      names.length
-                        ? names.map((nm) => `<div class="leader-person-name">${escapeHtml(nm)}</div>`).join('')
-                        : '<div class="leader-person-name" style="color:var(--text-muted);font-weight:500;">待更新</div>'
-                    }
-                  </div>
+                  <div class="leader-card-name">${escapeHtml(m.name || '待更新')}</div>
+                  <div class="leader-card-role">${escapeHtml(m.role || '')}</div>
                 </div>
               `;
             })
             .join('')}
         </div>
+      </div>
+    `;
+  }
+
+  function renderLeaderMembersGrid(termObj, previewBucket) {
+    const norm = normalizeLeadershipTermClient(Array.isArray(termObj) ? { members: termObj } : termObj);
+    if (!norm.presidium.length && !norm.ministers.length) {
+      return '<p style="color:var(--text-muted);font-size:14px;margin:8px 0 0;">暂未录入该届成员名单。</p>';
+    }
+    return `
+      <div class="leadership-sections-wrap">
+        ${renderLeaderSectionBlock('主席团', norm.presidium, previewBucket)}
+        ${renderLeaderSectionBlock('部长团', norm.ministers, previewBucket)}
       </div>
     `;
   }
@@ -966,6 +1012,7 @@
       `;
     } else if (activeKey === 'leadership') {
       const terms = Array.isArray(s.leadership_terms_list) ? s.leadership_terms_list : [];
+      const leaderPreviewBucket = [];
       if (terms.length > 0) {
         const currentTerm = terms[0];
         const pastTerms = terms.slice(1);
@@ -974,7 +1021,7 @@
             <h2>${escapeHtml(formatTermHeading(currentTerm.term))}</h2>
             ${currentTerm.year_range ? `<div style="margin-bottom:10px;"><span class="badge badge-blue">${escapeHtml(currentTerm.year_range)}</span></div>` : ''}
             ${currentTerm.note ? `<p style="font-size:13.5px;color:var(--text-secondary);margin:0 0 12px;">${escapeHtml(currentTerm.note)}</p>` : ''}
-            ${renderLeaderMembersGrid(currentTerm.members)}
+            ${renderLeaderMembersGrid(currentTerm, leaderPreviewBucket)}
 
             ${
               pastTerms.length
@@ -993,7 +1040,7 @@
                         </summary>
                         <div class="term-accordion-body">
                           ${pt.note ? `<p style="font-size:13.5px;color:var(--text-secondary);margin:0 0 10px;">${escapeHtml(pt.note)}</p>` : ''}
-                          ${renderLeaderMembersGrid(pt.members)}
+                          ${renderLeaderMembersGrid(pt, leaderPreviewBucket)}
                         </div>
                       </details>
                     `
@@ -1004,6 +1051,7 @@
             }
           </section>
         `;
+        state.lightboxImages = leaderPreviewBucket;
       } else {
         panelHtml = `
           <section class="about-card">
@@ -1508,7 +1556,10 @@
         <div class="page-banner">
           <div class="container" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
             <h1>赛事</h1>
-            <a href="#/calendar" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);">赛程日历 →</a>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <a href="#/records" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);">纪录中心 / 荣誉殿堂</a>
+              <a href="#/calendar" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);">赛程日历 →</a>
+            </div>
           </div>
         </div>
 
@@ -1746,7 +1797,10 @@
     const breadcrumbHtml = `
       <div class="detail-breadcrumb">
         <a href="${escapeHtml(ret.href)}" class="btn btn-outline btn-sm">${escapeHtml(ret.label)}</a>
-        <button type="button" class="btn btn-ghost btn-sm" id="copyArchiveShareBtn">复制本页分享链接</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          ${a.champion ? '<button type="button" class="btn btn-primary btn-sm" id="genChampionPosterBtn">生成冠军海报</button>' : ''}
+          <button type="button" class="btn btn-ghost btn-sm" id="copyArchiveShareBtn">复制本页分享链接</button>
+        </div>
       </div>
     `;
 
@@ -1771,6 +1825,13 @@
     }
 
     window.SiteFootball.bindArchiveCompetitionEvents(a.competition);
+
+    const champPosterBtn = document.getElementById('genChampionPosterBtn');
+    if (champPosterBtn && window.PosterGenerator && typeof window.PosterGenerator.openChampionPoster === 'function') {
+      champPosterBtn.addEventListener('click', () => {
+        window.PosterGenerator.openChampionPoster({ archive: a, competition: a.competition || {} });
+      });
+    }
 
     const shareBtn = document.getElementById('copyArchiveShareBtn');
     if (shareBtn) {
@@ -2186,6 +2247,21 @@
         await renderArchives();
       } else if (pathname === '/calendar') {
         await renderCalendar();
+      } else if (pathname === '/records') {
+        updateActiveNav('archives');
+        if (window.SiteFootball && typeof window.SiteFootball.renderRecordsPage === 'function') {
+          await window.SiteFootball.renderRecordsPage(mainEl, query.get('type') || '全部', query.get('tab') || 'champions');
+        }
+      } else if (pathname === '/teams/compare') {
+        updateActiveNav('teams');
+        if (window.SiteFootball && typeof window.SiteFootball.renderTeamComparePage === 'function') {
+          await window.SiteFootball.renderTeamComparePage(mainEl, query.get('a') || '', query.get('b') || '');
+        }
+      } else if (pathname === '/players/compare') {
+        updateActiveNav('players');
+        if (window.SiteFootball && typeof window.SiteFootball.renderPlayerComparePage === 'function') {
+          await window.SiteFootball.renderPlayerComparePage(mainEl, query.get('a') || '', query.get('b') || '');
+        }
       } else if (/^\/archives\/(\d+)\/matches$/.test(pathname)) {
         const m = pathname.match(/^\/archives\/(\d+)\/matches$/);
         await renderArchiveMatches(m[1]);
@@ -2253,4 +2329,11 @@
 
   window.addEventListener('hashchange', handleRoute);
   handleRoute();
+
+  // 注册轻量只读静态壳 Service Worker（支持 PWA 添加到主屏幕）
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
 })();

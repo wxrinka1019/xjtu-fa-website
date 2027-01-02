@@ -2187,3 +2187,93 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* 后台协会领导：主席团 / 部长团分区与成员照片管理 */
+.admin-leader-section {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: #f8fbff;
+}
+
+.admin-leader-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.admin-leader-section-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--xjtu-blue-dark);
+}
+
+.admin-leader-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-leader-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+}
+
+.admin-leader-photo-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-leader-thumb {
+  width: 48px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: #e2e8f0;
+  flex-shrink: 0;
+}
+
+.admin-leader-photo-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-leader-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.admin-leader-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 780px) {
+  .admin-leader-row {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+  .admin-leader-fields {
+    grid-template-columns: 1fr;
+  }
+  .admin-leader-actions {
+    justify-content: flex-start;
+  }
+}

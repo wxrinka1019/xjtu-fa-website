@@ -9,6 +9,26 @@
 
 ---
 
+## [v3.0.0] - 2027-01-02 · 重要新功能
+
+### 协会领导照片墙改版、P2 互动文化生态（纪录中心/对比/试算器/海报/PWA）与 P3 工程化架构全面升级
+- **协会领导排版全面升级（[leadership.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/leadership.js)、[site.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site.js)、[admin.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/admin.js)、[06-leadership-p2.css](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/css/src/06-leadership-p2.css)）**：
+  - 每一届正式拆分为 **「主席团」** 与 **「部长团」** 两个独立分区，无损兼容历史 `members` 旧数据自动归类；
+  - 支持每位成员上传与 **3:4 裁剪** 个人照片，前台展示照片卡片（点击可灯箱放大），照片下方姓名 **粗体加粗**（`font-weight: 700`），姓名下方职务 **不加粗**（`font-weight: 400`）；后台支持分区增删、上下排序、主席团/部长团一键互移及跨届套用模板；领导照片自动受 `media-cleanup.js` 保护。
+- **P2 模块 1：交大足协纪录中心 / 荣誉殿堂（`#/records`，[records.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/utils/stats/records.js)、[football-p2.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/site/football-p2.js)）**：
+  - 新增 `GET /api/public/records`，汇总历届冠军墙、奖杯榜、历史总射手榜（`进球/点球`）、总助攻榜、出场王、单届/单场最高进球、书院最高 XCR、最长连胜/不败与单场最大分差，支持按赛事类型筛选并严格隔离隐私字段。
+- **P2 模块 2：书院/球员横向对比（`#/teams/compare`, `#/players/compare`）与 XCR 赛前积分试算器**：
+  - 新增 `GET /api/public/teams/compare`（含 H2H + 双色 SVG XCR 历史曲线叠加）、`GET /api/public/players/compare`（生涯指标条形 PK）与 `GET /api/public/teams/rankings/simulate`（严格遵循 XJTUFA-SUM 基准 `1200` / scale `400` / 4 球封顶 / 点球 `0.75:0.50` / 淘汰赛保护）；试算器同时内嵌于未开赛书院赛详情页与书院排名榜单页。
+- **P2 模块 3：海报工坊扩展与轻量 PWA（[poster.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/js/poster.js)、[sw.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/public/sw.js)、[server.js](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/src/server.js)）**：
+  - 新增 **冠军纪念海报**（前后台赛事页直达）、**球员个人生涯荣誉卡**（球员详情页直达）与 **书院对比 PK 图**；
+  - 上线动态 `/manifest.webmanifest` 与只读静态壳 `/sw.js`（仅缓存带 `?v=` 的静态 JS/CSS 与 `/assets/*`，绝不缓存 `/api/*`、`/admin` 与 `/share/*`）。
+- **P3 工程化与模块化架构升级**：
+  - 后端拆分 `src/utils/stats/{common,standings,xcr,entities,records}.js` 与 `src/routes/admin-football/{helpers,publishers-teams,players-referees,archives-matches}.js`（保留门面兼容）；
+  - 前端拆分 `public/js/site/football-*.js`、`public/js/admin/football-*.js` 与 `public/css/src/01..06-*.css` + `scripts/build-css.js` 编译压缩生成 `public/css/site.css`（169.4 KB → 136.4 KB）；
+  - 新增跨平台 `scripts/{audit,pack}.js`、`tests/{run-all,static-and-ui,e2e-full,e2e-upgrade}.test.js`、`.github/workflows/ci.yml` 与 [HANDOVER.md](file:///C:/Users/Rinka/.gemini/antigravity/scratch/xjtu-fa-website/docs/HANDOVER.md) 换届交接手册。
+
+---
+
 ## [v2.6.1] - 2026-12-30 · 修改与优化
 
 ### 新增一键生成赛程图、一键生成赛果图与一键导出赛果 Excel（`.xlsx`）

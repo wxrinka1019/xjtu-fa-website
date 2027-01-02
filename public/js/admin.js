@@ -3520,30 +3520,109 @@
     document.getElementById('saveSettingsBtn').addEventListener('click', saveAllSettings);
   }
 
-  /* ==================== 5.2 协会领导（历届主席团部长团）独立管理 ==================== */
+  /* ==================== 5.2 协会领导（历届主席团 / 部长团，支持照片）独立管理 ==================== */
   async function renderLeadershipPanel() {
     const data = await apiFetch('/api/admin/system/leadership');
-    let terms = Array.isArray(data.terms)
-      ? data.terms.map((t) => ({
+    const normalizeAdminMember = (m) => ({
+      name: String((m && m.name) || '').trim(),
+      role: String((m && m.role) || '').trim(),
+      photo_url: String((m && m.photo_url) || '').trim(),
+    });
+    const isPresidiumRole = (role) => {
+      const r = String(role || '').trim();
+      if (!r) return false;
+      if (/副?部长|主任|干事|编辑|摄影|美工/.test(r) && !/(会长|主席|团长|秘书长|书记)/.test(r)) return false;
+      return /(会长|主席|团长|秘书长|书记|顾问)/.test(r);
+    };
+    const normalizeAdminTerm = (t) => {
+      if (Array.isArray(t.presidium) || Array.isArray(t.ministers)) {
+        return {
           term: t.term || '',
           year_range: t.year_range || '',
           note: t.note || '',
-          members: Array.isArray(t.members) ? t.members.map((m) => ({ role: m.role || '', name: m.name || '' })) : [],
-        }))
-      : [];
+          presidium: (Array.isArray(t.presidium) ? t.presidium : []).map(normalizeAdminMember),
+          ministers: (Array.isArray(t.ministers) ? t.ministers : []).map(normalizeAdminMember),
+        };
+      }
+      const presidium = [];
+      const ministers = [];
+      (Array.isArray(t.members) ? t.members : []).forEach((m) => {
+        const names = String(m.name || '')
+          .split(/[\r\n、，,;；]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const bucket = isPresidiumRole(m.role) ? presidium : ministers;
+        if (!names.length) {
+          if (m.role) bucket.push({ name: '', role: m.role, photo_url: m.photo_url || '' });
+        } else {
+          names.forEach((nm, idx) => bucket.push({ name: nm, role: m.role || '', photo_url: idx === 0 ? m.photo_url || '' : '' }));
+        }
+      });
+      return { term: t.term || '', year_range: t.year_range || '', note: t.note || '', presidium, ministers };
+    };
 
-    // 按对象引用记录展开状态（默认全部折叠，方便大量届次快速浏览；排序时展开状态跟随项目移动）
+    let terms = Array.isArray(data.terms) ? data.terms.map(normalizeAdminTerm) : [];
     let expandedTerms = new WeakSet();
 
     function copyRolesFromTerm(sourceIdx) {
       const src = terms[sourceIdx];
-      if (!src || !Array.isArray(src.members)) return [];
-      return src.members.map((m) => ({ role: m.role || '', name: '' }));
+      if (!src) return { presidium: [], ministers: [] };
+      return {
+        presidium: (src.presidium || []).map((m) => ({ name: '', role: m.role || '', photo_url: '' })),
+        ministers: (src.ministers || []).map((m) => ({ name: '', role: m.role || '', photo_url: '' })),
+      };
+    }
+
+    function renderGroupEditorHtml(tIdx, grpKey, grpLabel, list) {
+      const otherLabel = grpKey === 'presidium' ? '移至部长团' : '移至主席团';
+      return `
+        <div class="admin-leader-section">
+          <div class="admin-leader-section-head">
+            <span class="admin-leader-section-title">${grpLabel}（${list.length} 人）</span>
+            <button type="button" class="btn btn-outline btn-sm" data-add-lmember="${tIdx}:${grpKey}">+ 添加${grpLabel}成员</button>
+          </div>
+          ${
+            list.length
+              ? `<div class="admin-leader-list">
+                  ${list
+                    .map(
+                      (m, mIdx) => `
+                    <div class="admin-leader-row">
+                      <div class="admin-leader-photo-cell">
+                        <img src="${escapeHtml(m.photo_url || '/assets/player-default.svg')}" alt="" class="admin-leader-thumb" data-lphoto-img="${tIdx}:${grpKey}:${mIdx}">
+                        <div class="admin-leader-photo-btns">
+                          <button type="button" class="btn btn-outline btn-sm" data-lphoto-upload="${tIdx}:${grpKey}:${mIdx}" style="padding:3px 7px;font-size:11.5px;">上传照片</button>
+                          <button type="button" class="btn btn-ghost btn-sm${m.photo_url ? '' : ' hidden'}" data-lphoto-clear="${tIdx}:${grpKey}:${mIdx}" style="padding:3px 6px;font-size:11.5px;color:#b91c1c;">清除</button>
+                          <input type="file" accept="image/*" class="hidden" data-lphoto-file="${tIdx}:${grpKey}:${mIdx}">
+                        </div>
+                      </div>
+                      <div class="admin-leader-fields">
+                        <input type="text" class="form-input" data-lfield="name" data-tidx="${tIdx}" data-lgrp="${grpKey}" data-midx="${mIdx}" value="${escapeHtml(m.name)}" placeholder="姓名（前台加粗显示）" style="font-weight:700;">
+                        <input type="text" class="form-input" data-lfield="role" data-tidx="${tIdx}" data-lgrp="${grpKey}" data-midx="${mIdx}" value="${escapeHtml(m.role)}" placeholder="职务（如：${grpKey === 'presidium' ? '会长 / 副会长 / 秘书长' : '竞赛部部长 / 宣传部部长'}）">
+                      </div>
+                      <div class="reorder-actions admin-leader-actions">
+                        <button type="button" class="btn btn-outline btn-sm" data-lm-up="${tIdx}:${grpKey}:${mIdx}" ${mIdx === 0 ? 'disabled' : ''} title="上移（Shift+点击置顶）" style="padding:4px 7px;">↑</button>
+                        <button type="button" class="btn btn-outline btn-sm" data-lm-down="${tIdx}:${grpKey}:${mIdx}" ${mIdx === list.length - 1 ? 'disabled' : ''} title="下移（Shift+点击置底）" style="padding:4px 7px;">↓</button>
+                        <button type="button" class="btn btn-outline btn-sm" data-lm-move="${tIdx}:${grpKey}:${mIdx}" style="padding:4px 7px;font-size:11.5px;">${otherLabel}</button>
+                        <button type="button" class="btn btn-danger-outline btn-sm" data-lm-del="${tIdx}:${grpKey}:${mIdx}" style="padding:4px 7px;">删除</button>
+                      </div>
+                    </div>
+                  `
+                    )
+                    .join('')}
+                </div>`
+              : `<div style="font-size:12.5px;color:var(--text-muted);padding:8px 0;">暂未添加${grpLabel}成员</div>`
+          }
+        </div>
+      `;
     }
 
     function renderTermsUI() {
       const templateOptionsHtml = terms
-        .map((t, idx) => `<option value="${idx}">使用模板：${escapeHtml(t.term || `第${idx + 1}届`)}（${t.members.length} 职位）</option>`)
+        .map(
+          (t, idx) =>
+            `<option value="${idx}">使用模板：${escapeHtml(t.term || `第${idx + 1}届`)}（主席团 ${t.presidium.length} / 部长团 ${t.ministers.length}）</option>`
+        )
         .join('');
 
       adminContent.innerHTML = `
@@ -3560,7 +3639,7 @@
           <div class="sticky-bar-group">
             ${
               terms.length
-                ? `<select class="form-select" id="newTermTemplateSelect" style="width:210px;padding:6px 10px;font-size:13px;">
+                ? `<select class="form-select" id="newTermTemplateSelect" style="width:240px;padding:6px 10px;font-size:13px;">
                     <option value="">新增方式：空白届次</option>
                     ${templateOptionsHtml}
                   </select>`
@@ -3585,7 +3664,7 @@
                       <span class="badge ${tIdx === 0 ? 'badge-blue' : 'badge-gray'}">${tIdx === 0 ? '现任' : '往届'}</span>
                       <strong class="accordion-live-title" style="font-size:15px;color:var(--xjtu-blue);">${escapeHtml(displayTitle)}</strong>
                       <span class="badge badge-gray accordion-live-year ${t.year_range ? '' : 'hidden'}">${escapeHtml(t.year_range || '')}</span>
-                      <span class="accordion-meta-count">${t.members.length} 个职位</span>
+                      <span class="accordion-meta-count">主席团 ${t.presidium.length} 人 · 部长团 ${t.ministers.length} 人</span>
                     </div>
                     <div class="admin-accordion-actions">
                       <button type="button" class="btn btn-outline btn-sm" data-term-up="${tIdx}" ${tIdx === 0 ? 'disabled' : ''} title="上移（Shift+点击置顶）" style="padding:4px 8px;">↑</button>
@@ -3620,45 +3699,22 @@
                       </div>
                     </div>
 
-                    <div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px;gap:8px;flex-wrap:wrap;">
-                      <span style="font-size:13.5px;font-weight:700;color:var(--text-primary);">职位与成员</span>
-                      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                        ${
-                          terms.length > 1
-                            ? `<select class="form-select" data-apply-tpl-select="${tIdx}" style="width:155px;padding:4px 8px;font-size:12.5px;">
-                                <option value="">使用模板...</option>
-                                ${terms
-                                  .map((ot, oi) => (oi === tIdx ? '' : `<option value="${oi}">${escapeHtml(ot.term || `第${oi + 1}届`)}</option>`))
-                                  .join('')}
-                              </select>
-                              <button type="button" class="btn btn-outline btn-sm" data-apply-tpl-btn="${tIdx}">套用</button>`
-                            : ''
-                        }
-                        <button type="button" class="btn btn-outline btn-sm" data-add-member="${tIdx}">+ 添加职位</button>
-                      </div>
-                    </div>
+                    ${
+                      terms.length > 1
+                        ? `<div style="display:flex;justify-content:flex-end;gap:6px;align-items:center;margin:2px 0 10px;flex-wrap:wrap;">
+                            <select class="form-select" data-apply-tpl-select="${tIdx}" style="width:165px;padding:4px 8px;font-size:12.5px;">
+                              <option value="">套用某届职务模板...</option>
+                              ${terms
+                                .map((ot, oi) => (oi === tIdx ? '' : `<option value="${oi}">${escapeHtml(ot.term || `第${oi + 1}届`)}</option>`))
+                                .join('')}
+                            </select>
+                            <button type="button" class="btn btn-outline btn-sm" data-apply-tpl-btn="${tIdx}">套用</button>
+                          </div>`
+                        : ''
+                    }
 
-                    <div>
-                      ${
-                        t.members.length
-                          ? t.members
-                              .map(
-                                (m, mIdx) => `
-                            <div class="member-edit-row" style="align-items:start;">
-                              <input type="text" class="form-input" data-mfield="role" data-tidx="${tIdx}" data-midx="${mIdx}" value="${escapeHtml(m.role)}" placeholder="职位（如 会长）">
-                              <textarea class="form-textarea" rows="2" style="min-height:42px;padding:7px 10px;" data-mfield="name" data-tidx="${tIdx}" data-midx="${mIdx}" placeholder="姓名（多人换行或顿号分隔）">${escapeHtml(m.name)}</textarea>
-                              <div class="reorder-actions" style="padding-top:3px;">
-                                <button type="button" class="btn btn-outline btn-sm" data-m-up="${tIdx}:${mIdx}" ${mIdx === 0 ? 'disabled' : ''} title="上移（Shift+点击置顶）" style="padding:4px 8px;">↑</button>
-                                <button type="button" class="btn btn-outline btn-sm" data-m-down="${tIdx}:${mIdx}" ${mIdx === t.members.length - 1 ? 'disabled' : ''} title="下移（Shift+点击置底）" style="padding:4px 8px;">↓</button>
-                                <button type="button" class="btn btn-danger-outline btn-sm" data-m-del="${tIdx}:${mIdx}" style="padding:4px 8px;">删除</button>
-                              </div>
-                            </div>
-                          `
-                              )
-                              .join('')
-                          : '<div style="font-size:13px;color:var(--text-muted);padding:8px 0;">暂无职位成员</div>'
-                      }
-                    </div>
+                    ${renderGroupEditorHtml(tIdx, 'presidium', '主席团', t.presidium)}
+                    ${renderGroupEditorHtml(tIdx, 'ministers', '部长团', t.ministers)}
                   </div>
                 </div>
               `;
@@ -3703,47 +3759,46 @@
       document.getElementById('addTermBtn').addEventListener('click', () => {
         const sel = document.getElementById('newTermTemplateSelect');
         const hasTpl = sel && sel.value !== '';
-        let newMembers = [{ role: '会长', name: '' }];
+        let presidium = [{ name: '', role: '会长', photo_url: '' }];
+        let ministers = [{ name: '', role: '竞赛部部长', photo_url: '' }];
         let tplName = '';
         if (hasTpl) {
           const srcIdx = Number(sel.value);
           if (!Number.isNaN(srcIdx) && terms[srcIdx]) {
             tplName = terms[srcIdx].term || `第${srcIdx + 1}届`;
             const copied = copyRolesFromTerm(srcIdx);
-            if (copied.length) newMembers = copied;
+            presidium = copied.presidium;
+            ministers = copied.ministers;
           }
         }
-        const created = {
-          term: '新一届',
-          year_range: '',
-          note: '',
-          members: newMembers,
-        };
+        const created = { term: '新一届', year_range: '', note: '', presidium, ministers };
         terms.unshift(created);
         expandedTerms.add(created);
         renderTermsUI();
-        showToast(
-          tplName ? `已按「${tplName}」模板新建一届（共 ${newMembers.length} 个职位）` : '已新增届次并展开',
-          'success',
-          2200
-        );
+        showToast(tplName ? `已按「${tplName}」模板新建一届` : '已新增届次并展开', 'success', 2200);
       });
 
       adminContent.querySelectorAll('[data-apply-tpl-btn]').forEach((b) => {
-        b.addEventListener('click', () => {
+        b.addEventListener('click', async () => {
           const targetIdx = Number(b.getAttribute('data-apply-tpl-btn'));
           const sel = adminContent.querySelector(`[data-apply-tpl-select="${targetIdx}"]`);
-          if (!sel || sel.value === '') {
-            return showToast('请先选择模板届次', 'warning');
-          }
+          if (!sel || sel.value === '') return showToast('请先选择模板届次', 'warning');
           const srcIdx = Number(sel.value);
           if (!terms[srcIdx]) return;
-          if (!window.confirm(`确定将「${terms[srcIdx].term}」的全部职位套用到「${terms[targetIdx].term || '当前届次'}」吗？（原有成员列表将被替换且姓名置空）`)) {
-            return;
-          }
-          terms[targetIdx].members = copyRolesFromTerm(srcIdx);
+          const ok = await confirmDanger({
+            title: '套用职务模板',
+            targetName: terms[srcIdx].term,
+            message: `确定将「${terms[srcIdx].term}」的主席团与部长团职务结构套用到「${terms[targetIdx].term || '当前届次'}」吗？（现有姓名与照片将置空）`,
+            recoverable: true,
+            tone: 'warn',
+            confirmText: '确认套用',
+          });
+          if (!ok) return;
+          const copied = copyRolesFromTerm(srcIdx);
+          terms[targetIdx].presidium = copied.presidium;
+          terms[targetIdx].ministers = copied.ministers;
           renderTermsUI();
-          showToast(`已套用「${terms[srcIdx].term}」职位模板`, 'success');
+          showToast(`已套用「${terms[srcIdx].term}」职务模板`, 'success');
         });
       });
 
@@ -3771,11 +3826,58 @@
         });
       });
 
-      adminContent.querySelectorAll('[data-mfield]').forEach((inp) => {
+      adminContent.querySelectorAll('[data-lfield]').forEach((inp) => {
         inp.addEventListener('input', () => {
           const ti = Number(inp.getAttribute('data-tidx'));
+          const grp = inp.getAttribute('data-lgrp');
           const mi = Number(inp.getAttribute('data-midx'));
-          terms[ti].members[mi][inp.getAttribute('data-mfield')] = inp.value;
+          terms[ti][grp][mi][inp.getAttribute('data-lfield')] = inp.value;
+        });
+      });
+
+      adminContent.querySelectorAll('[data-lphoto-upload]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-lphoto-upload');
+          const fileInp = adminContent.querySelector(`[data-lphoto-file="${key}"]`);
+          if (fileInp) fileInp.click();
+        });
+      });
+
+      adminContent.querySelectorAll('[data-lphoto-file]').forEach((fileInp) => {
+        fileInp.addEventListener('change', async () => {
+          const file = fileInp.files && fileInp.files[0];
+          fileInp.value = '';
+          if (!file) return;
+          const key = fileInp.getAttribute('data-lphoto-file');
+          const [tiStr, grp, miStr] = key.split(':');
+          const ti = Number(tiStr);
+          const mi = Number(miStr);
+          try {
+            const uploaded = await uploadImageWithCompress(file, 800, {
+              aspect: 3 / 4,
+              title: '裁剪成员照片（3:4）',
+            });
+            if (!uploaded || !uploaded.url) return;
+            terms[ti][grp][mi].photo_url = uploaded.url;
+            const imgEl = adminContent.querySelector(`[data-lphoto-img="${key}"]`);
+            if (imgEl) imgEl.src = uploaded.url;
+            const clrBtn = adminContent.querySelector(`[data-lphoto-clear="${key}"]`);
+            if (clrBtn) clrBtn.classList.remove('hidden');
+            showToast('照片已上传（记得点击「保存全部」生效）', 'success');
+          } catch (err) {
+            showToast(err.message || '照片上传失败', 'error');
+          }
+        });
+      });
+
+      adminContent.querySelectorAll('[data-lphoto-clear]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-lphoto-clear');
+          const [tiStr, grp, miStr] = key.split(':');
+          terms[Number(tiStr)][grp][Number(miStr)].photo_url = '';
+          const imgEl = adminContent.querySelector(`[data-lphoto-img="${key}"]`);
+          if (imgEl) imgEl.src = '/assets/player-default.svg';
+          btn.classList.add('hidden');
         });
       });
 
@@ -3802,7 +3904,7 @@
           const ok = await confirmDanger({
             title: '移除届次草稿',
             targetName: terms[i].term || '该届',
-            message: '确定要移除这一届主席团部长团记录吗？（点击页面右上角「保存」前刷新可撤销）',
+            message: '确定要移除这一届主席团部长团记录吗？（点击页面右上角「保存全部」前刷新可撤销）',
             recoverable: true,
             confirmText: '确认移除',
             tone: 'warn',
@@ -3813,33 +3915,43 @@
         });
       });
 
-      adminContent.querySelectorAll('[data-add-member]').forEach((b) => {
+      adminContent.querySelectorAll('[data-add-lmember]').forEach((b) => {
         b.addEventListener('click', () => {
-          const ti = Number(b.getAttribute('data-add-member'));
-          terms[ti].members.push({ role: '', name: '' });
+          const [tiStr, grp] = b.getAttribute('data-add-lmember').split(':');
+          terms[Number(tiStr)][grp].push({ name: '', role: '', photo_url: '' });
           renderTermsUI();
         });
       });
-      adminContent.querySelectorAll('[data-m-up]').forEach((b) => {
+      adminContent.querySelectorAll('[data-lm-up]').forEach((b) => {
         b.addEventListener('click', (e) => {
-          const [ti, mi] = b.getAttribute('data-m-up').split(':').map(Number);
-          if (!reorderArray(terms[ti].members, mi, 'up', e.shiftKey)) return;
+          const [tiStr, grp, miStr] = b.getAttribute('data-lm-up').split(':');
+          if (!reorderArray(terms[Number(tiStr)][grp], Number(miStr), 'up', e.shiftKey)) return;
           renderTermsUI();
-          if (e.shiftKey) showToast('职位已置顶', 'info', 1400);
         });
       });
-      adminContent.querySelectorAll('[data-m-down]').forEach((b) => {
+      adminContent.querySelectorAll('[data-lm-down]').forEach((b) => {
         b.addEventListener('click', (e) => {
-          const [ti, mi] = b.getAttribute('data-m-down').split(':').map(Number);
-          if (!reorderArray(terms[ti].members, mi, 'down', e.shiftKey)) return;
+          const [tiStr, grp, miStr] = b.getAttribute('data-lm-down').split(':');
+          if (!reorderArray(terms[Number(tiStr)][grp], Number(miStr), 'down', e.shiftKey)) return;
           renderTermsUI();
-          if (e.shiftKey) showToast('职位已置底', 'info', 1400);
         });
       });
-      adminContent.querySelectorAll('[data-m-del]').forEach((b) => {
+      adminContent.querySelectorAll('[data-lm-move]').forEach((b) => {
         b.addEventListener('click', () => {
-          const [ti, mi] = b.getAttribute('data-m-del').split(':').map(Number);
-          terms[ti].members.splice(mi, 1);
+          const [tiStr, grp, miStr] = b.getAttribute('data-lm-move').split(':');
+          const ti = Number(tiStr);
+          const mi = Number(miStr);
+          const other = grp === 'presidium' ? 'ministers' : 'presidium';
+          const [item] = terms[ti][grp].splice(mi, 1);
+          if (item) terms[ti][other].push(item);
+          renderTermsUI();
+          showToast(other === 'presidium' ? '已移至主席团' : '已移至部长团', 'info', 1400);
+        });
+      });
+      adminContent.querySelectorAll('[data-lm-del]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const [tiStr, grp, miStr] = b.getAttribute('data-lm-del').split(':');
+          terms[Number(tiStr)][grp].splice(Number(miStr), 1);
           renderTermsUI();
         });
       });
@@ -3854,7 +3966,7 @@
             method: 'PUT',
             body: { terms },
           });
-          terms = res.terms || terms;
+          terms = (res.terms || terms).map(normalizeAdminTerm);
           expandedTerms = new WeakSet();
           terms.forEach((t, idx) => {
             if (openIdxSet.has(idx)) expandedTerms.add(t);

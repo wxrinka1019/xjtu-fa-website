@@ -10,6 +10,7 @@ const { requireAuth, requireSuperAdmin, setSessionCookie } = require('../middlew
 const { uploadBackup } = require('../middleware/upload');
 const { hashPassword } = require('../utils/password');
 const { sanitizeRichHtml, sanitizeUrl } = require('../utils/sanitize');
+const { normalizeLeadershipTerms } = require('../utils/leadership');
 const {
   createBackupBuffer,
   restoreFromBackupZip,
@@ -356,7 +357,7 @@ router.delete('/users/:id', (req, res) => {
   return res.json({ ok: true, message: '账号已删除' });
 });
 
-// ================= 协会领导（历届主席团部长团）独立管理 =================
+// ================= 协会领导（历届主席团 / 部长团，含照片）独立管理 =================
 router.get('/leadership', (_req, res) => {
   const row = db.get("SELECT value FROM site_settings WHERE key = 'leadership_terms'");
   let terms = DEFAULT_LEADERSHIP_TERMS;
@@ -368,31 +369,12 @@ router.get('/leadership', (_req, res) => {
       terms = DEFAULT_LEADERSHIP_TERMS;
     }
   }
-  res.json({ terms });
+  res.json({ terms: normalizeLeadershipTerms(terms) });
 });
 
 router.put('/leadership', (req, res) => {
   const incoming = req.body && Array.isArray(req.body.terms) ? req.body.terms : [];
-  const cleaned = incoming
-    .slice(0, 80)
-    .filter((t) => t && typeof t === 'object' && String(t.term || '').trim())
-    .map((t) => {
-      const members = Array.isArray(t.members)
-        ? t.members
-            .slice(0, 80)
-            .filter((m) => m && typeof m === 'object' && (String(m.role || '').trim() || String(m.name || '').trim()))
-            .map((m) => ({
-              role: String(m.role || '').trim().slice(0, 40),
-              name: String(m.name || '').trim().slice(0, 400),
-            }))
-        : [];
-      return {
-        term: String(t.term || '').trim().slice(0, 40),
-        year_range: String(t.year_range || '').trim().slice(0, 40),
-        note: String(t.note || '').trim().slice(0, 300),
-        members,
-      };
-    });
+  const cleaned = normalizeLeadershipTerms(incoming);
 
   const now = db.nowIso();
   db.run(
@@ -402,7 +384,7 @@ router.put('/leadership', (req, res) => {
   );
 
   db.recordAudit(req.user, 'UPDATE_LEADERSHIP', `更新历届主席团部长团名单（共 ${cleaned.length} 届）`);
-  return res.json({ ok: true, terms: cleaned, message: '历届主席团部长团名单已保存并即时生效' });
+  return res.json({ ok: true, terms: cleaned, message: '历届主席团与部长团名单已保存并即时生效' });
 });
 
 // ================= 协会标识（会徽 / 会徽组合规范 / 周年纪念标识）独立管理 =================

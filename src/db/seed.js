@@ -74,25 +74,29 @@ const DEFAULT_LEADERSHIP_TERMS = [
   {
     term: '第26届',
     year_range: '2025-2026学年',
-    note: '（本条为示范数据，高级管理员可在后台「协会领导管理」中修改届次、职位与姓名，并添加历届名单）',
-    members: [
-      { role: '会长', name: '待更新' },
-      { role: '副会长', name: '待更新' },
-      { role: '竞赛部部长', name: '待更新' },
-      { role: '裁判委员会主任', name: '待更新' },
-      { role: '秘书处秘书长', name: '待更新' },
-      { role: '宣传部部长', name: '待更新' },
+    note: '（本条为示范数据，高级管理员可在后台「协会领导管理」中上传照片、修改届次、职位与姓名，并添加历届名单）',
+    presidium: [
+      { name: '待更新', role: '会长', photo_url: '' },
+      { name: '待更新', role: '副会长', photo_url: '' },
+      { name: '待更新', role: '秘书长', photo_url: '' },
+    ],
+    ministers: [
+      { name: '待更新', role: '竞赛部部长', photo_url: '' },
+      { name: '待更新', role: '裁判委员会主任', photo_url: '' },
+      { name: '待更新', role: '宣传部部长', photo_url: '' },
     ],
   },
   {
     term: '第25届',
     year_range: '2024-2025学年',
-    note: '（往届示范数据，点击可展开查看，可在后台自由增删历届主席团部长团）',
-    members: [
-      { role: '会长', name: '往届示范成员' },
-      { role: '副会长', name: '往届示范成员' },
-      { role: '竞赛部部长', name: '往届示范成员' },
-      { role: '宣传部部长', name: '往届示范成员' },
+    note: '（往届示范数据，点击可展开查看，可在后台自由增删历届主席团与部长团）',
+    presidium: [
+      { name: '往届示范成员', role: '会长', photo_url: '' },
+      { name: '往届示范成员', role: '副会长', photo_url: '' },
+    ],
+    ministers: [
+      { name: '往届示范成员', role: '竞赛部部长', photo_url: '' },
+      { name: '往届示范成员', role: '宣传部部长', photo_url: '' },
     ],
   },
 ];

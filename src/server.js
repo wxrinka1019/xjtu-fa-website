@@ -425,6 +425,50 @@ async function bootstrap() {
     return res.send(xml);
   });
 
+  // 轻量 PWA 应用清单（动态读取正式会徽与站点名称）
+  app.get('/manifest.webmanifest', (req, res) => {
+    const rows = db.all("SELECT key, value FROM site_settings WHERE key IN ('site_name', 'site_subtitle', 'logo_url')");
+    const map = {};
+    for (const r of rows) map[r.key] = r.value;
+    const logoCandidate = String(map.logo_url || '/assets/logo-default.svg').trim();
+    const icons = [];
+    if (logoCandidate && /^(\/uploads\/|\/assets\/|https?:\/\/)/i.test(logoCandidate)) {
+      const clean = logoCandidate.split(/[?#]/)[0].toLowerCase();
+      icons.push({
+        src: logoCandidate,
+        sizes: clean.endsWith('.svg') ? 'any' : '512x512',
+        type: clean.endsWith('.svg') ? 'image/svg+xml' : clean.endsWith('.png') ? 'image/png' : clean.endsWith('.webp') ? 'image/webp' : 'image/jpeg',
+        purpose: 'any',
+      });
+    }
+    icons.push({
+      src: '/assets/share-default.png',
+      sizes: '400x400',
+      type: 'image/png',
+      purpose: 'any',
+    });
+    res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.json({
+      name: map.site_name || '西安交通大学学生足球协会官方网站',
+      short_name: '交大足协',
+      description: map.site_subtitle || '精勤求学 · 敦笃励志 · 绿茵筑梦 · 以球会友',
+      start_url: '/',
+      scope: '/',
+      display: 'standalone',
+      background_color: '#ffffff',
+      theme_color: '#004e97',
+      icons,
+    });
+  });
+
+  app.get('/sw.js', (_req, res) => {
+    res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Service-Worker-Allowed', '/');
+    return res.sendFile(path.join(publicDir, 'sw.js'));
+  });
+
   // 官网与后台 HTML 均走实时品牌注入，确保首屏与标签页缩略图直接渲染正式会徽与名称图
   app.get(['/', '/index.html'], (req, res) => sendBrandedHtml(req, res, 'index.html'));
   app.get(['/admin', '/admin/', '/admin.html'], (req, res) => sendBrandedHtml(req, res, 'admin.html'));
